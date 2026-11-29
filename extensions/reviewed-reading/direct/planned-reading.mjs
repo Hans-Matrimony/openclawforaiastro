@@ -152,17 +152,10 @@ export function removeUnavailableBoilerplate(answer, reason, value) {
 
 // Presentation-only vocabulary replacements happen before independent review.
 // Quoted text, code, links, numbers, dates and uncertainty retain their meaning.
-export function normalizePlannedReadingLanguage(text, value, topic) {
+export function normalizePlannedReadingLanguage(text, value) {
   if (value.language !== "hinglish") {
     return text;
   }
-  const labels =
-    topic === "abroad"
-      ? {
-          9: "aage ki padhai aur door ke safar se juda 9va ghar",
-          12: "videsh mein rehne se juda 12va ghar",
-        }
-      : {};
   return normalizeFocusedReadingLanguage(text, value)
     .split(/(```[\s\S]*?```|`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|https?:\/\/\S+)/gu)
     .map((part, index) =>
@@ -171,14 +164,7 @@ export function normalizePlannedReadingLanguage(text, value, topic) {
         : part
             .replace(/\btiming\s+ka\s+checked\s+window\b/giu, "saaf samay")
             .replace(/\bchecked\s+(?:timing\s+)?window\b/giu, "saaf samay")
-            .replace(/\bchecked\s+calculation\b/giu, "ganana")
-            .replace(
-              /\b(9|12)(?:st|nd|rd|th|va|ve)?\s+(?:house|ghar)\b(?!\s*\()/giu,
-              (match, house, offset, prose) =>
-                labels[house] && !/\bse\s+juda\s*$/iu.test(prose.slice(0, offset))
-                  ? labels[house]
-                  : match,
-            ),
+            .replace(/\bchecked\s+calculation\b/giu, "ganana"),
     )
     .join("");
 }
@@ -189,6 +175,8 @@ ${requestWriterInstruction}
 ${sharedPlanPolicy}`;
 const reviewContract = `Review this multi-part reply against the ORIGINAL latest_message, request_plan and the separate evidence for each answer. Return JSON only: {"evidence_ok":true,"reason":"","presentation_issue":"","presentation_kind":"none|wording|clarity|format","request_plan_ok":true,"request_coverage":[{"id":"q1","addressed":true}]}.
 presentation_kind is none for no issue, wording for optional minor polish in an already clear answer, clarity for genuinely unclear phrasing, and format for an explicit format/language constraint. Wrong facts, lost context, missing requested information or ignored user constraints must fail evidence or coverage even if wording is also awkward. Do not tag a factual or format failure as wording.
+An ordinary qualification that a forecast is not guaranteed is not an unsupported factual claim. If it only repeats uncertainty already conveyed by a chart possibility, mark optional wording polish while keeping evidence_ok true; do not demand certainty or another full generation. A mixed factor still cannot establish a concrete delay, difficulty, outcome or absence of obstacles: reject those unsupported additions. Preserve stronger or weaker certainty actually required by the supplied evidence and never approve a guaranteed event without that support.
+Saying that a particular mixed factor does not establish an obstacle is not a promise that the whole outcome will be obstacle-free. Check the actual scope and negation of the complete sentence. Optional verbosity about what a factor does not imply is wording polish, not an evidence failure.
 Reject unsupported facts, missing supplied timing requested for that part, changed date boundaries, lost material opposing evidence, wrong person/topic, borrowed dates, predictions from unavailable/context-only entries, invented memories or saves, or ignored user constraints. An explicit specific limitation is a valid answer to an unsupported request. Check each section against ONLY its own evidence. Review the complete displayed reply and closing; do not demand an extra question or a longer reply. Use presentation_issue only for a concrete clarity/wording defect. Do not replace the answer with another prediction.
 ${requestCoverageInstruction}
 ${sharedPlanPolicy}`;
@@ -249,8 +237,8 @@ export async function writePlannedReading({
         ) {
           throw Error("Do not omit, duplicate or reorder a requested answer.");
         }
-        item.answer = normalizePlannedReadingLanguage(item.answer.trim(), value, entry.topic);
-        item.reason = normalizePlannedReadingLanguage(item.reason.trim(), value, entry.topic);
+        item.answer = normalizePlannedReadingLanguage(item.answer.trim(), value);
+        item.reason = normalizePlannedReadingLanguage(item.reason.trim(), value);
         if (entry.status === "unavailable") {
           Object.assign(item, removeUnavailableBoilerplate(item.answer, item.reason, value));
         }
@@ -273,7 +261,10 @@ export async function writePlannedReading({
         }
         if (entry.status === "checked") {
           const issue =
-            focusedReplyIssue(text, entry.reading_plan) ||
+            // This path always performs an independent semantic evidence and
+            // coverage review below. Let that review resolve neutral-factor
+            // negation rather than a keyword rule blocking a valid correction.
+            focusedReplyIssue(text, entry.reading_plan, { deferNeutralMeaningToReview: true }) ||
             eventWindowReplyIssue(text, entry.checked_evidence.timing_estimate, {
               requested: entry.capability === "event_timing",
             });

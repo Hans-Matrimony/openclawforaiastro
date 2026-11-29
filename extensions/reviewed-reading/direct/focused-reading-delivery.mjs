@@ -160,7 +160,7 @@ export function removeRepeatedChoiceLimit(answer, reason) {
 
 // Check the degree of certainty independently of the model reviewer. Never
 // upgrade a measured natal strength into a measured real-world likelihood.
-export function focusedReplyIssue(reply, plan) {
+export function focusedReplyIssue(reply, plan, { deferNeutralMeaningToReview = false } = {}) {
   const comparisonIssue = studyWorkComparisonIssue(reply, plan);
   if (comparisonIssue) {
     return comparisonIssue;
@@ -247,7 +247,7 @@ export function focusedReplyIssue(reply, plan) {
     }
     return null;
   }
-  if (inventsDifficultyFromNeutral(reply, plan)) {
+  if (!deferNeutralMeaningToReview && inventsDifficultyFromNeutral(reply, plan)) {
     return "The returned mixed house-strength indicator is neutral. Describe it as mixed without inferring difficulty, delays, obstacles or circumstances not being straightforward. Retain the actual favorable factors; do not replace this with a no-obstacles claim or a disclaimer.";
   }
   if (

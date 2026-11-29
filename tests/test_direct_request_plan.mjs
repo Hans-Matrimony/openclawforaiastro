@@ -788,6 +788,14 @@ void test("planned wording is normalized before complete independent review with
     "12th house ke sanket mile-jule hain.",
   );
   assert.equal(
+    normalizePlannedReadingLanguage(
+      "Kundli ka mazboot 9va ghar is possibility ko support karta hai.",
+      input,
+    ),
+    "Kundli ka mazboot 9va ghar is possibility ko support karta hai.",
+    "Do not inject a long noun explanation into the model's already natural word order",
+  );
+  assert.equal(
     normalizePlannedReadingLanguage(text, input),
     'saaf samay nahi hai. ganana nahi hai. "checked window" 2027-09 to 2027-11',
   );
@@ -949,6 +957,56 @@ void test("negation about a mixed factor does not become an invented difficulty 
   }
 });
 
+for (const approved of [true, false]) {
+  void test(`captured mixed-factor negation must reach and pass semantic review: ${approved}`, async () => {
+    const input = { ...value, query: "Videsh mein padhai ke yog batao", language: "hinglish" };
+    const plan = {
+      parts: [{ ...parts[0], question: input.query, topic: "abroad", capability: "natal_outlook" }],
+    };
+    const entries = await plannedEvidence(input, plan, [raw], { now });
+    const captured =
+      "Videsh mein padhai ke yog positive dikhte hain. 9ve ghar ka strong sanket is possibility ko support karta hai; 12ve ghar ka mixed sanket bhi hai, par ise rukawat nahi maana ja sakta.";
+    assert.ok(focusedReplyIssue(captured, entries[0].reading_plan));
+    assert.equal(
+      focusedReplyIssue(captured, entries[0].reading_plan, { deferNeutralMeaningToReview: true }),
+      null,
+    );
+    assert.ok(
+      focusedReplyIssue("Aapki shaadi 2035 mein hogi.", entries[0].reading_plan, {
+        deferNeutralMeaningToReview: true,
+      }),
+    );
+    let reviews = 0;
+    const events = [];
+    const reply = await writePlannedReading({
+      value: input,
+      requestPlan: plan,
+      entries,
+      now,
+      onEvent: (event) => events.push(event),
+      generate: async (_, data, stage) => {
+        if (stage === "write") {
+          return JSON.stringify({
+            answers: [{ id: "q1", answer: captured, reason: "" }],
+            follow_up: "",
+          });
+        }
+        reviews++;
+        assert.match(JSON.parse(data).proposed, /ise rukawat nahi maana ja sakta/u);
+        return JSON.stringify({
+          evidence_ok: approved,
+          reason: approved ? "" : "Unsupported consequence",
+          presentation_issue: "",
+          ...coverage(plan),
+        });
+      },
+    });
+    assert.equal(reviews, approved ? 1 : 2);
+    assert.equal(events.includes("bounded_reply"), !approved);
+    assert.equal(reply.includes("ise rukawat nahi maana ja sakta"), approved);
+  });
+}
+
 void test("a specific unavailable answer loses only a repeated calculation footer, never a requested explanation", () => {
   const input = { ...value, language: "hinglish", query: "Canada visa ki tareekh batao" };
   const answer =
@@ -1051,8 +1109,8 @@ for (const scenario of [
           });
         }
         const proposed = JSON.parse(data).proposed;
-        assert.match(proposed, /padhai aur door ke safar/u);
-        assert.match(proposed, /videsh mein rehne/u);
+        assert.match(proposed, /9th house strong/u);
+        assert.match(proposed, /12th house ka sanket mila-jula hai/u);
         assert.doesNotMatch(proposed, /checked|ganana|ka sanket mile-jule hain/u);
         return JSON.stringify({
           evidence_ok: scenario !== "factual rejection",
