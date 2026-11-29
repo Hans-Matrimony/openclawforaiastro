@@ -454,7 +454,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
   const checkedPresentation = (parts) => {
     const timingBoilerplate =
       plan?.timing.status === "unavailable" &&
-      /\b(?:pakka|pakki|guarantee\w*|certain\w*|ganana|calculation|timing range)\b|पक्का|पक्की|गारंटी|गणना/u.test(
+      /\b(?:pakka|pakki|guarantee\w*|certain\w*|ganana|calculation|timing range|(?:specific\s+)?timing estimate)\b|पक्का|पक्की|गारंटी|गणना/iu.test(
         parts.answer,
       );
     if (!focused || (plan.answer_intent !== "explain_previous_assessment" && !timingBoilerplate)) {

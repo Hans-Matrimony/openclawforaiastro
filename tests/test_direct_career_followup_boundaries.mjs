@@ -4,7 +4,24 @@ import {futureAsPast} from '../extensions/reviewed-reading/direct/past-predictio
 import {unrelatedReadingTopic} from '../extensions/reviewed-reading/direct/reading-topic-guard.mjs';
 import {directAnswer} from '../extensions/reviewed-reading/direct/agent.mjs';
 import {get_horoscope_predictions} from '../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs';
+import {coherentEvidencePacket,writeCoherentReading} from '../extensions/reviewed-reading/direct/pilot-coherent-reading.mjs';
 const now=new Date('2026-11-28T10:00:00Z');
+
+test('captured unavailable timing jargon is replaced by the complete checked explanation without another reading round',async()=>{
+ const raw=get_horoscope_predictions({birth_date:'18/10/1998',birth_time:'06:35',location_name:'Jaipur, India'}).content[0].text;
+ const packet=coherentEvidencePacket([raw],'career',{focused:true});
+ const follow_up='Abhi aap job kar rahe hain ya job search mein hain?';
+ const draft={answer:'Stable job ke yog abhi kamzor dikhte hain. Chart mein kab stable job lag sakti hai, iska specific timing estimate available nahi hai.',
+  reason:'Career ke maamle mein 10va bhaav mazboot hai. Lekin Shani kamzor aur vakri hai, aur Surya bhi kamzor hai, yeh career mein rukawaton ke sanket hain.',remedy:'',follow_up};
+ let calls=0;
+ const reply=await writeCoherentReading({value:{query:'Meri stable job kab lagne ke yog hain?',language:'hinglish',history:[],reply_surface:'whatsapp'},
+  subject:'Meri stable job kab lagne ke yog hain?',packet,focused:true,continueConversation:true,timingRequested:true,
+  generate:async()=>{calls++;assert.ok(calls<=2,'A verified presentation problem needs no further writer/reviewer round');return JSON.stringify(calls===1?draft:{evidence_ok:true,reason:'',presentation_issue:'Use everyday wording instead of specific timing estimate available.'});},
+  validate:()=>null,fallback:'No checked answer'});
+ assert.equal(calls,2);assert.match(reply,/Shani/u);assert.match(reply,/Surya/u);
+ assert.match(reply,/saaf tareekh ya daur nahi/u);assert.ok(reply.endsWith(follow_up));
+ assert.doesNotMatch(reply,/timing estimate|available|No checked answer/u);
+});
 
 test('captured future timing limitations without a present auxiliary are not completed events',()=>{
  for(const text of [
