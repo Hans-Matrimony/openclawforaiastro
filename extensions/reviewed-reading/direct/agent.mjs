@@ -1161,7 +1161,7 @@ export async function directAnswer(
     } // Specialist/conflicting evidence retains its own checks.
     const requestPlan = focusedPilot ? pilotTurn?.decision?.request_plan : null;
     if (requestPlan?.parts.length > 1 && semanticIntent?.subject === "self") {
-      const entries = plannedEvidence(value, requestPlan, chartResults, {
+      const entries = await plannedEvidence(value, requestPlan, chartResults, {
         timingEnabled: env.ASTROFRIEND_PILOT_EVENT_TIMING_ENABLED === "1",
         now: now(),
       });

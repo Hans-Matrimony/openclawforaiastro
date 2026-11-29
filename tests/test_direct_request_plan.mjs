@@ -3,7 +3,10 @@ import test from "node:test";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
 import { get_horoscope_predictions } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { focusedReadingFallback } from "../extensions/reviewed-reading/direct/focused-reading-delivery.mjs";
-import { plannedEvidence } from "../extensions/reviewed-reading/direct/planned-reading.mjs";
+import {
+  plannedEvidence,
+  writePlannedReading,
+} from "../extensions/reviewed-reading/direct/planned-reading.mjs";
 import { requestCoverageIssue } from "../extensions/reviewed-reading/direct/request-plan.mjs";
 import {
   parseSemanticDecision,
@@ -155,10 +158,10 @@ void test("coverage needs explicit independent confirmation of every goal and th
   }
 });
 
-void test("one confirmed chart gets independent local timing for each actual topic; a failure never borrows an old window", () => {
+void test("one confirmed chart gets independent local timing for each actual topic; a failure never borrows an old window", async () => {
   const plan = parseSemanticDecision(routing, value).request_plan;
   const calls = [];
-  const entries = plannedEvidence(value, plan, [raw], {
+  const entries = await plannedEvidence(value, plan, [raw], {
     timingEnabled: true,
     now,
     calculate: (_, options) => {
@@ -248,7 +251,7 @@ for (const rejectMissingCoverage of [false, true]) {
   });
 }
 
-void test("an unavailable marriage type or other person's reading cannot erase a supported career part or use the self profile", () => {
+void test("an unavailable marriage type or other person's reading cannot erase a supported career part or use the self profile", async () => {
   const plan = {
     ...rawPlan,
     latest_message: "How is my career, will it be love or arranged, and what about my wife's work?",
@@ -272,7 +275,7 @@ void test("an unavailable marriage type or other person's reading cannot erase a
       },
     ],
   };
-  const entries = plannedEvidence(value, plan, [raw], { timingEnabled: true, now });
+  const entries = await plannedEvidence(value, plan, [raw], { timingEnabled: true, now });
   assert.deepEqual(
     entries.map((entry) => entry.status),
     ["checked", "unavailable", "unavailable"],
@@ -286,7 +289,9 @@ void test("a single detailed reading keeps the exact goal in its writer and inde
     context_mode: "new_question",
     parts: [{ ...parts[0], question: input.query, capability: "natal_outlook" }],
   };
-  const packet = plannedEvidence(input, { ...one, latest_message: input.query }, [raw], { now })[0];
+  const packet = (
+    await plannedEvidence(input, { ...one, latest_message: input.query }, [raw], { now })
+  )[0];
   const text = focusedReadingFallback(packet.reading_plan, input);
   let reviews = 0;
   const result = await directAnswer(input, {
@@ -432,5 +437,69 @@ void test("an unsupported fresh marriage-type question gets a complete structure
     },
   });
   assert.equal(result.reply, reply);
+  assert.equal(calls, 2);
+});
+
+void test("recorded marriage-type jargon is repaired locally while preserving the checked career answer and independent review", async () => {
+  const input = {
+    ...value,
+    language: "hinglish",
+    query: "Meri job aur love ya arranged shaadi dono batao.",
+  };
+  const plan = {
+    latest_message: input.query,
+    context_mode: "new_question",
+    parts: [
+      { ...parts[0], capability: "natal_outlook" },
+      {
+        id: "q2",
+        question: "Meri shaadi love hogi ya arranged?",
+        topic: "marriage",
+        subject: "self",
+        capability: "unavailable",
+        event: "none",
+      },
+    ],
+  };
+  const entries = await plannedEvidence(input, plan, [raw], { now });
+  const career = focusedReadingFallback(entries[0].reading_plan, input);
+  let calls = 0;
+  const reply = await writePlannedReading({
+    value: input,
+    requestPlan: plan,
+    entries,
+    now,
+    generate: async (_, data, stage) => {
+      calls++;
+      if (stage === "write") {
+        return JSON.stringify({
+          answers: [
+            { id: "q1", answer: career, reason: "" },
+            {
+              id: "q2",
+              answer: "Aapki shaadi love hogi ya arranged, yeh is reading se establish nahi hota.",
+              reason: "",
+            },
+          ],
+          follow_up: "",
+        });
+      }
+      const review = JSON.parse(data);
+      assert.equal(review.answers[0].answer, career);
+      assert.doesNotMatch(review.proposed, /establish/u);
+      assert.equal(
+        review.answers[1].answer,
+        "Abhi yeh saaf nahi hai ki aapki love marriage hogi ya arranged.",
+      );
+      return JSON.stringify({
+        evidence_ok: true,
+        reason: "",
+        presentation_issue: "",
+        ...coverage(plan),
+      });
+    },
+  });
+  assert.ok(reply.includes(career));
+  assert.doesNotMatch(reply, /establish/u);
   assert.equal(calls, 2);
 });

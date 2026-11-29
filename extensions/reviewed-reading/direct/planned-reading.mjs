@@ -1,11 +1,14 @@
-import { calculateEventTiming } from "./assets/dev-v2/event-timing.mjs";
 import { chartClaimConflicts } from "./chart-claims.mjs";
 import { chartGroundingConflicts } from "./chart-grounding.mjs";
 import { continuationPolicy, continuationIssue } from "./conversation-continuation.mjs";
 import { eventWindowReplyIssue } from "./event-window-evidence.mjs";
 import { focusedReadingFallback, focusedReplyIssue } from "./focused-reading-delivery.mjs";
 import { houseLordConflicts } from "./house-evidence.mjs";
-import { marriageQuestion, marriageQuestionFallback } from "./marriage-question.mjs";
+import {
+  marriageQuestion,
+  marriageQuestionFallback,
+  marriageQuestionIssue,
+} from "./marriage-question.mjs";
 import { pastPrediction, futureAsPast } from "./past-prediction.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { coherentEvidencePacket } from "./pilot-coherent-reading.mjs";
@@ -19,12 +22,26 @@ import { responseLanguageInstruction } from "./response-language.mjs";
 
 // Reuse the confirmed chart, never another person's birth details or an old
 // topic's event window. These are local calculations, not extra model requests.
-export function plannedEvidence(
+export async function plannedEvidence(
   value,
   requestPlan,
   chartResults,
-  { timingEnabled, now, calculate = calculateEventTiming } = {},
+  { timingEnabled, now, calculate } = {},
 ) {
+  if (
+    timingEnabled &&
+    !calculate &&
+    requestPlan.parts.some((part) => part.capability === "event_timing")
+  ) {
+    try {
+      // Keep native ephemeris loading inside the established asynchronous path.
+      // Eager loading through the gateway's plugin transpiler changes CJS/ESM
+      // interop and can prevent every direct-answer route from registering.
+      ({ calculateEventTiming: calculate } = await import("./assets/dev-v2/event-timing.mjs"));
+    } catch {
+      calculate = () => ({ status: "unavailable", windows: [] });
+    }
+  }
   return requestPlan.parts.map((part) => {
     const entry = {
       id: part.id,
@@ -169,10 +186,20 @@ export async function writePlannedReading({
         ) {
           throw Error("Do not omit, duplicate or reorder a requested answer.");
         }
-        const text = [item.answer, item.reason]
+        let text = [item.answer, item.reason]
           .map((part) => part.trim())
           .filter(Boolean)
           .join("\n\n");
+        const marriage = marriageQuestion(entry.question, entry.topic);
+        if (
+          entry.status === "unavailable" &&
+          marriageQuestionIssue(text, marriage, { language: value.language })
+        ) {
+          // A fixed truthful boundary can replace jargon without re-generating
+          // unrelated supported answers. The complete display is still reviewed.
+          text = marriageQuestionFallback(marriage, value.language);
+          draft.answers[index] = { id: item.id, answer: text, reason: "" };
+        }
         if (text.length > 2000 || pastPrediction(text, now) || futureAsPast(text, now)) {
           throw Error("Keep the answer concise and preserve the correct event tense.");
         }
