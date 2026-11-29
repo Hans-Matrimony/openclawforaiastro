@@ -1170,8 +1170,15 @@ export async function directAnswer(
         requestPlan,
         entries,
         now: now(),
-        generate: (instruction, data) =>
-          generateClosing(instruction, redactIdentity(data, value.user_id), 1400, true, true),
+        generate: (instruction, data, stage) =>
+          generateClosing(
+            instruction,
+            redactIdentity(data, value.user_id),
+            stage === "review" ? 800 : entries.length > 2 ? 1400 : 1000,
+            true,
+            true,
+            { reasoningEffort: stage === "review" ? "minimal" : "low" },
+          ),
         onEvent: (event) => validation.push("pilot_request_plan_" + event),
       });
       signal.throwIfAborted();

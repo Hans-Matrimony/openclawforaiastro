@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
 import { get_horoscope_predictions } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
+import { sameBirth } from "../extensions/reviewed-reading/direct/birth-evidence.mjs";
 import { focusedReadingFallback } from "../extensions/reviewed-reading/direct/focused-reading-delivery.mjs";
 import {
   plannedEvidence,
   writePlannedReading,
+  normalizePlannedReadingLanguage,
 } from "../extensions/reviewed-reading/direct/planned-reading.mjs";
 import { unrelatedReadingTopic } from "../extensions/reviewed-reading/direct/reading-topic-guard.mjs";
 import { requestCoverageIssue } from "../extensions/reviewed-reading/direct/request-plan.mjs";
@@ -14,6 +16,7 @@ import {
   semanticResponseFormat,
   semanticContinuationPolicy,
 } from "../extensions/reviewed-reading/direct/semantic-routing.mjs";
+import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
 
 const value = {
   user_id: "919000000001",
@@ -674,7 +677,10 @@ void test("overseas study keeps its explicitly requested education facet without
           follow_up: "",
         });
       }
-      assert.equal(JSON.parse(data).proposed.includes(outlook), true);
+      assert.equal(
+        JSON.parse(data).proposed.includes(normalizePlannedReadingLanguage(outlook, input)),
+        true,
+      );
       return JSON.stringify({
         evidence_ok: true,
         reason: "",
@@ -761,4 +767,149 @@ void test("a rejected part retains the concrete review defect during revision in
   });
   assert.equal(result.reply, corrected);
   assert.equal(calls, 4);
+});
+
+void test("planned wording is normalized before complete independent review without changing quoted language or dates", async () => {
+  const input = { ...value, language: "hinglish", query: "Job aur visa ka samay alag batao." };
+  const text =
+    'Timing ka checked window nahi hai. Checked calculation nahi hai. "checked window" 2027-09 to 2027-11';
+  assert.equal(
+    normalizePlannedReadingLanguage(text, input),
+    'saaf samay nahi hai. ganana nahi hai. "checked window" 2027-09 to 2027-11',
+  );
+  assert.equal(normalizePlannedReadingLanguage(text, { ...input, language: "english" }), text);
+  assert.equal(
+    normalizePlannedReadingLanguage("`checked window` https://example.com/checked-window", input),
+    "`checked window` https://example.com/checked-window",
+  );
+  const plan = {
+    latest_message: input.query,
+    context_mode: "new_question",
+    response_mode: "answer_only",
+    parts: [{ ...parts[0], question: "Visa date", capability: "unavailable" }],
+  };
+  const entries = await plannedEvidence(input, plan, [], { now });
+  let calls = 0;
+  const reply = await writePlannedReading({
+    value: input,
+    requestPlan: plan,
+    entries,
+    now,
+    generate: async (prompt, data, stage) => {
+      calls++;
+      assert.match(prompt, /reasons.neutral is neither support nor an obstacle/u);
+      if (stage === "write") {
+        return JSON.stringify({
+          answers: [{ id: "q1", answer: "Timing ka checked window nahi hai.", reason: "" }],
+          follow_up: "",
+        });
+      }
+      const shown = JSON.parse(data);
+      assert.equal(shown.answers[0].answer, "saaf samay nahi hai.");
+      assert.equal(shown.proposed, "saaf samay nahi hai.");
+      return JSON.stringify({
+        evidence_ok: true,
+        reason: "",
+        presentation_issue: "",
+        ...coverage(plan),
+      });
+    },
+  });
+  assert.equal(reply, "saaf samay nahi hai.");
+  assert.equal(calls, 2);
+});
+
+void test("real production tool boundary accepts saved ISO and named dates with one chart and three model calls", async () => {
+  for (const date of ["1998-10-18", "18 October 1998"]) {
+    const input = {
+      ...value,
+      birth: { ...value.birth, date },
+      language: "hinglish",
+      query: "Videsh mein padhai ke yog aur Canada visa ki exact approval date alag batao.",
+    };
+    const plan = {
+      context_mode: "new_question",
+      response_mode: "answer_only",
+      parts: [
+        {
+          ...parts[0],
+          topic: "abroad",
+          capability: "natal_outlook",
+          question: "Videsh mein padhai ke yog",
+        },
+        {
+          ...parts[0],
+          id: "q2",
+          topic: "abroad",
+          capability: "unavailable",
+          question: "Canada visa ki exact approval date",
+        },
+      ],
+    };
+    let calls = 0,
+      tools = 0;
+    const result = await directAnswer(input, {
+      env: { ...env, VEDASTRO_DIRECT_USE_LOCAL_ENGINE: "1" },
+      now: () => now,
+      makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+      makeTools: (options) => {
+        const execute = createTools(options);
+        return async (name, args) => {
+          tools++;
+          assert.equal(
+            sameBirth(
+              { date: args.birth_date, time: args.birth_time, location_name: args.location_name },
+              input.birth,
+            ),
+            true,
+          );
+          return execute(name, args);
+        };
+      },
+      fetchImpl: async (_, options) => {
+        calls++;
+        const request = JSON.parse(options.body),
+          prompt = request.messages[0].content;
+        assert.notEqual(request.tool_choice, "required", "No redundant tool-selection model round");
+        if (calls === 1) {
+          return respond({
+            route: "checked_reading",
+            reply: "",
+            request_plan: plan,
+            intent: { ...intent, topic: "abroad", timing: true },
+          });
+        }
+        if (prompt.startsWith("Write the complete reply to this multi-part question")) {
+          assert.equal(request.max_tokens, 1000);
+          assert.equal(request.reasoning.effort, "low");
+          return respond({
+            answers: [
+              {
+                id: "q1",
+                answer:
+                  "Videsh mein padhai ke yog dikhte hain. 9ve ghar ki sthiti mazboot hai aur 12ve ghar ke sanket mile-jule hain.",
+                reason: "",
+              },
+              { id: "q2", answer: "Canada visa ki tareekh kundli se nahi bata sakti.", reason: "" },
+            ],
+            follow_up: "",
+          });
+        }
+        assert.match(prompt, /^Review this multi-part reply/u);
+        assert.equal(request.reasoning.effort, "minimal");
+        assert.equal(request.max_tokens, 800);
+        return respond({
+          evidence_ok: true,
+          reason: "",
+          presentation_issue: "",
+          ...coverage(plan),
+        });
+      },
+    });
+    assert.equal(tools, 1);
+    assert.equal(calls, 3);
+    assert.ok(result.answer_validation.includes("pilot_selected_self_chart_prepared"));
+    assert.ok(result.answer_validation.includes("pilot_request_plan_verified"));
+    assert.doesNotMatch(result.reply, /checked|2031|busy/iu);
+  }
 });

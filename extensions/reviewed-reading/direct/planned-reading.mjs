@@ -2,7 +2,11 @@ import { chartClaimConflicts } from "./chart-claims.mjs";
 import { chartGroundingConflicts } from "./chart-grounding.mjs";
 import { continuationPolicy, continuationIssue } from "./conversation-continuation.mjs";
 import { eventWindowReplyIssue } from "./event-window-evidence.mjs";
-import { focusedReadingFallback, focusedReplyIssue } from "./focused-reading-delivery.mjs";
+import {
+  focusedReadingFallback,
+  focusedReplyIssue,
+  normalizeFocusedReadingLanguage,
+} from "./focused-reading-delivery.mjs";
 import { houseLordConflicts } from "./house-evidence.mjs";
 import {
   marriageQuestion,
@@ -124,12 +128,37 @@ export async function plannedEvidence(
   });
 }
 
+const sharedPlanPolicy = `For each part, reading_plan is authoritative for the interpretation as well as its checked_evidence. reasons.supporting supplies favorable factors, reasons.opposing supplies actual obstacles, and reasons.neutral is neither support nor an obstacle. A mixed or neutral house-strength indicator does not imply difficulty, adjustment problems, delay, or a real-life circumstance. Do not turn it into either a negative claim or a claim that there are no obstacles. Retain actual opposing factors when supplied.
+Answer each distinct goal once in ordinary chat language, usually 25-45 words for a reading and one short sentence for a limitation; there is no minimum. An attributed chart possibility already expresses uncertainty: do not stack a guarantee/admission disclaimer onto it. A part whose timing is not requested needs no date or timing disclaimer merely because another part asks when. Give any requested supplied month/year window with both boundaries; otherwise explain the missing timing once for that specific goal. An unsupported visa, bank or other person's decision must not acquire a forecast from the adjacent reading.
+Keep internal terms such as checked calculation, checked window, evidence, capability, packet, classification and status out of the reply. In Hinglish prefer natural phrases such as "padhai ke yog dikhte hain", "samay saaf nahi hai" and "visa ki tareekh kundli se nahi bata sakti" when those meanings are supported. Explain chart reasons together in ordinary Hindi; use numbered houses or technical terms only when they clarify the answer. These examples are wording guidance, not additional facts. Preserve dates, actors, negation, the degree of certainty and all material opposing evidence. Review these same constraints without demanding extra caveats or a compulsory closing question.`;
+
+// Presentation-only vocabulary replacements happen before independent review.
+// Quoted text, code, links, numbers, dates and uncertainty retain their meaning.
+export function normalizePlannedReadingLanguage(text, value) {
+  if (value.language !== "hinglish") {
+    return text;
+  }
+  return normalizeFocusedReadingLanguage(text, value)
+    .split(/(```[\s\S]*?```|`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|https?:\/\/\S+)/gu)
+    .map((part, index) =>
+      index % 2
+        ? part
+        : part
+            .replace(/\btiming\s+ka\s+checked\s+window\b/giu, "saaf samay")
+            .replace(/\bchecked\s+(?:timing\s+)?window\b/giu, "saaf samay")
+            .replace(/\bchecked\s+calculation\b/giu, "ganana"),
+    )
+    .join("");
+}
+
 const writerContract = `Write the complete reply to this multi-part question. Return JSON only: {"answers":[{"id":"q1","answer":"direct answer","reason":"brief relevant reason or empty"}],"follow_up":"optional contextual question or empty"}.
-Use exactly one answers entry for every request_plan part, in order. Answer each goal directly using ONLY that entry's checked_evidence or its stated limitation. Keep a supported answer even if another part is unavailable. Do not infer a marriage type, consent, medical prognosis, lifespan, approval, or exact day from general chart factors. Never borrow another entry's dates. Explain a gap once in plain language for that specific question; do not claim a known profile is missing or offer an unavailable calculation. An unavailable future date cannot be supplied from memory. Context-only parts use known dialogue and ordinary guidance, without fabricated events, live market facts or claimed writes. The original latest_message overrides a faulty plan paraphrase. Preserve all material support and opposing factors; translate technical details into natural language. The output is conversational, with short separate answer/reason bubbles, not a report or planet inventory. Usually aim for 35-55 words per substantive reading; a short limitation can be one sentence. No repeated verdict/date/disclaimer, service menu or forced question. Follow requested language, listening and format preferences. A follow-up is optional, must be relevant and must not ask for facts already supplied.
-${requestWriterInstruction}`;
+Use exactly one answers entry for every request_plan part, in order. Answer each goal directly using ONLY that entry's checked_evidence or its stated limitation. Keep a supported answer even if another part is unavailable. Do not infer a marriage type, consent, medical prognosis, lifespan, approval, or exact day from general chart factors. Never borrow another entry's dates. Explain a gap once in plain language for that specific question; do not claim a known profile is missing or offer an unavailable calculation. An unavailable future date cannot be supplied from memory. Context-only parts use known dialogue and ordinary guidance, without fabricated events, live market facts or claimed writes. The original latest_message overrides a faulty plan paraphrase. Preserve all material support and opposing factors; translate technical details into natural language. The output is conversational, with short separate answer/reason bubbles, not a report or planet inventory. Usually aim for 25-45 words per substantive reading; a short limitation can be one sentence. No repeated verdict/date/disclaimer, service menu or forced question. Follow requested language, listening and format preferences. A follow-up is optional, must be relevant and must not ask for facts already supplied.
+${requestWriterInstruction}
+${sharedPlanPolicy}`;
 const reviewContract = `Review this multi-part reply against the ORIGINAL latest_message, request_plan and the separate evidence for each answer. Return JSON only: {"evidence_ok":true,"reason":"","presentation_issue":"","request_plan_ok":true,"request_coverage":[{"id":"q1","addressed":true}]}.
 Reject unsupported facts, missing supplied timing requested for that part, changed date boundaries, lost material opposing evidence, wrong person/topic, borrowed dates, predictions from unavailable/context-only entries, invented memories or saves, or ignored user constraints. An explicit specific limitation is a valid answer to an unsupported request. Check each section against ONLY its own evidence. Review the complete displayed reply and closing; do not demand an extra question or a longer reply. Use presentation_issue only for a concrete clarity/wording defect. Do not replace the answer with another prediction.
-${requestCoverageInstruction}`;
+${requestCoverageInstruction}
+${sharedPlanPolicy}`;
 
 export async function writePlannedReading({
   value,
@@ -186,6 +215,8 @@ export async function writePlannedReading({
         ) {
           throw Error("Do not omit, duplicate or reorder a requested answer.");
         }
+        item.answer = normalizePlannedReadingLanguage(item.answer.trim(), value);
+        item.reason = normalizePlannedReadingLanguage(item.reason.trim(), value);
         let text = [item.answer, item.reason]
           .map((part) => part.trim())
           .filter(Boolean)
@@ -220,7 +251,8 @@ export async function writePlannedReading({
         }
         displayed.push(text);
       }
-      const reply = [...displayed, draft.follow_up.trim()].filter(Boolean).join("\n\n");
+      draft.follow_up = normalizePlannedReadingLanguage(draft.follow_up.trim(), value);
+      const reply = [...displayed, draft.follow_up].filter(Boolean).join("\n\n");
       if (reply.split(/\s+/u).length > 220 || reply.length > 5000) {
         throw Error(
           "Shorten the wording while retaining every requested answer and material opposing factor.",
@@ -245,9 +277,9 @@ export async function writePlannedReading({
         coverage
       ) {
         throw Error(
-          coverage ||
-            review.reason ||
+          review.reason ||
             review.presentation_issue ||
+            coverage ||
             "The complete answer needs factual review.",
         );
       }
