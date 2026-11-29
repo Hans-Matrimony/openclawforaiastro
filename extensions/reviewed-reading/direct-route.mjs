@@ -1,18 +1,24 @@
 import { createReadingHandler } from "./direct-http.mjs";
 import { directAnswer } from "./direct/agent.mjs";
-import { directReleaseEnabled } from "./direct/release.mjs";
 import { formatDisplayReply } from "./direct/format-reply.mjs";
 import { focusedReadingEnabled } from "./direct/pilot-coherent-reading.mjs";
+import { directReleaseEnabled } from "./direct/release.mjs";
 
 export const directEnabled = directReleaseEnabled;
 
 // Fixed internal categories only. Never log arbitrary exception text, tool
 // arguments, provider bodies, request contents or personal identifiers.
 export function directFailureCategory(error) {
-  if(error?.code==='conversation_review_failed')return 'conversation_review_failed';
-  if (/^model_http_[45][0-9]{2}$/.test(error?.code ?? "")) return error.code;
-  if (["AbortError", "TimeoutError"].includes(error?.name)) return "generation_timeout";
-  const category = ({
+  if (error?.code === "conversation_review_failed") {
+    return "conversation_review_failed";
+  }
+  if (/^model_http_[45][0-9]{2}$/.test(error?.code ?? "")) {
+    return error.code;
+  }
+  if (["AbortError", "TimeoutError"].includes(error?.name)) {
+    return "generation_timeout";
+  }
+  const category = {
     "Direct context too large": "context_too_large",
     "Direct response too large": "model_response_too_large",
     "Missing direct reply": "model_reply_missing",
@@ -23,7 +29,7 @@ export function directFailureCategory(error) {
     "Tool arguments must be an object": "invalid_tool_arguments",
     "Personal reading requires a successful chart tool": "chart_evidence_missing",
     "Timing reading requires the period schedule": "period_evidence_missing",
-  })[error?.message];
+  }[error?.message];
   return typeof category === "string" ? category : "generation_failed";
 }
 
@@ -64,16 +70,25 @@ export function validateDirectInput(value) {
     ) ||
     (value.user_gender !== undefined &&
       !["male", "female", "unknown"].includes(value.user_gender)) ||
-    (value.reply_surface !== undefined && !['whatsapp', 'voice'].includes(value.reply_surface)) ||
+    (value.reply_surface !== undefined && !["whatsapp", "voice"].includes(value.reply_surface)) ||
     (value.user_name !== undefined &&
-      (typeof value.user_name !== "string" || value.user_name.length > 80 ||
+      (typeof value.user_name !== "string" ||
+        value.user_name.length > 80 ||
         !/^[\p{L}\p{M}][\p{L}\p{M} .'’-]*$/u.test(value.user_name))) ||
     (value.quota_context !== undefined &&
       (typeof value.quota_context !== "string" || value.quota_context.length > 2048)) ||
-    (value.profile_update_status !== undefined && !['saved', 'needs_confirmation', 'invalid', 'unavailable'].includes(value.profile_update_status)) ||
-    (value.reply_to !== undefined && (!value.reply_to || typeof value.reply_to !== 'object' || Array.isArray(value.reply_to) ||
-      Object.keys(value.reply_to).some(k => !['role', 'text'].includes(k)) ||
-      !['user', 'assistant'].includes(value.reply_to.role) || typeof value.reply_to.text !== 'string' || value.reply_to.text.length > 1200)) ||
+    (value.profile_update_status !== undefined &&
+      !["saved", "needs_confirmation", "invalid", "unavailable"].includes(
+        value.profile_update_status,
+      )) ||
+    (value.reply_to !== undefined &&
+      (!value.reply_to ||
+        typeof value.reply_to !== "object" ||
+        Array.isArray(value.reply_to) ||
+        Object.keys(value.reply_to).some((k) => !["role", "text"].includes(k)) ||
+        !["user", "assistant"].includes(value.reply_to.role) ||
+        typeof value.reply_to.text !== "string" ||
+        value.reply_to.text.length > 1200)) ||
     typeof value.language !== "string" ||
     value.language.length > 32
   ) {
@@ -95,38 +110,50 @@ export function createDirectHandler(
   calculate = directAnswer,
   { env = process.env, ...options } = {},
 ) {
-  const handler = createReadingHandler(async (value, requestOptions) => {
-    try {
-      const result = await calculate(value, { env, signal: requestOptions?.signal });
-      // Focused replies are reviewed in their final display form. The legacy
-      // formatter removes evidence words (e.g. retrograde) and punctuation, so
-      // running it after review can change both meaning and grammar.
-      if (focusedReadingEnabled(env, value) &&
-          (['pilot_coherent_reading','pilot_paired_timing'].includes(result?.answer_response_flow) ||
-            ['conversation','advice','clarification'].includes(result?.answer_conversation_route))) return result;
-      return typeof result?.reply === "string"
-        ? { ...result, reply: formatDisplayReply(result.reply) }
-        : result;
-    } catch (error) {
-      // Fixed operational categories only; no user data or upstream response bodies.
-      const code = directFailureCategory(error);
-      console.warn("[direct-answer] " + code);
-      throw error;
-    }
-  }, {
-    ...options,
-    validate: (value) => {
-      validateDirectInput(value);
-      if (!directEnabled(env, value.user_id)) {
-        throw new Error("Caller outside pilot");
+  const handler = createReadingHandler(
+    async (value, requestOptions) => {
+      try {
+        const result = await calculate(value, { env, signal: requestOptions?.signal });
+        // Focused replies are reviewed in their final display form. The legacy
+        // formatter removes evidence words (e.g. retrograde) and punctuation, so
+        // running it after review can change both meaning and grammar.
+        if (
+          focusedReadingEnabled(env, value) &&
+          (["pilot_coherent_reading", "pilot_paired_timing"].includes(
+            result?.answer_response_flow,
+          ) ||
+            ["conversation", "advice", "clarification"].includes(result?.answer_conversation_route))
+        ) {
+          return result;
+        }
+        return typeof result?.reply === "string"
+          ? { ...result, reply: formatDisplayReply(result.reply) }
+          : result;
+      } catch (error) {
+        // Fixed operational categories only; no user data or upstream response bodies.
+        const code = directFailureCategory(error);
+        console.warn("[direct-answer] " + code);
+        throw error;
       }
-      return value;
     },
-    maxBody: 196608,
-    failureStatus: 503,
-    failureCode: "direct_answer_unavailable",
-    failureCategory: directFailureCategory,
-  });
+    {
+      // Short authenticated bursts wait before generation; sustained overload
+      // remains bounded and never triggers a replay of accepted model work.
+      maxQueued: 16,
+      ...options,
+      validate: (value) => {
+        validateDirectInput(value);
+        if (!directEnabled(env, value.user_id)) {
+          throw new Error("Caller outside pilot");
+        }
+        return value;
+      },
+      maxBody: 196608,
+      failureStatus: 503,
+      failureCode: "direct_answer_unavailable",
+      failureCategory: directFailureCategory,
+    },
+  );
   return (req, res) => {
     if (!directEnabled(env)) {
       res.writeHead(404, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -134,9 +161,13 @@ export function createDirectHandler(
       return;
     }
     // A no-generation invalid-input probe can confirm the running formatter.
-    res.setHeader("X-Astrofriend-Reply-Format", formatDisplayReply(
-      "house-7 ka score sirf kamzor hai, jo bahut kam hai.",
-    ) === "7ve ghar ki majbooti ka sanket bahut kamzor hai." ? "house-strength-v3" : "legacy");
+    res.setHeader(
+      "X-Astrofriend-Reply-Format",
+      formatDisplayReply("house-7 ka score sirf kamzor hai, jo bahut kam hai.") ===
+        "7ve ghar ki majbooti ka sanket bahut kamzor hai."
+        ? "house-strength-v3"
+        : "legacy",
+    );
     return handler(req, res);
   };
 }

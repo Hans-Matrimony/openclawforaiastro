@@ -1,11 +1,14 @@
+import { acquireReadingSlot } from "./reading-admission.mjs";
+
 const MAX_BODY = 196608;
-const MAX_CONCURRENT = 2;
 export function createReadingHandler(
   calculate,
   {
     validate,
     maxBody = MAX_BODY,
     concurrency = { active: 0 },
+    maxQueued = 0,
+    queueTimeoutMs = 20_000,
     failureStatus = 422,
     failureCode = "birth_details_unresolved",
     failureCategory,
@@ -24,24 +27,33 @@ export function createReadingHandler(
       send(405, { error: "method_not_allowed" });
       return;
     }
-    if (concurrency.active >= MAX_CONCURRENT) {
-      send(503, { error: "reading_busy" });
-      return;
-    }
-    concurrency.active += 1;
     const controller = new AbortController();
     const disconnected = () => {
-      if (!res.writableEnded) controller.abort();
+      if (!res.writableEnded) {
+        controller.abort();
+      }
     };
-    req.on?.('aborted', disconnected);
-    res.on?.('close', disconnected);
-    const timer = setTimeout(() => {
-      send(408, { error: "request_timeout" });
-      controller.abort();
-      req.destroy();
-    }, 10_000);
-    timer.unref();
+    req.on?.("aborted", disconnected);
+    res.on?.("close", disconnected);
+    let release;
+    let timer;
     try {
+      release = await acquireReadingSlot(concurrency, {
+        signal: controller.signal,
+        maxQueued,
+        waitMs: queueTimeoutMs,
+      });
+      if (!release) {
+        send(503, { error: "reading_busy" });
+        return;
+      }
+      controller.signal.throwIfAborted();
+      timer = setTimeout(() => {
+        send(408, { error: "request_timeout" });
+        controller.abort();
+        req.destroy();
+      }, 10_000);
+      timer.unref();
       let size = 0;
       const chunks = [];
       for await (const chunk of req) {
@@ -70,16 +82,18 @@ export function createReadingHandler(
         send(200, await calculate(value, { signal: controller.signal }, contractVersion));
       } catch (error) {
         // Never expose child output, birth details or filesystem information.
-        send(failureStatus, { error: failureCode,
-          ...(failureCategory ? { category: failureCategory(error) } : {}) });
+        send(failureStatus, {
+          error: failureCode,
+          ...(failureCategory ? { category: failureCategory(error) } : {}),
+        });
       }
     } catch {
       send(400, { error: "invalid_reading_request" });
     } finally {
       clearTimeout(timer);
-      req.off?.('aborted', disconnected);
-      res.off?.('close', disconnected);
-      concurrency.active -= 1;
+      req.off?.("aborted", disconnected);
+      res.off?.("close", disconnected);
+      release?.();
     }
   };
 }
