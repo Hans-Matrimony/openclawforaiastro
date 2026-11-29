@@ -34,6 +34,11 @@ import { readingTopicArea } from "./pilot-relationship-reading.mjs";
 import { pilotTopicPrompt } from "./pilot-topic-prompts.mjs";
 import { focusedReadingDialogue } from "./reading-dialogue.mjs";
 import { asksForTiming } from "./reading-intent.mjs";
+import {
+  requestWriterInstruction,
+  requestCoverageInstruction,
+  requestCoverageIssue,
+} from "./request-plan.mjs";
 import { responseLanguageInstruction } from "./response-language.mjs";
 import { studyWorkComparison } from "./study-work-comparison.mjs";
 
@@ -346,6 +351,7 @@ export async function writeCoherentReading({
   generate,
   validate,
   fallback,
+  requestPlan = null,
   onEvent = () => {},
 }) {
   const plan = focused
@@ -385,6 +391,7 @@ export async function writeCoherentReading({
       : (value.history ?? []).slice(-12),
     user_context: facts,
     checked_evidence: displayPacket,
+    ...(requestPlan ? { request_plan: requestPlan } : {}),
     remedy_references: remedies,
     ...(plan ? { reading_plan: plan } : {}),
     ...(continuity ? { continuation_policy: policy } : {}),
@@ -411,6 +418,7 @@ export async function writeCoherentReading({
       : reviewContract;
   const writer =
     writerContract +
+    (requestPlan ? "\n" + requestWriterInstruction : "") +
     estimateInstruction +
     continuation +
     followupFields +
@@ -685,6 +693,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             review = JSON.parse(
               await generate(
                 reviewerContract +
+                  (requestPlan ? "\n" + requestCoverageInstruction : "") +
                   estimateInstruction +
                   continuation +
                   "\n" +
@@ -707,6 +716,10 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             );
           } catch {
             review = null;
+          }
+          const coverageIssue = requestCoverageIssue(review, requestPlan);
+          if (coverageIssue) {
+            review = { evidence_ok: false, reason: coverageIssue, presentation_issue: "" };
           }
           if (
             review?.evidence_ok === true &&

@@ -26,6 +26,11 @@ import { personaInstruction } from "./persona.mjs";
 import { pilotMarathiStyle, marathiReviewInstruction } from "./pilot-language-style.mjs";
 import { selectedProfileRecall } from "./profile-recall.mjs";
 import { previousReply, explanationInstruction } from "./reply-explanation.mjs";
+import {
+  requestCoverageInstruction,
+  requestCoverageIssue,
+  requestCoverageReviewFormat,
+} from "./request-plan.mjs";
 import { responseLanguageInstruction } from "./response-language.mjs";
 import {
   semanticResponseFormat,
@@ -232,12 +237,17 @@ export async function interpretTurn(
   async function request(
     parser = (content) => {
       const parsed = parseTurnDecision(content, value, { allowRepeatedClarification: true });
-      return semanticRouting ? parseSemanticDecision(parsed, value) : parsed;
+      return semanticRouting
+        ? parseSemanticDecision(parsed, value, {
+            requirePlan: env.ASTROFRIEND_PILOT_REQUEST_PLAN_REQUIRED === "1",
+          })
+        : parsed;
     },
     review = false,
+    reviewPlan = null,
   ) {
     body.response_format =
-      semanticRouting && !review ? semanticResponseFormat : { type: "json_object" };
+      semanticRouting && !review ? semanticResponseFormat : requestCoverageReviewFormat(reviewPlan);
     // Keep interpretation at the configured effort. The bounded JSON verdict
     // checks an existing draft; it does not need another long generation budget.
     const requestBody =
@@ -446,6 +456,10 @@ export async function interpretTurn(
               ? "\nAlso check the candidate intent and route against the current user request. Reject a borrowed previous topic, wrong person, an ignored personal reading request, a false missing-profile claim or a forecast disguised as advice. A reported bereavement is not a death prediction. A practical question must not become astrology merely because its words mention career, love or a house.\n" +
                 explanationInstruction
               : "") +
+            (candidate.request_plan
+              ? "\nThe response schema requires status, issues, request_plan_ok and request_coverage together. Do not omit coverage even when rejecting. Only natal_outlook, event_timing and matching parts call for checked_reading. An unavailable part needs an honest direct limitation in conversation, not an unsupported chart handoff. No available tool establishes love-versus-arranged marriage or a particular person's marriage decision; a concise clear limitation for that question is valid useful progress, without a forced follow-up.\n" +
+                requestCoverageInstruction
+              : "") +
             memoryStatusInstruction +
             (naturalListening
               ? "\n" + naturalListeningInstruction + "\n" + companionBoundaryInstruction
@@ -458,7 +472,9 @@ export async function interpretTurn(
         },
         { role: "user", content: JSON.stringify({ conversation: envelope, candidate }) },
       ];
-      return request(parseConversationReview, true);
+      const verdict = await request(parseConversationReview, true, candidate.request_plan);
+      const coverageIssue = requestCoverageIssue(verdict, candidate.request_plan);
+      return coverageIssue ? { status: "reject", issues: [coverageIssue] } : verdict;
     }
     let verdict = await review(decision);
     // Keep an approved answer while attempting a bounded presentation repair.
@@ -470,6 +486,14 @@ export async function interpretTurn(
         (languageStyle && verdict.presentation_issue) ||
         (continueConversation &&
           continuationIssue(decision.reply, value, envelope.continuation_policy)));
+    if (
+      approved &&
+      decision.request_plan?.parts.every((part) => part.capability === "unavailable")
+    ) {
+      // A reviewed direct limitation already answers this request. Another
+      // model round merely to append a question creates delays and repetition.
+      return { decision: approved, usage };
+    }
     if (
       approved &&
       semanticRouting &&
@@ -625,6 +649,9 @@ export function parseConversationReview(content) {
   return {
     status: result.status,
     issues: result.issues,
+    ...(result.request_coverage !== undefined
+      ? { request_coverage: result.request_coverage, request_plan_ok: result.request_plan_ok }
+      : {}),
     ...(typeof presentation === "string" && presentation.length <= 1000
       ? { presentation_issue: presentation.trim() }
       : {}),

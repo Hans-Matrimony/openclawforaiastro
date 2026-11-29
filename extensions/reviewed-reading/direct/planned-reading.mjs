@@ -1,0 +1,254 @@
+import { calculateEventTiming } from "./assets/dev-v2/event-timing.mjs";
+import { chartClaimConflicts } from "./chart-claims.mjs";
+import { chartGroundingConflicts } from "./chart-grounding.mjs";
+import { continuationPolicy, continuationIssue } from "./conversation-continuation.mjs";
+import { eventWindowReplyIssue } from "./event-window-evidence.mjs";
+import { focusedReadingFallback, focusedReplyIssue } from "./focused-reading-delivery.mjs";
+import { houseLordConflicts } from "./house-evidence.mjs";
+import { marriageQuestion, marriageQuestionFallback } from "./marriage-question.mjs";
+import { pastPrediction, futureAsPast } from "./past-prediction.mjs";
+import { personaInstruction } from "./persona.mjs";
+import { coherentEvidencePacket } from "./pilot-coherent-reading.mjs";
+import { buildReadingPlan } from "./pilot-reading-plan.mjs";
+import {
+  requestWriterInstruction,
+  requestCoverageInstruction,
+  requestCoverageIssue,
+} from "./request-plan.mjs";
+import { responseLanguageInstruction } from "./response-language.mjs";
+
+// Reuse the confirmed chart, never another person's birth details or an old
+// topic's event window. These are local calculations, not extra model requests.
+export function plannedEvidence(
+  value,
+  requestPlan,
+  chartResults,
+  { timingEnabled, now, calculate = calculateEventTiming } = {},
+) {
+  return requestPlan.parts.map((part) => {
+    const entry = {
+      id: part.id,
+      question: part.question,
+      topic: part.topic,
+      subject: part.subject,
+      capability: part.capability,
+    };
+    const marriage = marriageQuestion(part.question, part.topic);
+    if (part.capability === "unavailable" || marriage?.pathway || marriage?.specific_person) {
+      return {
+        ...entry,
+        status: "unavailable",
+        limitation: marriage
+          ? "The tools do not establish marriage type or a specific person's decision."
+          : "No checked capability establishes this requested conclusion; do not substitute a broader forecast.",
+      };
+    }
+    if (["conversation", "previous_reply", "profile_recall"].includes(part.capability)) {
+      return {
+        ...entry,
+        status: "context_only",
+        limitation:
+          "Use only the supplied dialogue and selected profile, not a new prediction or a claim of current live knowledge.",
+      };
+    }
+    if (part.subject !== "self" || !["natal_outlook", "event_timing"].includes(part.capability)) {
+      return {
+        ...entry,
+        status: "unavailable",
+        limitation:
+          "This confirmed self chart cannot establish the requested other-person or specialist result. Ask only for the genuinely missing inputs, without reusing the self evidence.",
+      };
+    }
+    let rows = chartResults;
+    if (part.capability === "event_timing") {
+      rows = chartResults.map((text) => {
+        try {
+          const row = JSON.parse(text);
+          if (!row.birth_chart) {
+            return text;
+          }
+          // Strip the earlier topic's timing even when this calculation fails.
+          delete row.event_timing;
+          if (timingEnabled) {
+            row.event_timing = calculate(row, {
+              topic: part.topic,
+              propertyEvent: part.event,
+              asOf: now,
+            });
+          }
+          return JSON.stringify(row);
+        } catch {
+          return "{}";
+        }
+      });
+    }
+    const packet = coherentEvidencePacket(rows, part.topic, {
+      focused: true,
+      question: part.question,
+    });
+    if (!packet) {
+      return {
+        ...entry,
+        status: "unavailable",
+        limitation:
+          "The requested checked topic evidence is unavailable; do not borrow a different topic's result.",
+      };
+    }
+    const plan = buildReadingPlan({ ...value, query: part.question }, part.question, packet, [], {
+      timingRequested: part.capability === "event_timing",
+    });
+    return {
+      ...entry,
+      status: "checked",
+      checked_evidence: packet,
+      reading_plan: plan,
+      source_results: rows,
+    };
+  });
+}
+
+const writerContract = `Write the complete reply to this multi-part question. Return JSON only: {"answers":[{"id":"q1","answer":"direct answer","reason":"brief relevant reason or empty"}],"follow_up":"optional contextual question or empty"}.
+Use exactly one answers entry for every request_plan part, in order. Answer each goal directly using ONLY that entry's checked_evidence or its stated limitation. Keep a supported answer even if another part is unavailable. Do not infer a marriage type, consent, medical prognosis, lifespan, approval, or exact day from general chart factors. Never borrow another entry's dates. Explain a gap once in plain language for that specific question; do not claim a known profile is missing or offer an unavailable calculation. An unavailable future date cannot be supplied from memory. Context-only parts use known dialogue and ordinary guidance, without fabricated events, live market facts or claimed writes. The original latest_message overrides a faulty plan paraphrase. Preserve all material support and opposing factors; translate technical details into natural language. The output is conversational, with short separate answer/reason bubbles, not a report or planet inventory. Usually aim for 35-55 words per substantive reading; a short limitation can be one sentence. No repeated verdict/date/disclaimer, service menu or forced question. Follow requested language, listening and format preferences. A follow-up is optional, must be relevant and must not ask for facts already supplied.
+${requestWriterInstruction}`;
+const reviewContract = `Review this multi-part reply against the ORIGINAL latest_message, request_plan and the separate evidence for each answer. Return JSON only: {"evidence_ok":true,"reason":"","presentation_issue":"","request_plan_ok":true,"request_coverage":[{"id":"q1","addressed":true}]}.
+Reject unsupported facts, missing supplied timing requested for that part, changed date boundaries, lost material opposing evidence, wrong person/topic, borrowed dates, predictions from unavailable/context-only entries, invented memories or saves, or ignored user constraints. An explicit specific limitation is a valid answer to an unsupported request. Check each section against ONLY its own evidence. Review the complete displayed reply and closing; do not demand an extra question or a longer reply. Use presentation_issue only for a concrete clarity/wording defect. Do not replace the answer with another prediction.
+${requestCoverageInstruction}`;
+
+export async function writePlannedReading({
+  value,
+  requestPlan,
+  entries,
+  generate,
+  now,
+  onEvent = () => {},
+}) {
+  const payload = {
+    latest_message: value.query,
+    request_plan: requestPlan,
+    language: value.language,
+    dialogue: (value.history ?? []).slice(-20),
+    selected_profile: {
+      birth: value.birth,
+      name: value.user_name ?? null,
+      gender: value.user_gender ?? null,
+    },
+    profile_update_status: value.profile_update_status ?? null,
+    continuation_policy: continuationPolicy(value),
+    parts: entries.map(({ source_results: _sourceResults, ...entry }) => entry),
+  };
+  const style =
+    "\n" +
+    personaInstruction(value, { includeDeliveryPolicy: false }) +
+    "\n" +
+    responseLanguageInstruction(value);
+  let feedback = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const draft = JSON.parse(
+        await generate(writerContract + style, JSON.stringify({ ...payload, feedback }), "write"),
+      );
+      if (
+        !Array.isArray(draft.answers) ||
+        draft.answers.length !== entries.length ||
+        typeof draft.follow_up !== "string" ||
+        draft.follow_up.length > 300 ||
+        Object.keys(draft).some((key) => !["answers", "follow_up"].includes(key))
+      ) {
+        throw Error("Return every requested part using the exact answers/follow_up structure.");
+      }
+      const displayed = [];
+      for (const [index, item] of draft.answers.entries()) {
+        const entry = entries[index];
+        if (
+          !item ||
+          item.id !== entry.id ||
+          typeof item.answer !== "string" ||
+          !item.answer.trim() ||
+          typeof item.reason !== "string" ||
+          Object.keys(item).some((key) => !["id", "answer", "reason"].includes(key))
+        ) {
+          throw Error("Do not omit, duplicate or reorder a requested answer.");
+        }
+        const text = [item.answer, item.reason]
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .join("\n\n");
+        if (text.length > 2000 || pastPrediction(text, now) || futureAsPast(text, now)) {
+          throw Error("Keep the answer concise and preserve the correct event tense.");
+        }
+        if (entry.status === "checked") {
+          const issue =
+            focusedReplyIssue(text, entry.reading_plan) ||
+            eventWindowReplyIssue(text, entry.checked_evidence.timing_estimate, {
+              requested: entry.capability === "event_timing",
+            });
+          if (
+            issue ||
+            chartClaimConflicts(text, entry.source_results).length ||
+            houseLordConflicts(text, entry.source_results).length ||
+            chartGroundingConflicts(text, entry.source_results, value).length
+          ) {
+            throw Error(issue || "Preserve this part's actual checked planets, houses and roles.");
+          }
+        }
+        displayed.push(text);
+      }
+      const reply = [...displayed, draft.follow_up.trim()].filter(Boolean).join("\n\n");
+      if (reply.split(/\s+/u).length > 220 || reply.length > 5000) {
+        throw Error(
+          "Shorten the wording while retaining every requested answer and material opposing factor.",
+        );
+      }
+      const continuity = continuationIssue(reply, value, payload.continuation_policy);
+      if (payload.continuation_policy.mode === "quiet" && continuity) {
+        throw Error(continuity);
+      }
+      const review = JSON.parse(
+        await generate(
+          reviewContract + style,
+          JSON.stringify({ ...payload, answers: draft.answers, proposed: reply }),
+          "review",
+        ),
+      );
+      const coverage = requestCoverageIssue(review, requestPlan);
+      if (
+        review.evidence_ok !== true ||
+        review.reason !== "" ||
+        review.presentation_issue !== "" ||
+        coverage
+      ) {
+        throw Error(
+          coverage ||
+            review.reason ||
+            review.presentation_issue ||
+            "The complete answer needs factual review.",
+        );
+      }
+      onEvent("verified");
+      return reply;
+    } catch (error) {
+      feedback = String(error.message).slice(0, 900);
+      onEvent("rejected");
+    }
+  }
+  // Deterministic checked boundaries/outlooks preserve every part if both
+  // reviewed drafts fail. No unchecked model draft or generic busy loop ships.
+  onEvent("bounded_reply");
+  return entries
+    .map((entry) => {
+      if (entry.status === "checked") {
+        return focusedReadingFallback(entry.reading_plan, { ...value, query: entry.question });
+      }
+      const marriage = marriageQuestion(entry.question, entry.topic);
+      if (marriage) {
+        return marriageQuestionFallback(marriage, value.language);
+      }
+      return value.language === "english"
+        ? "I cannot establish the other requested outcome from the information available here."
+        : value.language === "hindi"
+          ? "आपके दूसरे सवाल का नतीजा अभी उपलब्ध जानकारी से साफ़ नहीं है।"
+          : "Aapke doosre sawal ka nateeja abhi ki jaankari se saaf nahi hai.";
+    })
+    .filter(Boolean)
+    .join("\n\n");
+}

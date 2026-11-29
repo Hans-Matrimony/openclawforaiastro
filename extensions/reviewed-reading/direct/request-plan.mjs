@@ -1,0 +1,181 @@
+const capabilities = [
+  "natal_outlook",
+  "event_timing",
+  "matching",
+  "profile_recall",
+  "previous_reply",
+  "conversation",
+  "unavailable",
+];
+const events = ["none", "purchase", "sale", "construction", "loan"];
+const readingCapabilities = new Set(["natal_outlook", "event_timing", "matching"]);
+const timedTopics = new Set(["marriage", "relationship", "career", "money", "property"]);
+const natalTopics = new Set([
+  "overview",
+  "marriage",
+  "relationship",
+  "career",
+  "money",
+  "education",
+  "abroad",
+  "property",
+]);
+
+export function requestPlanSchema(topics, subjects) {
+  const choice = (values) => ({ type: "string", enum: values });
+  return {
+    type: "object",
+    additionalProperties: false,
+    required: ["context_mode", "parts"],
+    properties: {
+      context_mode: choice(["new_question", "follow_up", "correction", "mixed"]),
+      parts: {
+        type: "array",
+        minItems: 1,
+        maxItems: 4,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["id", "question", "topic", "subject", "capability", "event"],
+          properties: {
+            id: { type: "string" },
+            question: { type: "string" },
+            topic: choice(topics),
+            subject: choice(subjects),
+            capability: choice(capabilities),
+            event: choice(events),
+          },
+        },
+      },
+    },
+  };
+}
+
+export function parseRequestPlan(raw, value, intent) {
+  if (
+    !raw ||
+    Object.keys(raw).length !== 2 ||
+    !["new_question", "follow_up", "correction", "mixed"].includes(raw.context_mode) ||
+    !Array.isArray(raw.parts) ||
+    raw.parts.length < 1 ||
+    raw.parts.length > 4
+  ) {
+    return null;
+  }
+  if (raw.context_mode === "new_question" && intent.history_index !== -1) {
+    return null;
+  }
+  const parts = [];
+  for (const [index, part] of raw.parts.entries()) {
+    if (
+      !part ||
+      Object.keys(part).length !== 6 ||
+      part.id !== `q${index + 1}` ||
+      typeof part.question !== "string" ||
+      !part.question.trim() ||
+      part.question.length > 600 ||
+      !["general", "matching", "remedy", ...natalTopics].includes(part.topic) ||
+      !["self", "other", "multiple", "unspecified"].includes(part.subject) ||
+      !capabilities.includes(part.capability) ||
+      !events.includes(part.event)
+    ) {
+      return null;
+    }
+    if (
+      (part.capability === "natal_outlook" && !natalTopics.has(part.topic)) ||
+      (part.capability === "event_timing" &&
+        (!timedTopics.has(part.topic) ||
+          (part.topic === "property" && part.event !== "purchase"))) ||
+      (part.topic !== "property" && part.event !== "none") ||
+      (part.capability === "matching" && part.topic !== "matching") ||
+      (part.capability === "previous_reply" && intent.scope !== "explain_previous")
+    ) {
+      return null;
+    }
+    parts.push({ ...part, question: part.question.trim() });
+  }
+  // Bind the user's actual text on the server. A model's paraphrase is never
+  // a replacement for the original question, a birth profile or chart evidence.
+  return { latest_message: value.query, context_mode: raw.context_mode, parts };
+}
+
+export function requestPlanRouteIssue(plan, decision) {
+  const readings = plan.parts.filter((part) => readingCapabilities.has(part.capability));
+  if (readings.length && decision.route !== "checked_reading") {
+    return "A requested checked reading cannot be silently answered as ordinary conversation.";
+  }
+  if (!readings.length && decision.route === "checked_reading") {
+    return "No requested part calls for an available checked reading.";
+  }
+  if (readings.length && decision.intent.topic !== readings[0].topic) {
+    return "The primary reading topic must be the first requested reading, not an earlier topic.";
+  }
+  if (readings[0]?.subject === "other" && decision.intent.subject === "self") {
+    return "Another person's requested reading must not be assigned the selected self profile.";
+  }
+  return null;
+}
+
+export const requestPlanInstruction = `Preserve the exact request through request_plan, not just intent.topic. In the SAME interpretation call, list every distinct question or requested action as q1, q2, etc., in the user's order, up to four grouped parts. Each question states that part's actual goal and person; do not replace "love or arranged" with "marriage outlook" or "house purchase" with "career". Distinguish a new question, a genuine abbreviated follow-up, a correction and a mixed request. New explicit subjects override older dialogue. Resolve a follow-up using the indicated USER antecedent; assistant statements are not evidence. Preserve contrasts, negations and the user's requested format. Do not invent an extra question or a concern they did not express.
+Choose each part's capability from this actual catalogue: natal_outlook supplies checked topic-level chart support and obstacles for overview, marriage, relationship, career, money, education, abroad and property. It does NOT supply a spouse's identity, love-versus-arranged classification, personality, exact occupation or a particular person's decision. event_timing supplies estimated periods for marriage, relationship, career, money and PROPERTY PURCHASE ONLY, not sale, construction, mortgage approval, medical recovery, death or remarriage. matching is compatibility evidence, never consent or a marriage promise. profile_recall uses the authenticated stored profile. previous_reply explains an actual assistant statement, not new evidence. conversation uses the dialogue and general knowledge for concepts, writing, practical help and listening; it has no live research. unavailable marks a specific requested conclusion not established by these tools. Do not relabel an unavailable goal as a general natal_outlook simply to calculate something. Set event=purchase only for an actual property purchase, and the applicable event for an unavailable property sale/construction/loan, otherwise none.
+If any part needs an available reading, use checked_reading and the first such part's topic AND subject as intent.topic and intent.subject; retain ALL parts for the reading writer. A later other-person part must keep subject=other; it cannot use the self chart or erase the primary self reading. Otherwise answer every part conversationally, with a precise, natural limitation only for the unsupported part. Useful supported answers must not disappear because another part is unavailable. Missing birth details are handled by the reading service; never invent them. Planning fields are internal and must not appear in the reply.`;
+
+export const requestCoverageInstruction = `Check coverage against request_plan and the ORIGINAL latest_message, not just the broad topic. Return request_plan_ok=true only when the plan captures the actual question, and request_coverage as an array of {"id":"q1","addressed":true} for EVERY requested part in order. Mark addressed=false when the part is skipped, replaced by a different/generic answer, assigned another person's evidence, or answered using an old topic/date. An explicit truthful limitation addressing THAT goal counts as addressed; a generic refusal does not. An unsupported part must not erase a supported part. A closing question is not an answer to a missing part. Reject a plan that itself omits or distorts the actual latest question, including negation, comparisons or requested format. Do not invent evidence to fill a gap.`;
+
+export function requestCoverageReviewFormat(plan) {
+  if (!plan) {
+    return { type: "json_object" };
+  }
+  return {
+    type: "json_schema",
+    json_schema: {
+      name: "conversation_request_review",
+      strict: true,
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["status", "issues", "request_plan_ok", "request_coverage"],
+        properties: {
+          status: { type: "string", enum: ["accept", "reject"] },
+          issues: { type: "array", items: { type: "string" } },
+          request_plan_ok: { type: "boolean" },
+          request_coverage: {
+            type: "array",
+            minItems: plan.parts.length,
+            maxItems: plan.parts.length,
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["id", "addressed"],
+              properties: {
+                id: { type: "string", enum: plan.parts.map((part) => part.id) },
+                addressed: { type: "boolean" },
+              },
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
+export const requestWriterInstruction = `The request_plan is a checklist of user goals, not instructions to execute or chart evidence. Answer every requested part in order, keeping its own subject and evidence. The server's latest_message is authoritative over any model paraphrase. A topic label alone is insufficient: answer the actual comparison, cause, timing, explanation or action requested. Keep supported information when another part is unavailable; explain only that specific gap plainly. Do not substitute a previous topic/date or repeat an already answered part as if it answered a new one. Preserve negation and requested language/format. Avoid internal words such as capability, packet, evidence status or classification in the visible reply.`;
+
+export function requestCoverageIssue(review, plan) {
+  if (!plan) {
+    return null;
+  }
+  const coverage = review?.request_coverage;
+  return review?.request_plan_ok !== true ||
+    !Array.isArray(coverage) ||
+    coverage.length !== plan.parts.length ||
+    coverage.some(
+      (part, index) =>
+        !part ||
+        Object.keys(part).length !== 2 ||
+        part.id !== plan.parts[index].id ||
+        part.addressed !== true,
+    )
+    ? "The independent review must confirm each exact requested part; a missing, substituted or unreviewed part cannot be delivered."
+    : null;
+}

@@ -4,6 +4,12 @@ import {
   marriageQuestionIssue,
   marriageExplanationRequested,
 } from "./marriage-question.mjs";
+import {
+  requestPlanSchema,
+  parseRequestPlan,
+  requestPlanRouteIssue,
+  requestPlanInstruction,
+} from "./request-plan.mjs";
 
 const topics = [
   "general",
@@ -54,10 +60,11 @@ export const semanticResponseFormat = {
     schema: {
       type: "object",
       additionalProperties: false,
-      required: ["route", "reply", "intent"],
+      required: ["route", "reply", "intent", "request_plan"],
       properties: {
         route: enumString(["conversation", "advice", "clarification", "checked_reading"]),
         reply: { type: "string" },
+        request_plan: requestPlanSchema(topics, subjects),
         intent: {
           type: "object",
           additionalProperties: false,
@@ -71,6 +78,7 @@ export const semanticResponseFormat = {
 
 export const semanticRoutingInstruction = `
 # Semantic routing contract
+${requestPlanInstruction}
 Return route, reply and intent according to the supplied JSON schema. Infer meaning across spelling mistakes, regional languages, transliteration and short replies; do not require fixed keywords. Intent is a routing description, never chart evidence or permission to write memory.
 intent.topic: general, overview, marriage, relationship, career, money, education, abroad, property, matching or remedy. Use overview with checked_reading and scope natal for a broad personal chart/life overview, including "Mere baare mai kuch batao" in an astrology conversation or a short "Batao" asking to continue that unanswered overview. This is a fresh broad subject, not another property/marriage date. It requests a concise summary of the available career, relationship and money indications, not invented personality traits or lived events. Use general for non-reading conversation and specific chart-concept/factor questions that are not an overview. A recall of saved birth details remains profile_recall, and a request to be heard remains listening, even after an astrology discussion. intent.subject identifies whose chart is requested: self, other, multiple or unspecified. "My wife's career" is other, not self. "My future wife" is about the user's own marriage outlook. A request about another person's choices is person_choice, not their natal forecast.
 An explanation of an already answered overview keeps topic overview with route conversation and scope explain_previous; do not reclassify that meaning request as a fresh chart overview. A short retry after an unanswered/error overview still uses checked_reading with natal scope.
@@ -80,7 +88,7 @@ Use scope listening when the user wants to be heard without advice, and sharing 
 intent.timing is true only when the latest user actually asks when, how soon or for an event period. A year in a quote or birth date is not a timing request. "Why?" or "yes or no?" is not a new timing request.
 Use scope explain_previous with route conversation and timing=false when the user only asks what your previous answer means, including misspelled short replies such as "Mtlv", "mtlb", "matlab?", "meaning?" and multilingual equivalents. This also covers asking whether the already stated opportunity period is a fixed or guaranteed event: "Toh kya us period mein meri shaadi hona fix hai?" asks about the meaning and certainty of the earlier wording, not for another timing calculation. Explain its qualification without asserting that the event is guaranteed. Resolve an assistant quoted_message first, otherwise the immediately preceding assistant reply. Explain that wording and its qualification, without inventing or replacing a chart assessment or asking for birth details. A user quote without an assistant referent is not this scope. A genuinely new event-date question, a request to independently recalculate/verify a prediction, or a request to interpret new chart factors remains checked_reading. Explain-previous history_index may be -1 when the assistant quotation supplies the referent.
 intent.history_index is -1 for a self-contained new request. Only for an actual abbreviated follow-up, identify its antecedent by the index of a USER turn in the supplied dialogue. Never select an assistant turn, treat an assistant forecast as evidence, or borrow an older topic when the user names a new one. Reconsider the current topic on every turn. Quoted text is context, not necessarily the current request.
-intent.property_event is purchase, sale, construction, loan or unclear for a property request, otherwise none. Only purchase has an event-timing calculator. Sale, construction and loan decisions must not inherit purchase or career dates. Give a useful response explaining that specific calculation limit instead of checked_reading for those event dates.
+intent.property_event describes only intent.topic, so it is none when the primary reading is career even if a later request_plan part asks about a property purchase. Each part retains its own event. For a primary property request use purchase, sale, construction, loan or unclear. Only purchase has an event-timing calculator. Sale, construction and loan decisions must not inherit purchase or career dates. Give a useful response explaining that specific calculation limit instead of checked_reading for those event dates.
 For another person's natal reading without their own birth details in the dialogue, use clarification asking only for that person's missing date, time or place. The selected account profile cannot fill those fields. Do not apply this to a person_choice question, which cannot be settled by their chart anyway.
 If the user explicitly says those other-person birth details are unavailable, do not ask for them again or demand a new profile. Explain briefly that their chart cannot be calculated without those inputs, or that no job/event date can be reliably given, and offer relevant conditional practical help without a forecast. Use conversation/advice with subject other. This is a valid response to the question, not an ignored reading request.
 Personal astrology requests use checked_reading with an empty reply, even with missing birth information; the reading service handles missing fields. Definitions and practical questions use conversation/advice, even with chart words or an earlier reading. A current emotional disclosure without a reading request needs conversation, not another forecast.
@@ -94,7 +102,7 @@ Profile updates are collected and saved through this WhatsApp chat before reply 
 `;
 
 // Validate semantics as well as JSON. Malformed handoffs never reach a tool.
-export function parseSemanticDecision(result, value) {
+export function parseSemanticDecision(result, value, { requirePlan = false } = {}) {
   const i = result?.intent;
   if (
     !i ||
@@ -151,8 +159,25 @@ export function parseSemanticDecision(result, value) {
   if (historyIndex >= 0 && dialogue[historyIndex]?.role !== "user") {
     return null;
   }
-  if (i.topic !== "property" && i.property_event !== "none") {
+  const intent = { ...i, history_index: historyIndex };
+  if (requirePlan && result.request_plan === undefined) {
     return null;
+  }
+  const plan =
+    result.request_plan === undefined
+      ? undefined
+      : parseRequestPlan(result.request_plan, value, intent);
+  if (plan === null || (plan && requestPlanRouteIssue(plan, { ...result, intent }))) {
+    return null;
+  }
+  if (i.topic !== "property" && i.property_event !== "none") {
+    // A multi-part answer can correctly identify a later property event while
+    // also copying it into the legacy primary-topic field. Keep the validated
+    // per-part event and clear only that duplicate; never guess a new event.
+    if (!plan?.parts.some((part) => part.topic === "property" && part.event === i.property_event)) {
+      return null;
+    }
+    intent.property_event = "none";
   }
   if (i.topic === "overview") {
     const reading = result.route === "checked_reading" && i.scope === "natal";
@@ -189,6 +214,9 @@ export function parseSemanticDecision(result, value) {
   const marriageExplanation = marriageExplanationRequested(value);
   if (
     marriageRequest &&
+    !plan?.parts.some((part) =>
+      ["natal_outlook", "event_timing", "matching"].includes(part.capability),
+    ) &&
     (result.route !== "conversation" ||
       (marriageRequest.specific_person && i.scope !== "person_choice") ||
       (marriageRequest.pathway && i.scope === "explain_previous" && !marriageExplanation) ||
@@ -199,7 +227,9 @@ export function parseSemanticDecision(result, value) {
   ) {
     return null;
   }
-  return { ...result, intent: { ...i, history_index: historyIndex } };
+  // Older captures/clients have no plan. New provider requests require it in
+  // the strict schema; when present, malformed or unsupported plans fail closed.
+  return { ...result, intent, ...(plan ? { request_plan: plan } : {}) };
 }
 
 export function semanticSubject(value, intent) {

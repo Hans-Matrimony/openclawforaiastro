@@ -116,6 +116,7 @@ import {
 import { pilotBirthClarification, pilotEducationBoundary } from "./pilot-response-boundaries.mjs";
 import { pilotScheduleBubble } from "./pilot-schedule.mjs";
 import { pilotTopicPrompt } from "./pilot-topic-prompts.mjs";
+import { plannedEvidence, writePlannedReading } from "./planned-reading.mjs";
 import {
   practicalInstruction,
   repeatsPrediction,
@@ -1158,6 +1159,35 @@ export async function directAnswer(
     if (!packet) {
       return null;
     } // Specialist/conflicting evidence retains its own checks.
+    const requestPlan = focusedPilot ? pilotTurn?.decision?.request_plan : null;
+    if (requestPlan?.parts.length > 1 && semanticIntent?.subject === "self") {
+      const entries = plannedEvidence(value, requestPlan, chartResults, {
+        timingEnabled: env.ASTROFRIEND_PILOT_EVENT_TIMING_ENABLED === "1",
+        now: now(),
+      });
+      const reply = await writePlannedReading({
+        value,
+        requestPlan,
+        entries,
+        now: now(),
+        generate: (instruction, data) =>
+          generateClosing(instruction, redactIdentity(data, value.user_id), 1400, true, true),
+        onEvent: (event) => validation.push("pilot_request_plan_" + event),
+      });
+      signal.throwIfAborted();
+      return {
+        schema: "vedastro-direct-reply-v1",
+        reply,
+        answer_model_calls: upstreamCalls,
+        answer_cache_hits: cacheHits,
+        answer_reading_tools: [...readingTools],
+        answer_usage: answerUsage,
+        answer_validation: validation,
+        answer_response_flow: "pilot_planned_reading",
+        answer_request_parts: entries.length,
+        answer_routing: { source: "llm", ...semanticIntent },
+      };
+    }
     if (semanticIntent?.scope === "person_choice") {
       packet = { ...packet, scope: "person_choice", assessment: null, event_windows: [] };
       delete packet.timing_estimate;
@@ -1241,6 +1271,7 @@ export async function directAnswer(
       timingRequested: semanticIntent?.timing,
       remedies: remedyKnowledge?.status === "available" ? remedyKnowledge.sources : [],
       fallback,
+      requestPlan,
       generate: (instruction, data, stage) => {
         // Only the bounded pilot overview uses the smaller verdict budget.
         // Keep the independent factual review and reject truncated decisions.

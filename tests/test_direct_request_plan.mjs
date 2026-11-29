@@ -1,0 +1,436 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
+import { get_horoscope_predictions } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
+import { focusedReadingFallback } from "../extensions/reviewed-reading/direct/focused-reading-delivery.mjs";
+import { plannedEvidence } from "../extensions/reviewed-reading/direct/planned-reading.mjs";
+import { requestCoverageIssue } from "../extensions/reviewed-reading/direct/request-plan.mjs";
+import {
+  parseSemanticDecision,
+  semanticResponseFormat,
+} from "../extensions/reviewed-reading/direct/semantic-routing.mjs";
+
+const value = {
+  user_id: "919000000001",
+  query: "When will my career settle, and when can I buy a home?",
+  language: "english",
+  reply_surface: "whatsapp",
+  user_gender: "male",
+  birth: { date: "1998-10-18", time: "06:35", location_name: "Jaipur, India" },
+  history: [
+    { role: "user", text: "Will I get married?" },
+    { role: "assistant", text: "Earlier marriage answer mentioned March 2031." },
+  ],
+};
+const parts = [
+  {
+    id: "q1",
+    question: "When will my career settle?",
+    topic: "career",
+    subject: "self",
+    capability: "event_timing",
+    event: "none",
+  },
+  {
+    id: "q2",
+    question: "When can I buy my own home?",
+    topic: "property",
+    subject: "self",
+    capability: "event_timing",
+    event: "purchase",
+  },
+];
+const intent = {
+  topic: "career",
+  subject: "self",
+  scope: "natal",
+  timing: true,
+  history_index: -1,
+  property_event: "none",
+  profile_fields: [],
+};
+const rawPlan = { context_mode: "new_question", parts };
+const routing = { route: "checked_reading", reply: "", intent, request_plan: rawPlan };
+const env = {
+  OPENROUTER_API_KEY: "fixture",
+  VEDASTRO_DIRECT_FLOW: "source",
+  VEDASTRO_DIRECT_ENVIRONMENT: "development",
+  VEDASTRO_DIRECT_REPLY_CACHE: "0",
+  ASTROFRIEND_CONVERSATION_PROGRESS_ENABLED: "1",
+  ASTROFRIEND_CONVERSATION_PROGRESS_USERS: value.user_id,
+  ASTROFRIEND_CONVERSATION_PROGRESS_V2_ENABLED: "1",
+  ASTROFRIEND_PILOT_TOPIC_PROMPTS: "1",
+  ASTROFRIEND_PILOT_COHERENT_REPLIES: "1",
+  ASTROFRIEND_PILOT_FOCUSED_READING_ENABLED: "1",
+  ASTROFRIEND_PILOT_EVENT_TIMING_ENABLED: "1",
+  ASTROFRIEND_PILOT_NATURAL_CONTINUATION_ENABLED: "1",
+  ASTROFRIEND_PILOT_SEMANTIC_ROUTING_ENABLED: "1",
+  ASTROFRIEND_CONVERSATION_MODEL: "fixture/router",
+  ASTROFRIEND_PILOT_REQUEST_PLAN_REQUIRED: "1",
+};
+const raw = get_horoscope_predictions({
+  birth_date: "18/10/1998",
+  birth_time: "06:35",
+  location_name: "Jaipur, India",
+}).content[0].text;
+const now = new Date("2026-11-29T07:00:00Z");
+const coverage = (plan) => ({
+  request_plan_ok: true,
+  request_coverage: plan.parts.map(({ id }) => ({ id, addressed: true })),
+});
+const respond = (content) =>
+  new Response(
+    JSON.stringify({
+      choices: [{ finish_reason: "stop", message: { content: JSON.stringify(content) } }],
+    }),
+  );
+
+void test("strict provider schema preserves question parts and parser binds original text without expanding trusted birth data", () => {
+  assert.ok(semanticResponseFormat.json_schema.schema.required.includes("request_plan"));
+  const parsed = parseSemanticDecision(routing, value);
+  assert.equal(parsed.request_plan.latest_message, value.query);
+  assert.deepEqual(parsed.request_plan.parts, parts);
+  assert.equal(parsed.intent.history_index, -1);
+  const duplicatedPropertyEvent = parseSemanticDecision(
+    { ...routing, intent: { ...intent, property_event: "purchase" } },
+    value,
+    { requirePlan: true },
+  );
+  assert.equal(duplicatedPropertyEvent.intent.property_event, "none");
+  assert.equal(duplicatedPropertyEvent.request_plan.parts[1].event, "purchase");
+  const mixedPeople = parseSemanticDecision(
+    {
+      ...routing,
+      request_plan: {
+        ...rawPlan,
+        parts: [
+          parts[0],
+          { ...parts[0], id: "q2", question: "My wife's career?", subject: "other" },
+        ],
+      },
+    },
+    value,
+    { requirePlan: true },
+  );
+  assert.equal(mixedPeople.intent.subject, "self");
+  assert.equal(mixedPeople.request_plan.parts[1].subject, "other");
+  assert.equal(
+    parseSemanticDecision({ ...routing, intent: { ...intent, property_event: "sale" } }, value),
+    null,
+  );
+  assert.equal(
+    parseSemanticDecision({ route: "checked_reading", reply: "", intent }, value, {
+      requirePlan: true,
+    }),
+    null,
+  );
+  for (const change of [
+    { ...routing, request_plan: { ...rawPlan, parts: [parts[0], { ...parts[1], id: "q1" }] } },
+    { ...routing, request_plan: { ...rawPlan, parts: [{ ...parts[1], id: "q1", event: "sale" }] } },
+    { ...routing, request_plan: { ...rawPlan, parts: [{ ...parts[0], subject: "other" }] } },
+    { ...routing, intent: { ...intent, topic: "marriage" } },
+    { ...routing, intent: { ...intent, history_index: 0 } },
+    { ...routing, route: "conversation", reply: "Use the earlier marriage dates." },
+  ]) {
+    assert.equal(parseSemanticDecision(change, value), null);
+  }
+});
+
+void test("coverage needs explicit independent confirmation of every goal and the original question", () => {
+  const plan = parseSemanticDecision(routing, value).request_plan;
+  assert.equal(requestCoverageIssue(coverage(plan), plan), null);
+  for (const bad of [
+    {},
+    { ...coverage(plan), request_plan_ok: false },
+    { ...coverage(plan), request_coverage: [{ id: "q1", addressed: true }] },
+    {
+      ...coverage(plan),
+      request_coverage: [
+        { id: "q1", addressed: true },
+        { id: "q2", addressed: false },
+      ],
+    },
+  ]) {
+    assert.ok(requestCoverageIssue(bad, plan));
+  }
+});
+
+void test("one confirmed chart gets independent local timing for each actual topic; a failure never borrows an old window", () => {
+  const plan = parseSemanticDecision(routing, value).request_plan;
+  const calls = [];
+  const entries = plannedEvidence(value, plan, [raw], {
+    timingEnabled: true,
+    now,
+    calculate: (_, options) => {
+      calls.push([options.topic, options.propertyEvent]);
+      return { schema: "fixture", status: "unavailable", windows: [] };
+    },
+  });
+  assert.deepEqual(calls, [
+    ["career", "none"],
+    ["property", "purchase"],
+  ]);
+  assert.deepEqual(
+    entries.map((entry) => entry.checked_evidence.topic),
+    ["career", "property"],
+  );
+  assert.ok(entries.every((entry) => entry.checked_evidence.event_windows.length === 0));
+  assert.doesNotMatch(JSON.stringify(entries), /March 2031/);
+});
+
+for (const rejectMissingCoverage of [false, true]) {
+  void test(`real reading flow answers both topics from one chart and one shared write/review pass; repair=${rejectMissingCoverage}`, async () => {
+    let chartCalls = 0,
+      writes = 0,
+      reviews = 0,
+      models = 0;
+    const result = await directAnswer(value, {
+      env,
+      now: () => now,
+      makeMemory: () => ({
+        read: async () => [],
+        write: async () => assert.fail("No memory writes"),
+      }),
+      makeTools: () => async (name) => {
+        chartCalls++;
+        assert.match(name, /get_horoscope_predictions$/u);
+        return raw;
+      },
+      fetchImpl: async (_, options) => {
+        models++;
+        const request = JSON.parse(options.body),
+          prompt = request.messages[0].content;
+        if (prompt.startsWith("You interpret the latest utterance")) {
+          return respond(routing);
+        }
+        const data = JSON.parse(request.messages.at(-1).content);
+        assert.equal(data.request_plan.latest_message, value.query);
+        assert.deepEqual(
+          data.parts.map((part) => part.topic),
+          ["career", "property"],
+        );
+        if (prompt.startsWith("Write the complete reply to this multi-part question")) {
+          writes++;
+          return respond({
+            answers: data.parts.map((entry) => ({
+              id: entry.id,
+              answer: focusedReadingFallback(entry.reading_plan, {
+                ...value,
+                query: entry.question,
+              }),
+              reason: "",
+            })),
+            follow_up: "",
+          });
+        }
+        assert.match(prompt, /^Review this multi-part reply/u);
+        reviews++;
+        return respond({
+          evidence_ok: true,
+          reason: "",
+          presentation_issue: "",
+          ...coverage(data.request_plan),
+          ...(rejectMissingCoverage && reviews === 1
+            ? { request_coverage: [{ id: "q1", addressed: true }] }
+            : {}),
+        });
+      },
+    });
+    assert.equal(result.answer_response_flow, "pilot_planned_reading");
+    assert.equal(chartCalls, 1);
+    assert.equal(models, rejectMissingCoverage ? 5 : 3);
+    assert.equal(writes, rejectMissingCoverage ? 2 : 1);
+    assert.equal(reviews, writes);
+    assert.ok(result.answer_validation.includes("pilot_request_plan_verified"));
+    assert.doesNotMatch(result.reply, /March 2031|busy|verify later/u);
+    assert.match(result.reply, /career/iu);
+    assert.match(result.reply, /property|home|buy/iu);
+  });
+}
+
+void test("an unavailable marriage type or other person's reading cannot erase a supported career part or use the self profile", () => {
+  const plan = {
+    ...rawPlan,
+    latest_message: "How is my career, will it be love or arranged, and what about my wife's work?",
+    parts: [
+      { ...parts[0], capability: "natal_outlook" },
+      {
+        id: "q2",
+        question: "Will it be love or arranged marriage?",
+        topic: "marriage",
+        subject: "self",
+        capability: "unavailable",
+        event: "none",
+      },
+      {
+        id: "q3",
+        question: "My wife's career?",
+        topic: "career",
+        subject: "other",
+        capability: "natal_outlook",
+        event: "none",
+      },
+    ],
+  };
+  const entries = plannedEvidence(value, plan, [raw], { timingEnabled: true, now });
+  assert.deepEqual(
+    entries.map((entry) => entry.status),
+    ["checked", "unavailable", "unavailable"],
+  );
+  assert.equal(entries[2].checked_evidence, undefined);
+});
+
+void test("a single detailed reading keeps the exact goal in its writer and independent coverage review", async () => {
+  const input = { ...value, query: "How does my professional path look?" };
+  const one = {
+    context_mode: "new_question",
+    parts: [{ ...parts[0], question: input.query, capability: "natal_outlook" }],
+  };
+  const packet = plannedEvidence(input, { ...one, latest_message: input.query }, [raw], { now })[0];
+  const text = focusedReadingFallback(packet.reading_plan, input);
+  let reviews = 0;
+  const result = await directAnswer(input, {
+    env,
+    now: () => now,
+    makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+    makeTools: () => async () => raw,
+    fetchImpl: async (_, options) => {
+      const request = JSON.parse(options.body),
+        prompt = request.messages[0].content;
+      if (prompt.startsWith("You interpret the latest utterance")) {
+        return respond({ ...routing, intent: { ...intent, timing: false }, request_plan: one });
+      }
+      const data = JSON.parse(request.messages.at(-1).content);
+      assert.equal(data.request_plan.latest_message, input.query);
+      assert.equal(data.request_plan.parts[0].question, input.query);
+      if (prompt.startsWith("Write the complete astrology reply")) {
+        const [answer, ...reason] = text.split("\n\n");
+        return respond({
+          answer,
+          reason: reason.join(" "),
+          remedy: "",
+          follow_up: "Which part of your career matters most to you now?",
+        });
+      }
+      reviews++;
+      assert.match(prompt, /request_coverage/u);
+      return respond({
+        evidence_ok: true,
+        reason: "",
+        presentation_issue: "",
+        ...coverage(data.request_plan),
+      });
+    },
+  });
+  assert.ok(result.answer_validation.includes("pilot_coherent_verified"), JSON.stringify(result));
+  assert.equal(reviews, 1);
+  assert.equal(result.answer_model_calls, 3);
+});
+
+void test("ordinary multi-part companionship uses context and complete review without chart or profile requests", async () => {
+  const input = {
+    ...value,
+    query:
+      "Compare staying in my stable job versus joining a startup. Then ask one question to help me decide.",
+  };
+  const plan = {
+    context_mode: "new_question",
+    parts: [
+      {
+        id: "q1",
+        question: "Compare a stable job with a startup using conditional tradeoffs.",
+        topic: "career",
+        subject: "self",
+        capability: "conversation",
+        event: "none",
+      },
+      {
+        id: "q2",
+        question: "Ask one useful decision question.",
+        topic: "career",
+        subject: "self",
+        capability: "conversation",
+        event: "none",
+      },
+    ],
+  };
+  const reply =
+    "Staying may suit you if predictable income and routine matter most. A startup may suit you if you can accept uncertainty for a broader role; compare the actual offer and your savings buffer.\n\nHow much income uncertainty could you comfortably manage?";
+  let calls = 0;
+  const result = await directAnswer(input, {
+    env,
+    now: () => now,
+    makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+    makeTools: () => async () => assert.fail("No astrology for practical advice"),
+    fetchImpl: async (_, options) => {
+      calls++;
+      const request = JSON.parse(options.body);
+      if (request.messages[0].content.startsWith("You interpret the latest utterance")) {
+        return respond({
+          route: "advice",
+          reply,
+          intent: { ...intent, scope: "ordinary", timing: false },
+          request_plan: plan,
+        });
+      }
+      const data = JSON.parse(request.messages.at(-1).content);
+      assert.equal(data.candidate.request_plan.latest_message, input.query);
+      assert.match(request.messages[0].content, /request_coverage/u);
+      assert.equal(request.response_format.type, "json_schema");
+      assert.ok(request.response_format.json_schema.schema.required.includes("request_coverage"));
+      return respond({ status: "accept", issues: [], ...coverage(data.candidate.request_plan) });
+    },
+  });
+  assert.equal(result.reply, reply);
+  assert.equal(calls, 2);
+  assert.deepEqual(result.answer_reading_tools, []);
+});
+
+void test("an unsupported fresh marriage-type question gets a complete structured review without another chart handoff", async () => {
+  const input = {
+    ...value,
+    query: "Ab sirf yeh batao: meri shaadi love hogi ya arranged?",
+    language: "hinglish",
+  };
+  const plan = {
+    context_mode: "new_question",
+    parts: [
+      {
+        id: "q1",
+        question: input.query,
+        topic: "marriage",
+        subject: "self",
+        capability: "unavailable",
+        event: "none",
+      },
+    ],
+  };
+  let calls = 0;
+  const reply = "Abhi yeh saaf nahi hai ki aapki shaadi love hogi ya arranged.";
+  const result = await directAnswer(input, {
+    env,
+    now: () => now,
+    makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+    makeTools: () => async () => assert.fail("No marriage-type calculation exists"),
+    fetchImpl: async (_, options) => {
+      calls++;
+      const request = JSON.parse(options.body);
+      if (calls === 1) {
+        return respond({
+          route: "conversation",
+          reply,
+          intent: { ...intent, topic: "marriage", timing: false, scope: "ordinary" },
+          request_plan: plan,
+        });
+      }
+      assert.equal(request.response_format.type, "json_schema");
+      assert.match(
+        request.messages[0].content,
+        /An unavailable part needs an honest direct limitation/u,
+      );
+      return respond({ status: "accept", issues: [], ...coverage(plan) });
+    },
+  });
+  assert.equal(result.reply, reply);
+  assert.equal(calls, 2);
+});
