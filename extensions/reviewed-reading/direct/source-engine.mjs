@@ -1,5 +1,5 @@
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
-function sourceDate(value) {
+export function sourceDate(value) {
   const text = String(value ?? "").trim();
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);

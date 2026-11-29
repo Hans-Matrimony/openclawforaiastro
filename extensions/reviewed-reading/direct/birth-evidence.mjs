@@ -1,18 +1,24 @@
 import { matchingFormText } from './matching-text.mjs';
+import { sourceDate } from './source-engine.mjs';
 // Input provenance belongs at the tool boundary, outside the chart calculators.
 export function birthKey(birth) {
-  const date = String(birth?.date ?? '').trim();
+  let date = String(birth?.date ?? '').trim();
+  // Saved WhatsApp profiles retain complete user-authored month names. Reuse
+  // the calculator's strict parser; never let Date.parse guess a locale or day.
+  if (!/^(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})$/u.test(date)) {
+    try { date = sourceDate(date); } catch { return null; }
+  }
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(date);
-  const dmy = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/.exec(date);
+  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(date);
   const parts = iso ? [+iso[1], +iso[2], +iso[3]] : dmy ? [+dmy[3], +dmy[2], +dmy[1]] : [];
   const [y, m, d] = parts;
   const day = new Date(Date.UTC(y, m - 1, d));
   const clock = /^(\d{1,2}):(\d{2})(?:\s*(am|pm))?$/i.exec(String(birth?.time ?? '').trim());
   if (!clock || day.getUTCFullYear() !== y || day.getUTCMonth() + 1 !== m || day.getUTCDate() !== d ||
-      +clock[2] > 59 || (clock[3] ? +clock[1] < 1 || +clock[1] > 12 : +clock[1] > 23)) return null;
+      +clock[2] > 59 || (clock[3] ? +clock[1] < 1 || +clock[1] > 12 : +clock[1] > 23)) {return null;}
   const hour = clock[3] ? +clock[1] % 12 + (clock[3].toLowerCase() === 'pm' ? 12 : 0) : +clock[1];
   const place = String(birth?.location_name ?? birth?.place ?? '').trim().toLowerCase().replace(/\s*,\s*/g, ',');
-  if (!place || place === 'unknown') return null;
+  if (!place || place === 'unknown') {return null;}
   return {date: `${y}-${m}-${d}`, time: `${hour}:${+clock[2]}`, place};
 }
 
@@ -23,16 +29,16 @@ export function sameBirth(a, b) {
 
 export function suppliedBirth(birth, text) {
   const key = birthKey(birth);
-  if (!key || typeof text !== 'string' || text.length > 8000) return false;
+  if (!key || typeof text !== 'string' || text.length > 8000) {return false;}
   text = matchingFormText(text);
   // Negative/correction examples are not affirmative birth facts. Ambiguity asks
   // for confirmation rather than silently selecting one of several profiles.
-  if (/\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(text)) return false;
-  const dates = [...text.matchAll(/\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4})\b/g)];
+  if (/\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(text)) {return false;}
+  const dates = [...text.matchAll(/\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b/g)];
   const clocks = [...text.matchAll(/\b\d{1,2}:\d{2}(?:\s*(?:am|pm))?\b/gi)];
-  if (dates.length !== 1 || clocks.length !== 1) return false;
+  if (dates.length !== 1 || clocks.length !== 1) {return false;}
   const candidate = birthKey({date: dates[0][0], time: clocks[0][0], location_name: birth.location_name ?? birth.place});
-  if (!candidate || candidate.date !== key.date || candidate.time !== key.time) return false;
+  if (!candidate || candidate.date !== key.date || candidate.time !== key.time) {return false;}
   // A full line or a labelled field is required: a casual mention of a city
   // elsewhere in the sentence is insufficient, as is a conflicting qualifier.
   const places = text.split(/[\n;]/).map(line => line.trim().toLowerCase()
@@ -46,14 +52,14 @@ export function matchingForms({birth, gender, query = '', history = []}) {
   const texts = [...(newPerson ? [] : history).filter(t => t.role === 'user').map(t => t.text), query].map(matchingFormText);
   // A newer complete form supersedes older partner inputs. Do not select an
   // earlier person's valid dates just because they are still in chat history.
-  const forms = texts.filter(text => /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4})\b/.test(text) && /\b\d{1,2}:\d{2}\b/.test(text));
+  const forms = texts.filter(text => /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b/.test(text) && /\b\d{1,2}:\d{2}\b/.test(text));
   return forms.slice(-(['male', 'female'].includes(gender) && birthKey(birth) ? 1 : 2));
 }
 
 export function confirmedFormBirth(text) {
   const dates = [...text.matchAll(/\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b/g)];
   const times = [...text.matchAll(/\b\d{1,2}:\d{2}(?:\s*(?:am|pm))?\b/gi)];
-  if (dates.length !== 1 || times.length !== 1) return null;
+  if (dates.length !== 1 || times.length !== 1) {return null;}
   const labelled = text.split(/[\n;]/).map(line => /^(?:place of birth|birth\s*place|location|pob|place|city)\s*[:=]\s*(.+)$/i.exec(line.trim())).filter(Boolean);
   const places = labelled.length ? labelled.map(row => row[1]) : text.split(/[\n;]/).map(line => line.trim()).filter(line => /^[\p{L}\p{M}][\p{L}\p{M} .'’,-]{0,160}$/u.test(line));
   const candidates = places.map(location_name => ({date:dates[0][0],time:times[0][0],location_name})).filter(form => suppliedBirth(form,text));
@@ -63,13 +69,13 @@ export function confirmedFormBirth(text) {
 export function selfMatchingBirths(context) {
   const {birth, gender, query = '', history = []} = context;
   if (!['male','female'].includes(gender) || !birthKey(birth) ||
-      /\b(?:friend|mother|father|sister|brother|daughter|son|dost|behen|bhai)\b/i.test(query)) return null;
+      /\b(?:friend|mother|father|sister|brother|daughter|son|dost|behen|bhai)\b/i.test(query)) {return null;}
   const ownComparison = /\b(?:my|our)\s+(?:compatibility|matching|match|guna|gun)\b|\b(?:mera|meri|mere|hamara|humara)\s+(?:guna|gun|matching|match)\b/i.test(query);
   const formReply = confirmedFormBirth(matchingFormText(query)) || /\b(?:already\s+shared|already\s+(?:gave|given)|how many times|pehle.*(?:diya|bataya))\b/i.test(query);
-  const lastAssistant = [...history].reverse().find(turn => turn.role === 'assistant')?.text ?? '';
+  const lastAssistant = [...history].toReversed().find(turn => turn.role === 'assistant')?.text ?? '';
   const respondingToPartnerPrompt = formReply && /\byour partner['’]?s?\b.*\bbirth\b|\bpartner ki janam\b/i.test(lastAssistant);
   const forms = matchingForms(context);
-  if (forms.length !== 1) return null;
+  if (forms.length !== 1) {return null;}
   // A factor/score follow-up can reuse the same user-confirmed partner form
   // supplied in response to our partner prompt. Do not require the user to
   // repeat "our compatibility" on every turn, or bind an unrelated old form.
@@ -80,12 +86,12 @@ export function selfMatchingBirths(context) {
     /\b(?:friend|mother|father|sister|brother|daughter|son|dost|behen|bhai)\b|\b(?:new|another|different|dusri|dusra|dusre|naye|naya|nayi|alag)\s+(?:partner|person|vyakti|girlfriend|boyfriend|gf|bf|wife|husband)\b/i.test(turn.text));
   const continuingConfirmedPair = breakdownRequest && formIndex >= 0 && !changedSubject &&
     /\byour partner['’]?s?\b.*\bbirth\b|\bpartner ki janam\b/i.test(precedingPrompt);
-  if (!ownComparison && !respondingToPartnerPrompt && !continuingConfirmedPair) return null;
+  if (!ownComparison && !respondingToPartnerPrompt && !continuingConfirmedPair) {return null;}
   const partner = confirmedFormBirth(forms[0]);
-  if (!partner || sameBirth(partner,birth)) return null;
+  if (!partner || sameBirth(partner,birth)) {return null;}
   const other = gender === 'male' ? 'female' : 'male';
   const labelledGenders = [...forms[0].matchAll(/(?:^|[\n;])\s*gender\s*[:=]\s*(male|female)\b/gi)];
-  if (labelledGenders.length > 1 || (labelledGenders[0] && labelledGenders[0][1].toLowerCase() !== other)) return null;
+  if (labelledGenders.length > 1 || (labelledGenders[0] && labelledGenders[0][1].toLowerCase() !== other)) {return null;}
   return {[gender]:birth,[other]:partner};
 }
 
@@ -110,7 +116,7 @@ export function confirmedMatchingArguments(args, context) {
   if (['male', 'female'].includes(gender) && birthKey(birth) &&
       /\b(?:my|meri|mera|mere)\s+(?:saved\s+)?profile\b/i.test(query) &&
       /\b(?:partner|girlfriend|boyfriend|wife|husband|gf|bf)\b/i.test(query)) {
-    const dates = [...query.matchAll(/\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4})\b/g)];
+    const dates = [...query.matchAll(/\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b/g)];
     const clocks = [...query.matchAll(/\b\d{1,2}:\d{2}(?:\s*(?:am|pm))?\b/gi)];
     const fields = query.split(/[\n;]/);
     const places = fields.map(line => /^(?:place of birth|birth\s*place|location|pob|place|city)\s*[:=]\s*(.+)$/i.exec(line.trim())).filter(Boolean);
@@ -132,7 +138,7 @@ export function confirmedMatchingArguments(args, context) {
   for (const person of ['male', 'female']) {
     const candidate = {date: args[`${person}_birth_date`], time: args[`${person}_birth_time`], location_name: args[`${person}_location_name`]};
     const key = birthKey(candidate);
-    if (!key) continue;
+    if (!key) {continue;}
     const locations = [];
     if (context.gender === person && birthKey(context.birth)) {
       locations.push(context.birth.location_name ?? context.birth.place);
@@ -140,7 +146,7 @@ export function confirmedMatchingArguments(args, context) {
     for (const text of recent) {
       for (const line of text.split(/[\n;]/)) {
         const place = line.trim().replace(/^(?:place of birth|birth\s*place|location|pob|place|city)\s*[:=]\s*/i, '');
-        if (suppliedBirth({...candidate, location_name: place}, text)) locations.push(place);
+        if (suppliedBirth({...candidate, location_name: place}, text)) {locations.push(place);}
       }
     }
     const proofs = locations.filter(place => {
@@ -154,7 +160,7 @@ export function confirmedMatchingArguments(args, context) {
           recent.some(text => suppliedBirth(proof, text)));
     });
     const unique = new Map(proofs.map(place => [birthKey({...candidate, location_name: place}).place, place]));
-    if (unique.size === 1) normalized[`${person}_location_name`] = [...unique.values()][0];
+    if (unique.size === 1) {normalized[`${person}_location_name`] = [...unique.values()][0];}
   }
   return normalized;
 }
@@ -188,7 +194,7 @@ export function invalidGunaScore(reply, results) {
     ...reply.matchAll(/\b(?:total\s+gu(?:n|na)|guna(?:\s+milan)?(?:\s+score)?|gun\s+score)\s*(?:[:=]|is|hai|hain)?\s*(\d+(?:\.\d+)?)\b/gi),
     ...reply.matchAll(/\b(\d+(?:\.\d+)?)\s+gu(?:n|na)\s+(?:hai|hain|mile|milte)\b/gi),
   ];
-  if (!claims.length) return false;
+  if (!claims.length) {return false;}
   const scores = results.flatMap(raw => {
     try {
       const g = JSON.parse(raw)?.guna_milan;

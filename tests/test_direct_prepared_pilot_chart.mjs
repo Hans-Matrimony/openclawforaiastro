@@ -6,6 +6,7 @@ import { focusedReadingFallback } from "../extensions/reviewed-reading/direct/fo
 import { coherentEvidencePacket } from "../extensions/reviewed-reading/direct/pilot-coherent-reading.mjs";
 import { buildReadingPlan } from "../extensions/reviewed-reading/direct/pilot-reading-plan.mjs";
 import { preparePilotChart } from "../extensions/reviewed-reading/direct/prepared-pilot-chart.mjs";
+import { birthKey } from "../extensions/reviewed-reading/direct/birth-evidence.mjs";
 
 const value = {
   user_id: "919000000001",
@@ -45,6 +46,25 @@ const env = {
   ASTROFRIEND_PILOT_SEMANTIC_ROUTING_ENABLED: "1",
   ASTROFRIEND_CONVERSATION_MODEL: "fixture/router",
 };
+
+void test('stored named-month dates have the same identity and fast path as numeric dates without locale guessing', async () => {
+  const key = birthKey(value.birth);
+  for (const date of ['18 October 1998', 'October 18, 1998', '18-Oct-1998', '18th October 1998']) {
+    const input = {...value, birth: {...value.birth, date, time:'06:35 AM'}};
+    assert.deepEqual(birthKey(input.birth), key);
+    let calls = 0;
+    const result = await preparePilotChart({value:input, intent, enabled:true, ready:true,
+      signal:AbortSignal.timeout(5000), accepts:content=>content===raw,
+      execute:async (name,args)=>{calls++;assert.match(name,/get_horoscope_predictions$/u);assert.equal(args.birth_date,date);return raw;}});
+    assert.equal(result,raw);assert.equal(calls,1);
+  }
+  for (const date of ['31 February 2000','October 1998','18 October','18 unknown 1998']) {
+    const input={...value,birth:{...value.birth,date}};
+    assert.equal(birthKey(input.birth),null);
+    assert.equal(await preparePilotChart({value:input,intent,enabled:true,ready:true,signal:AbortSignal.timeout(5000),
+      accepts:()=>true,execute:async()=>assert.fail('Invalid saved date must not calculate')}),null);
+  }
+});
 
 void test("preparation uses exactly one selected-profile read and never a save, memory or person-selection tool", async () => {
   const calls = [];
