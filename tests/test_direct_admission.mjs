@@ -1,8 +1,31 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { mkdtemp, readFile, copyFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join, dirname, basename } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import { createReadingHandler } from "../extensions/reviewed-reading/direct-http.mjs";
+
+void test("Docker's declared standalone reading files include their HTTP admission dependencies", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "reading-package-"));
+  assert.equal(dirname(directory), tmpdir());
+  assert.ok(basename(directory).startsWith("reading-package-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const dockerfile = await readFile(new URL("../Dockerfile", import.meta.url), "utf8");
+  for (const line of dockerfile.split(/\r?\n/u)) {
+    const parts = line.trim().split(/\s+/u);
+    if (parts[0] !== "COPY" || parts.at(-1) !== "/app/extensions/reviewed-reading/") {
+      continue;
+    }
+    for (const source of parts.slice(1, -1)) {
+      await copyFile(new URL("../" + source, import.meta.url), join(directory, basename(source)));
+    }
+  }
+  const packaged = await import(pathToFileURL(join(directory, "direct-http.mjs")).href);
+  assert.equal(typeof packaged.createReadingHandler, "function");
+});
 import { acquireReadingSlot } from "../extensions/reviewed-reading/reading-admission.mjs";
 
 void test("admission transfers two slots in FIFO order and bounds excess waiting", async () => {
