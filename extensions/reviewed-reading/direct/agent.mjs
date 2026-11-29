@@ -1287,6 +1287,7 @@ export async function directAnswer(
       remedies: remedyKnowledge?.status === "available" ? remedyKnowledge.sources : [],
       fallback,
       requestPlan,
+      preferCheckedDraft: env.ASTROFRIEND_PILOT_CHECKED_DRAFT_ENABLED === "1",
       generate: (instruction, data, stage) => {
         // Only the bounded pilot overview uses the smaller verdict budget.
         // Keep the independent factual review and reject truncated decisions.

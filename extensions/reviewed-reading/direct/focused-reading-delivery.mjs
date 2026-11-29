@@ -449,32 +449,34 @@ function reasonSentences(factors, lang) {
 
 // Code-owned fallback from the SAME typed plan: a rejected writer/reviewer
 // must not replace a real supplied window with a false "no timing" claim.
+export function overviewAreaPlan(plan, row) {
+  const { overview_outlooks: _overviewOutlooks, ...base } = plan;
+  const assessment = row.assessment;
+  return {
+    ...base,
+    topic: row.topic,
+    scope: "natal_outlook",
+    outcome:
+      assessment?.trend === "NEGATIVE"
+        ? "unfavorable_now"
+        : ["POSITIVE", "MIXED"].includes(assessment?.trend) && assessment.favorable?.length
+          ? "affirm_possibility"
+          : "unclear",
+    answer_intent: "assessment",
+    guides: [],
+    timing: { status: "not_requested" },
+    reasons: { supporting: assessment?.favorable ?? [], opposing: assessment?.adverse ?? [] },
+  };
+}
+
 export function focusedReadingFallback(plan, value, { requireCompleteReasons = false } = {}) {
   if (plan.overview_outlooks) {
-    const { overview_outlooks, ...base } = plan;
+    const { overview_outlooks } = plan;
     const parts = [];
     for (const row of overview_outlooks) {
-      const assessment = row.assessment;
-      const outcome =
-        assessment?.trend === "NEGATIVE"
-          ? "unfavorable_now"
-          : ["POSITIVE", "MIXED"].includes(assessment?.trend) && assessment.favorable?.length
-            ? "affirm_possibility"
-            : "unclear";
-      const reply = focusedReadingFallback(
-        {
-          ...base,
-          topic: row.topic,
-          scope: "natal_outlook",
-          outcome,
-          answer_intent: "assessment",
-          guides: [],
-          timing: { status: "not_requested" },
-          reasons: { supporting: assessment?.favorable ?? [], opposing: assessment?.adverse ?? [] },
-        },
-        value,
-        { requireCompleteReasons },
-      );
+      const reply = focusedReadingFallback(overviewAreaPlan(plan, row), value, {
+        requireCompleteReasons,
+      });
       if (!reply) {
         return null;
       }
@@ -533,10 +535,7 @@ export function focusedReadingFallback(plan, value, { requireCompleteReasons = f
   // The ordinary outage fallback may still use its existing bounded subset.
   if (
     requireCompleteReasons &&
-    (supporting.length > 2 ||
-      adverse.length > 3 ||
-      neutral.length > 1 ||
-      [...supporting, ...adverse, ...neutral].some((factor) => !factorText(factor, lang)))
+    [...supporting, ...adverse, ...neutral].some((factor) => !factorText(factor, lang))
   ) {
     return null;
   }
@@ -568,14 +567,14 @@ export function focusedReadingFallback(plan, value, { requireCompleteReasons = f
   }
   // A why follow-up asks for the basis, not the same verdict again. For an
   // adverse outlook put its actual limiting factors before the support.
-  const support = supporting.slice(0, 2),
-    opposing = adverse.slice(0, 3);
+  const support = requireCompleteReasons ? supporting : supporting.slice(0, 2),
+    opposing = requireCompleteReasons ? adverse : adverse.slice(0, 3);
   const reasons = reasonSentences(
     [
       ...(explaining && plan.outcome === "unfavorable_now"
         ? [...opposing, ...support]
         : [...support, ...opposing]),
-      ...neutral.slice(0, 1),
+      ...(requireCompleteReasons ? neutral : neutral.slice(0, 1)),
     ],
     lang,
   );

@@ -1,3 +1,4 @@
+import { checkedReadingDraft } from "./checked-reading-draft.mjs";
 import {
   continuationPolicy,
   continuationInstruction,
@@ -352,6 +353,7 @@ export async function writeCoherentReading({
   validate,
   fallback,
   requestPlan = null,
+  preferCheckedDraft = false,
   onEvent = () => {},
 }) {
   const plan = focused
@@ -507,6 +509,40 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
   let feedback = "";
   let verifiedCandidate = null;
   let previousDraft = null;
+  const checkedDraft =
+    preferCheckedDraft &&
+    focused &&
+    checkedReadingDraft(value, plan, requestPlan, { timingRequested, remedies });
+  if (checkedDraft && !validate(checkedDraft)) {
+    try {
+      const review = JSON.parse(
+        await generate(
+          reviewerContract +
+            "\n" +
+            requestCoverageInstruction +
+            "\nReturn the complete evidence review schema, including request_plan_ok and request_coverage. The proposed text is rendered from the typed reading_plan, but independently check it against checked_evidence and the original latest_request. Reject any wrong fact, wrong person, missing requested goal, certainty or lost material pressure. A missing optional closing question is not an evidence defect; this completed concise answer may stand without another question.",
+          JSON.stringify({ ...payload, proposed: checkedDraft }),
+          "review",
+        ),
+      );
+      if (
+        review?.evidence_ok === true &&
+        review.reason === "" &&
+        !requestCoverageIssue(review, requestPlan) &&
+        (review.presentation_issue === "" ||
+          (review.presentation_kind === "wording" &&
+            !/missing|incorrect|wrong|jargon|language|script|certainty|timing|evidence|fact|unsupported/iu.test(
+              review.presentation_issue ?? "",
+            )))
+      ) {
+        onEvent("checked_draft_verified");
+        return checkedDraft;
+      }
+      onEvent("checked_draft_rejected");
+    } catch {
+      onEvent("checked_draft_unavailable");
+    }
+  }
   const checkedPresentation = (parts, presentation = "") => {
     const timingBoilerplate =
       plan?.timing.status === "unavailable" &&

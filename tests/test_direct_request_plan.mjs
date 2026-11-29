@@ -265,69 +265,127 @@ for (const rejectMissingCoverage of [false, true]) {
   });
 }
 
-void test("single-goal reading review declares coverage before generation and needs no format repair", async () => {
-  const input = {
-    ...value,
-    query: "What does my chart say about my career? No closing question.",
-    history: [],
-  };
-  const decision = {
-    route: "checked_reading",
-    reply: "",
-    intent: { ...intent, timing: false },
-    request_plan: {
-      context_mode: "new_question",
-      response_mode: "answer_only",
-      parts: [{ ...parts[0], question: input.query, capability: "natal_outlook" }],
-    },
-  };
-  let calls = 0;
-  let reviews = 0;
-  const result = await directAnswer(input, {
-    env: { ...env, ASTROFRIEND_PILOT_NATURAL_CONTINUATION_ENABLED: "0" },
-    now: () => now,
-    makeMemory: () => ({
-      read: async () => [],
-      write: async () => assert.fail("No memory writes"),
-    }),
-    makeTools: () => async () => raw,
-    fetchImpl: async (_url, options) => {
-      calls++;
-      const request = JSON.parse(options.body),
-        prompt = request.messages[0].content;
-      if (prompt.startsWith("You interpret the latest utterance")) {
-        return respond(decision);
-      }
-      const data = JSON.parse(request.messages.at(-1).content);
-      if (prompt.startsWith("Write the complete astrology reply")) {
-        const paragraphs = focusedReadingFallback(data.reading_plan, input).split(/(?<=[.!?])\s+/u);
+for (const scenario of [
+  "disabled",
+  "accepted",
+  "coverage rejected",
+  "fact rejected",
+  "overview accepted",
+]) {
+  const preferCheckedDraft = scenario !== "disabled";
+  const rejected = scenario.endsWith("rejected");
+  const overview = scenario === "overview accepted";
+  void test(`single-goal reading review declares coverage with checked draft ${scenario}`, async () => {
+    const input = {
+      ...value,
+      query: overview
+        ? "Tell me a little about myself from my chart. No questions."
+        : "What does my chart say about my career? No closing question.",
+      history: [],
+    };
+    const decision = {
+      route: "checked_reading",
+      reply: "",
+      intent: { ...intent, topic: overview ? "overview" : "career", timing: false },
+      request_plan: {
+        context_mode: "new_question",
+        response_mode: "answer_only",
+        parts: [
+          {
+            ...parts[0],
+            topic: overview ? "overview" : "career",
+            question: input.query,
+            capability: "natal_outlook",
+          },
+        ],
+      },
+    };
+    let calls = 0;
+    let reviews = 0;
+    const result = await directAnswer(input, {
+      env: {
+        ...env,
+        ASTROFRIEND_PILOT_NATURAL_CONTINUATION_ENABLED: "0",
+        ASTROFRIEND_PILOT_CHECKED_DRAFT_ENABLED: preferCheckedDraft ? "1" : "0",
+      },
+      now: () => now,
+      makeMemory: () => ({
+        read: async () => [],
+        write: async () => assert.fail("No memory writes"),
+      }),
+      makeTools: () => async () => raw,
+      fetchImpl: async (_url, options) => {
+        calls++;
+        const request = JSON.parse(options.body),
+          prompt = request.messages[0].content;
+        if (prompt.startsWith("You interpret the latest utterance")) {
+          return respond(decision);
+        }
+        const data = JSON.parse(request.messages.at(-1).content);
+        if (prompt.startsWith("Write the complete astrology reply")) {
+          assert.equal(
+            scenario.endsWith("accepted"),
+            false,
+            "A complete checked draft does not need another writer",
+          );
+          const paragraphs = focusedReadingFallback(data.reading_plan, input).split(
+            /(?<=[.!?])\s+/u,
+          );
+          return respond({
+            answer: paragraphs[0],
+            reason: paragraphs.slice(1).join("\n\n"),
+            remedy: "",
+          });
+        }
+        reviews++;
+        assert.equal(request.response_format.type, "json_schema");
+        const schema = request.response_format.json_schema.schema;
+        assert.ok(schema.required.includes("request_coverage"));
+        assert.ok(schema.required.includes("request_plan_ok"));
+        assert.equal(schema.properties.status, undefined);
+        assert.match(prompt, /complete evidence review schema|Extend the evidence verdict/u);
+        if (overview) {
+          assert.equal(data.proposed.split("\n\n").length, 2);
+          assert.match(data.proposed, /career|work/iu);
+          assert.match(data.proposed, /financial|income|money|savings/iu);
+          assert.match(data.proposed, /Rahu/u);
+          assert.match(data.proposed, /retrograde/iu);
+        }
+        if (rejected && reviews === 1) {
+          return respond({
+            evidence_ok: scenario !== "fact rejected",
+            reason: scenario === "fact rejected" ? "Synthetic unsupported fact" : "",
+            presentation_issue: "",
+            presentation_kind: "none",
+            request_plan_ok: true,
+            request_coverage: [{ id: "q1", addressed: scenario !== "coverage rejected" }],
+          });
+        }
         return respond({
-          answer: paragraphs[0],
-          reason: paragraphs.slice(1).join("\n\n"),
-          remedy: "",
+          evidence_ok: true,
+          reason: "",
+          presentation_issue: "",
+          presentation_kind: "none",
+          ...coverage(data.request_plan),
         });
-      }
-      reviews++;
-      assert.equal(request.response_format.type, "json_schema");
-      const schema = request.response_format.json_schema.schema;
-      assert.ok(schema.required.includes("request_coverage"));
-      assert.ok(schema.required.includes("request_plan_ok"));
-      assert.equal(schema.properties.status, undefined);
-      assert.match(prompt, /Extend the evidence verdict/u);
-      return respond({
-        evidence_ok: true,
-        reason: "",
-        presentation_issue: "",
-        presentation_kind: "none",
-        ...coverage(data.request_plan),
-      });
-    },
+      },
+    });
+    assert.equal(
+      calls,
+      rejected ? 4 : preferCheckedDraft ? 2 : 3,
+      JSON.stringify(result.answer_validation),
+    );
+    assert.equal(reviews, rejected ? 2 : 1, JSON.stringify(result.answer_validation));
+    assert.ok(
+      result.answer_validation.includes(
+        scenario.endsWith("accepted")
+          ? "pilot_coherent_checked_draft_verified"
+          : "pilot_coherent_verified",
+      ),
+    );
+    assert.ok(!result.answer_validation.includes("pilot_coherent_fallback"));
   });
-  assert.equal(calls, 3, JSON.stringify(result.answer_validation));
-  assert.equal(reviews, 1, JSON.stringify(result.answer_validation));
-  assert.ok(result.answer_validation.includes("pilot_coherent_verified"));
-  assert.ok(!result.answer_validation.includes("pilot_coherent_fallback"));
-});
+}
 
 void test("an unavailable marriage type or other person's reading cannot erase a supported career part or use the self profile", async () => {
   const plan = {
