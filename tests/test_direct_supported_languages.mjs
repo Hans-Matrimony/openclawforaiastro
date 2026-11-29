@@ -69,6 +69,49 @@ const env = {
   ASTROFRIEND_PILOT_REQUEST_PLAN_REQUIRED: "1",
 };
 
+void test("Roman Gujarati advice repairs native script before independent acceptance", async () => {
+  let calls = 0;
+  const correct =
+    "Kharch ane visa sambhali shako to videshno course vicharo; nahi to ahino manya course pasand karo.";
+  const decision = {
+    ...collection,
+    intent: { ...collection.intent, scope: "ordinary", response_language: "gujjarish" },
+  };
+  const result = await directAnswer(
+    {
+      user_id: "919000000001",
+      reply_surface: "whatsapp",
+      language: "english",
+      birth: {},
+      history: [],
+      query: "Videsh bhanva jaavu ke ahi course karvo? Tunkma samjavo.",
+    },
+    {
+      env,
+      makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+      makeTools: () => assert.fail("No chart for practical advice"),
+      fetchImpl: async () => {
+        calls++;
+        assert.ok(calls <= 3);
+        const output =
+          calls === 3
+            ? {
+                status: "accept",
+                issues: [],
+                request_plan_ok: true,
+                request_coverage: [{ id: "q1", addressed: true }],
+              }
+            : { ...decision, reply: calls === 1 ? "વિદેશમાં ભણવાનું પસંદ કરો." : correct };
+        return Response.json({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(output) } }],
+        });
+      },
+    },
+  );
+  assert.equal(result.reply, correct);
+  assert.equal(calls, 3);
+});
+
 void test("supported profile language modes include native and Roman variants", () => {
   assert.equal(profileLanguages.length, 17);
   assert.equal(new Set(profileLanguages).size, 17);

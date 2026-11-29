@@ -32,7 +32,11 @@ import {
   requestCoverageIssue,
   requestCoverageReviewFormat,
 } from "./request-plan.mjs";
-import { responseLanguageInstruction, automaticLanguageInstruction } from "./response-language.mjs";
+import {
+  responseLanguageInstruction,
+  automaticLanguageInstruction,
+  responseScriptIssue,
+} from "./response-language.mjs";
 import {
   semanticResponseFormat,
   semanticRoutingInstruction,
@@ -451,6 +455,11 @@ export async function interpretTurn(
   ) {
     const writerMessages = structuredClone(body.messages);
     async function review(candidate) {
+      const scriptIssue =
+        candidate.intent?.response_language && responseScriptIssue(candidate.reply, value);
+      if (scriptIssue) {
+        return { status: "reject", issues: [scriptIssue] };
+      }
       const groundingIssue =
         semanticRouting &&
         conversationGroundingIssue(candidate.reply, value, savedBirthContext(value.birth), false, {
@@ -533,6 +542,7 @@ export async function interpretTurn(
               ? "\nThe response schema requires status, issues, request_plan_ok and request_coverage together. Do not omit coverage even when rejecting. Only natal_outlook, event_timing and matching parts call for checked_reading. An unavailable part needs an honest direct limitation in conversation, not an unsupported chart handoff. No available tool establishes love-versus-arranged marriage or a particular person's marriage decision; a concise clear limitation for that question is valid useful progress, without a forced follow-up.\n" +
                 requestCoverageInstruction
               : "") +
+            responseLanguageInstruction(value) +
             memoryStatusInstruction +
             (naturalListening
               ? "\n" + naturalListeningInstruction + "\n" + companionBoundaryInstruction
