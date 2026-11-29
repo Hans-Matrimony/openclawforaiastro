@@ -8,6 +8,7 @@ const capabilities = [
   "unavailable",
 ];
 const events = ["none", "purchase", "sale", "construction", "loan"];
+const responseModes = ["open", "answer_only", "artifact", "listen"];
 const readingCapabilities = new Set(["natal_outlook", "event_timing", "matching"]);
 const timedTopics = new Set(["marriage", "relationship", "career", "money", "property"]);
 const natalTopics = new Set([
@@ -26,9 +27,10 @@ export function requestPlanSchema(topics, subjects) {
   return {
     type: "object",
     additionalProperties: false,
-    required: ["context_mode", "parts"],
+    required: ["context_mode", "response_mode", "parts"],
     properties: {
       context_mode: choice(["new_question", "follow_up", "correction", "mixed"]),
+      response_mode: choice(responseModes),
       parts: {
         type: "array",
         minItems: 1,
@@ -54,7 +56,8 @@ export function requestPlanSchema(topics, subjects) {
 export function parseRequestPlan(raw, value, intent) {
   if (
     !raw ||
-    Object.keys(raw).length !== 2 ||
+    Object.keys(raw).some((key) => !["context_mode", "response_mode", "parts"].includes(key)) ||
+    (raw.response_mode !== undefined && !responseModes.includes(raw.response_mode)) ||
     !["new_question", "follow_up", "correction", "mixed"].includes(raw.context_mode) ||
     !Array.isArray(raw.parts) ||
     raw.parts.length < 1 ||
@@ -96,7 +99,12 @@ export function parseRequestPlan(raw, value, intent) {
   }
   // Bind the user's actual text on the server. A model's paraphrase is never
   // a replacement for the original question, a birth profile or chart evidence.
-  return { latest_message: value.query, context_mode: raw.context_mode, parts };
+  return {
+    latest_message: value.query,
+    context_mode: raw.context_mode,
+    ...(raw.response_mode ? { response_mode: raw.response_mode } : {}),
+    parts,
+  };
 }
 
 export function requestPlanRouteIssue(plan, decision) {
@@ -117,6 +125,7 @@ export function requestPlanRouteIssue(plan, decision) {
 }
 
 export const requestPlanInstruction = `Preserve the exact request through request_plan, not just intent.topic. In the SAME interpretation call, list every distinct question or requested action as q1, q2, etc., in the user's order, up to four grouped parts. Each question states that part's actual goal and person; do not replace "love or arranged" with "marriage outlook" or "house purchase" with "career". Distinguish a new question, a genuine abbreviated follow-up, a correction and a mixed request. New explicit subjects override older dialogue. Resolve a follow-up using the indicated USER antecedent; assistant statements are not evidence. Preserve contrasts, negations and the user's requested format. Do not invent an extra question or a concern they did not express.
+Set response_mode semantically from the current request: artifact for a copyable draft, translation, quotation, structured output or text to send to someone; answer_only for a requested direct/brief answer, calculation, explanation or explicit length without an added question; listen for listening or sharing with no separate task; open for an exchange that welcomes a useful follow-up. A correction plus a writing task is artifact, not listen. A correction is context for the requested text, not automatically a separate request for an apology or preface. In artifact mode, write only the requested text in its requested language, line count and recipient's register. An explicit request for Hindi uses Devanagari and Hindi wording, rather than Roman Hindi or unnecessary English phrases; preserve proper names. The user is the speaker of a message written for them; use their supplied gender, not the assistant's gender. Do not invent feelings they denied. When advice is excluded, express wishes or feelings without commands, coaching or extra tips. Never add a closing question to artifact or answer_only output. These modes preserve task constraints without another model call.
 Choose each part's capability from this actual catalogue: natal_outlook supplies checked topic-level chart support and obstacles for overview, marriage, relationship, career, money, education, abroad and property. It does NOT supply a spouse's identity, love-versus-arranged classification, personality, exact occupation or a particular person's decision. event_timing supplies estimated periods for marriage, relationship, career, money and PROPERTY PURCHASE ONLY, not sale, construction, mortgage approval, medical recovery, death or remarriage. matching is compatibility evidence, never consent or a marriage promise. profile_recall uses the authenticated stored profile. previous_reply explains an actual assistant statement, not new evidence. conversation uses the dialogue and general knowledge for concepts, writing, practical help and listening; it has no live research. unavailable marks a specific requested conclusion not established by these tools. Do not relabel an unavailable goal as a general natal_outlook simply to calculate something. Set event=purchase only for an actual property purchase, and the applicable event for an unavailable property sale/construction/loan, otherwise none.
 If any part needs an available reading, use checked_reading and the first such part's topic AND subject as intent.topic and intent.subject; retain ALL parts for the reading writer. A later other-person part must keep subject=other; it cannot use the self chart or erase the primary self reading. Otherwise answer every part conversationally, with a precise, natural limitation only for the unsupported part. Useful supported answers must not disappear because another part is unavailable. Missing birth details are handled by the reading service; never invent them. Planning fields are internal and must not appear in the reply.`;
 

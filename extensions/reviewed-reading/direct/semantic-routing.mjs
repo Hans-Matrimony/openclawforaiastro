@@ -257,7 +257,13 @@ export function semanticSelfBirth(value, intent) {
   return { ...value.birth };
 }
 
-export function semanticContinuationPolicy(intent, existing) {
+export function semanticContinuationPolicy(intent, existing, plan) {
+  if (["artifact", "answer_only"].includes(plan?.response_mode)) {
+    return { mode: "format", reason: "semantic_requested_output" };
+  }
+  if (plan?.response_mode === "listen") {
+    return { mode: "quiet", reason: "listening_only" };
+  }
   if (intent?.scope === "listening") {
     return { mode: "quiet", reason: "listening_only" };
   }

@@ -7,10 +7,12 @@ import {
   plannedEvidence,
   writePlannedReading,
 } from "../extensions/reviewed-reading/direct/planned-reading.mjs";
+import { unrelatedReadingTopic } from "../extensions/reviewed-reading/direct/reading-topic-guard.mjs";
 import { requestCoverageIssue } from "../extensions/reviewed-reading/direct/request-plan.mjs";
 import {
   parseSemanticDecision,
   semanticResponseFormat,
+  semanticContinuationPolicy,
 } from "../extensions/reviewed-reading/direct/semantic-routing.mjs";
 
 const value = {
@@ -502,4 +504,261 @@ void test("recorded marriage-type jargon is repaired locally while preserving th
   assert.ok(reply.includes(career));
   assert.doesNotMatch(reply, /establish/u);
   assert.equal(calls, 2);
+});
+
+void test("semantic output constraints keep short answers from spending another writer/reviewer cycle to add a question", async () => {
+  for (const [query, reply] of [
+    [
+      "Hum teen rent ko 40%, 30%, 30% baant rahe hain. 18000 ka bas hisaab batao.",
+      "₹7,200; ₹5,400; ₹5,400.",
+    ],
+    [
+      "Explain apparent retrograde motion in three sentences.",
+      "It is apparent backward motion. The planet does not reverse its orbit. It reflects our changing viewpoint.",
+    ],
+  ]) {
+    const input = { ...value, query };
+    const plan = {
+      context_mode: "new_question",
+      response_mode: "answer_only",
+      parts: [{ ...parts[0], question: query, topic: "general", capability: "conversation" }],
+    };
+    let calls = 0;
+    const result = await directAnswer(input, {
+      env,
+      now: () => now,
+      makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+      makeTools: () => async () => assert.fail("No chart for a general task"),
+      fetchImpl: async (_, options) => {
+        calls++;
+        if (calls === 1) {
+          return respond({
+            route: "conversation",
+            reply,
+            request_plan: plan,
+            intent: { ...intent, topic: "general", timing: false, scope: "ordinary" },
+          });
+        }
+        assert.equal(calls, 2, "A complete short answer needs no question repair");
+        const data = JSON.parse(JSON.parse(options.body).messages.at(-1).content);
+        assert.equal(data.conversation.continuation_policy.mode, "format");
+        return respond({ status: "accept", issues: [], ...coverage(plan) });
+      },
+    });
+    assert.equal(result.reply, reply);
+    assert.equal(calls, 2);
+  }
+});
+
+void test("a colloquial correction plus requested text is an artifact, not a generic sharing acknowledgment", async () => {
+  const input = {
+    ...value,
+    language: "hinglish",
+    query:
+      "Main dukhi nahi, excited hoon. Behen ko bhejne ke liye Hindi mein do chhoti lines likho, advice nahi.",
+  };
+  const plan = {
+    context_mode: "mixed",
+    response_mode: "artifact",
+    parts: [
+      {
+        ...parts[0],
+        topic: "general",
+        capability: "conversation",
+        question: "Reflect excitement rather than sadness in the message.",
+      },
+      {
+        ...parts[1],
+        topic: "general",
+        subject: "other",
+        event: "none",
+        capability: "conversation",
+        question: "Write two short Hindi lines for the sister.",
+      },
+    ],
+  };
+  const reply = "तुम्हारे नए सफ़र के लिए बहुत खुश हूँ।\nनई जगह पर तुम्हारी अच्छी शुरुआत हो!";
+  assert.equal(
+    semanticContinuationPolicy({ scope: "sharing" }, { mode: "continue" }, plan).mode,
+    "format",
+  );
+  let calls = 0;
+  const result = await directAnswer(input, {
+    env: { ...env, ASTROFRIEND_CONVERSATION_REASONING_EFFORT: "low" },
+    now: () => now,
+    makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+    makeTools: () => async () => assert.fail("No chart for a message"),
+    fetchImpl: async (_, options) => {
+      calls++;
+      const request = JSON.parse(options.body);
+      if (calls === 1) {
+        return respond({
+          route: "conversation",
+          reply,
+          request_plan: plan,
+          intent: { ...intent, topic: "general", scope: "sharing", timing: false },
+        });
+      }
+      assert.equal(calls, 2);
+      assert.equal(request.max_tokens, 800, "Multipart verdict needs room for complete JSON");
+      const data = JSON.parse(request.messages.at(-1).content);
+      assert.equal(
+        data.candidate.reply,
+        reply,
+        "The recipient's wording must not be mechanically rewritten",
+      );
+      return respond({ status: "accept", issues: [], ...coverage(plan) });
+    },
+  });
+  assert.equal(result.reply, reply);
+  assert.equal(result.reply.split("\n").length, 2);
+  assert.ok(!result.answer_validation.includes("grounded_continuation_fallback"));
+  assert.equal(calls, 2);
+});
+
+void test("overseas study keeps its explicitly requested education facet without permitting unrelated subjects", async () => {
+  const input = {
+    ...value,
+    language: "hinglish",
+    query: "Videsh mein padhai ke yog aur Canada visa ki exact approval date alag batao.",
+  };
+  const plan = {
+    latest_message: input.query,
+    context_mode: "new_question",
+    response_mode: "answer_only",
+    parts: [
+      {
+        ...parts[0],
+        question: "User ke videsh mein padhai ke yog batana.",
+        topic: "abroad",
+        capability: "natal_outlook",
+      },
+      {
+        ...parts[0],
+        id: "q2",
+        question: "Canada visa ki exact approval date batana.",
+        topic: "abroad",
+        capability: "unavailable",
+      },
+    ],
+  };
+  const entries = await plannedEvidence(input, plan, [raw], { now });
+  const outlook =
+    "Videsh mein padhai ke yog positive dikhte hain. Higher education se juda 9th house strong hai; 12th house mixed hai, isliye foreign stay ka pehlu utna clear nahi.";
+  assert.equal(unrelatedReadingTopic(outlook, entries[0].reading_plan), null);
+  assert.ok(
+    unrelatedReadingTopic(outlook, {
+      ...entries[0].reading_plan,
+      subject: "Foreign travel outlook",
+    }),
+  );
+  assert.ok(unrelatedReadingTopic("Your marriage will be successful.", entries[0].reading_plan));
+  let calls = 0;
+  const reply = await writePlannedReading({
+    value: input,
+    requestPlan: plan,
+    entries,
+    now,
+    generate: async (_, data, stage) => {
+      calls++;
+      if (stage === "write") {
+        return JSON.stringify({
+          answers: [
+            { id: "q1", answer: outlook, reason: "" },
+            {
+              id: "q2",
+              answer: "Canada visa ki exact approval date kundli se nahi bata sakti.",
+              reason: "",
+            },
+          ],
+          follow_up: "",
+        });
+      }
+      assert.equal(JSON.parse(data).proposed.includes(outlook), true);
+      return JSON.stringify({
+        evidence_ok: true,
+        reason: "",
+        presentation_issue: "",
+        ...coverage(plan),
+      });
+    },
+  });
+  assert.equal(
+    calls,
+    2,
+    "A requested foreign-study facet must reach independent review on its first attempt",
+  );
+  assert.match(reply, /Canada visa/u);
+  assert.doesNotMatch(reply, /doosre sawal|2031/u);
+});
+
+void test("response modes are bounded provider fields while old captures retain their original behavior", () => {
+  assert.ok(
+    semanticResponseFormat.json_schema.schema.properties.request_plan.required.includes(
+      "response_mode",
+    ),
+  );
+  assert.equal(parseSemanticDecision(routing, value).request_plan.response_mode, undefined);
+  assert.equal(
+    parseSemanticDecision(
+      { ...routing, request_plan: { ...rawPlan, response_mode: "arbitrary" } },
+      value,
+    ),
+    null,
+  );
+  assert.equal(
+    parseSemanticDecision(
+      { ...routing, request_plan: { ...rawPlan, response_mode: "answer_only" } },
+      value,
+    ).request_plan.response_mode,
+    "answer_only",
+  );
+});
+
+void test("a rejected part retains the concrete review defect during revision instead of only a generic coverage failure", async () => {
+  const input = {
+    ...value,
+    language: "hinglish",
+    query: "Behen ko bhejne ke liye Hindi mein do chhoti lines likho. Koi advice nahi.",
+  };
+  const plan = {
+    context_mode: "new_question",
+    response_mode: "artifact",
+    parts: [{ ...parts[0], topic: "general", capability: "conversation", question: input.query }],
+  };
+  const corrected = "तुम्हारे नए सफ़र के लिए बहुत खुश हूँ।\nनई जगह पर तुम्हारी अच्छी शुरुआत हो!";
+  let calls = 0;
+  const result = await directAnswer(input, {
+    env,
+    now: () => now,
+    makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+    makeTools: () => async () => assert.fail("No chart"),
+    fetchImpl: async (_, options) => {
+      calls++;
+      const request = JSON.parse(options.body);
+      if (calls === 1 || calls === 3) {
+        if (calls === 3) {
+          assert.match(request.messages.at(-1).content, /Remove coaching and use Hindi wording/u);
+        }
+        return respond({
+          route: "conversation",
+          reply: calls === 1 ? "Enjoy karna!" : corrected,
+          request_plan: plan,
+          intent: { ...intent, topic: "general", scope: "ordinary", timing: false },
+        });
+      }
+      return respond(
+        calls === 2
+          ? {
+              status: "reject",
+              issues: ["Remove coaching and use Hindi wording."],
+              request_plan_ok: true,
+              request_coverage: [{ id: "q1", addressed: false }],
+            }
+          : { status: "accept", issues: [], ...coverage(plan) },
+      );
+    },
+  });
+  assert.equal(result.reply, corrected);
+  assert.equal(calls, 4);
 });

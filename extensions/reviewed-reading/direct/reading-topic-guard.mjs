@@ -44,6 +44,17 @@ export function unrelatedReadingTopic(reply, plan) {
       const topics = readingTopics(subjectClause, { multilingual: true });
       const unrelated = topics.filter(({ topic }) => topic !== plan.topic);
       for (const { topic } of unrelated) {
+        // Overseas study/work is one requested goal, not a stale topic switch.
+        // Permit only the facet explicitly present in this part's own subject.
+        if (
+          plan.topic === "abroad" &&
+          ["education", "career"].includes(topic) &&
+          readingTopics(plan.subject ?? "", { multilingual: true }).some(
+            (requested) => requested.topic === topic,
+          )
+        ) {
+          continue;
+        }
         if (
           plan.overview_outlooks?.some(
             (outlook) =>
