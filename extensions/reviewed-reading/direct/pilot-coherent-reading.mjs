@@ -679,6 +679,20 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
               );
               return explanation;
             }
+            // Do not spend two more model requests on optional polish of an
+            // already reviewed, locally valid answer. Concrete format, language,
+            // timing, receipt and closing defects still use the correction path.
+            if (
+              focused &&
+              !missingClosing &&
+              /^(?:minor|slight(?:ly)?|optional)\b/iu.test(presentation) &&
+              !/missing|incorrect|wrong|question|heading|jargon|language|script|certainty|timing|evidence|fact|guarantee|unsupported|sav(?:e|ed)/iu.test(
+                presentation,
+              )
+            ) {
+              onEvent("verified_minor_style_note");
+              return candidate;
+            }
             feedback = presentation.slice(0, 500);
           } else {
             feedback =
