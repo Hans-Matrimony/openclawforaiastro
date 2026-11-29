@@ -68,6 +68,7 @@ export const semanticRoutingInstruction = `
 # Semantic routing contract
 Return route, reply and intent according to the supplied JSON schema. Infer meaning across spelling mistakes, regional languages, transliteration and short replies; do not require fixed keywords. Intent is a routing description, never chart evidence or permission to write memory.
 intent.topic: general, overview, marriage, relationship, career, money, education, abroad, property, matching or remedy. Use overview with checked_reading and scope natal for a broad personal chart/life overview, including "Mere baare mai kuch batao" in an astrology conversation or a short "Batao" asking to continue that unanswered overview. This is a fresh broad subject, not another property/marriage date. It requests a concise summary of the available career, relationship and money indications, not invented personality traits or lived events. Use general for non-reading conversation and specific chart-concept/factor questions that are not an overview. A recall of saved birth details remains profile_recall, and a request to be heard remains listening, even after an astrology discussion. intent.subject identifies whose chart is requested: self, other, multiple or unspecified. "My wife's career" is other, not self. "My future wife" is about the user's own marriage outlook. A request about another person's choices is person_choice, not their natal forecast.
+An explanation of an already answered overview keeps topic overview with route conversation and scope explain_previous; do not reclassify that meaning request as a fresh chart overview. A short retry after an unanswered/error overview still uses checked_reading with natal scope.
 intent.scope: natal for personal astrology; person_choice for a particular person's return, feelings or decisions; medical_recovery for recovery/cure timing; bereavement for a reported real loss; remarriage for another marriage after a prior marriage; death_prediction for lifespan/death timing; profile_update for birth details/corrections; ordinary for conversation, concepts, listening, advice or writing tasks.
 Use scope profile_recall with route conversation when the user asks what their saved name or birth details are. Set profile_fields to just the requested fields: name, birth_date, birth_time, birth_place, gender. A question asking what details you remember is a recall request, not a profile update or astrology prediction. The server formats these fields from the authenticated selected profile, which overrides older memories and conversation examples. Set profile_fields to [] for every other scope. Do not use profile_recall for another person's details, a general memory question, a translation/quote request or a mixed request containing a new personal reading.
 Use scope listening when the user wants to be heard without advice, and sharing when they clarify they were just sharing, including a correction of an emotion they did not report. Use conversation in either case, without advice or questions. These semantically identified requests override an open-conversation continuation_policy; do not require fixed words or force a follow-up. Do not invent an emotion or apologize for an assumption the assistant did not actually make.
@@ -146,8 +147,12 @@ export function parseSemanticDecision(result, value) {
   if (i.topic !== "property" && i.property_event !== "none") {
     return null;
   }
-  if (i.topic === "overview" && (result.route !== "checked_reading" || i.scope !== "natal")) {
-    return null;
+  if (i.topic === "overview") {
+    const reading = result.route === "checked_reading" && i.scope === "natal";
+    const explanation = result.route === "conversation" && i.scope === "explain_previous";
+    if (!reading && !explanation) {
+      return null;
+    }
   }
   if (
     result.route === "checked_reading" &&
