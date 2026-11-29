@@ -670,7 +670,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
           : "Return a concise complete reply within 150 words.";
       } else {
         const issue =
-          marriageQuestionIssue(candidate, plan?.marriage_question) ||
+          marriageQuestionIssue(candidate, plan?.marriage_question, { language: value.language }) ||
           (focused ? focusedReplyIssue(candidate, plan) : null) ||
           validate(candidate) ||
           (continuity && !missingClosing ? continuationIssue(candidate, value, policy) : null);

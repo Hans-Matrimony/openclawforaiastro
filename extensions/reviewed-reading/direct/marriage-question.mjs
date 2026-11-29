@@ -26,9 +26,37 @@ export function marriageQuestion(subject, topic) {
     : null;
 }
 
-export function marriageQuestionIssue(reply, request) {
+export function marriageExplanationRequested(value) {
+  return /\b(?:mtlv|mtlb|matlab|meaning|meant|explain|samjhao|samjha|samjhaiye)\b|मतलब|समझाइए|समझाओ/iu.test(
+    value.query ?? "",
+  );
+}
+
+export function marriageQuestionIssue(reply, request, { language, explanation = false } = {}) {
   if (!request) {
     return null;
+  }
+  if (
+    request.pathway &&
+    !request.specific_person &&
+    !explanation &&
+    /\bcrush\b|क्रश/iu.test(reply)
+  ) {
+    return "The current question asks only love versus arranged marriage. Do not bring the earlier crush into this answer.";
+  }
+  if (
+    request.pathway &&
+    !explanation &&
+    /\b(?:is jawab|pehle bataye|previous answer|earlier answer)\b|इस जवाब|पहले बताए/iu.test(reply)
+  ) {
+    return "Answer the current love-versus-arranged question directly, rather than explaining the earlier reply.";
+  }
+  if (
+    language === "hinglish" &&
+    request.pathway &&
+    /\b(?:indicators?|establish\w*|classif\w*|evidential|pathway)\b/iu.test(reply)
+  ) {
+    return "Use everyday Hinglish, not internal English such as indicators or establish. Say clearly what is and is not known without reciting earlier chart statements.";
   }
   if (request.pathway && !/\blove\b|\barrang(?:e|ed)?\b|लव|अरेंज|प्रेम\s*विवाह/iu.test(reply)) {
     return "Answer the love-versus-arranged question explicitly; generic marriage indications do not answer it. The supplied evidence does not establish that pathway.";
@@ -63,10 +91,10 @@ export function marriageQuestionFallback(request, language) {
   if (request.pathway) {
     parts.push(
       english
-        ? "The available marriage indications do not distinguish love from arranged marriage."
+        ? "I cannot currently tell whether your marriage will be love or arranged."
         : hindi
-          ? "अभी के शादी के संकेतों से लव या अरेंज मैरिज का फर्क तय नहीं होता।"
-          : "Abhi ke shaadi ke sanketon se love ya arranged marriage ka fark tay nahi hota.",
+          ? "अभी यह साफ़ नहीं है कि आपकी लव मैरिज होगी या अरेंज मैरिज।"
+          : "Abhi yeh saaf nahi hai ki aapki love marriage hogi ya arranged.",
     );
   }
   return parts.join("\n\n");

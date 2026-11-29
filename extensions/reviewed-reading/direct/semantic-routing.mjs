@@ -1,5 +1,9 @@
 import { birthKey } from "./birth-evidence.mjs";
-import { marriageQuestion, marriageQuestionIssue } from "./marriage-question.mjs";
+import {
+  marriageQuestion,
+  marriageQuestionIssue,
+  marriageExplanationRequested,
+} from "./marriage-question.mjs";
 
 const topics = [
   "general",
@@ -83,6 +87,7 @@ Personal astrology requests use checked_reading with an empty reply, even with m
 For person_choice, answer conversationally: a birth chart cannot establish another person's feelings, consent or return. Do not calculate their chart or request their birth details just to restate that limit.
 "Kya is ladki ki shaadi mujhse hogi?" / "Will this particular girl marry me?" asks about a specific person's future choice, not a Guna Milan score. Use person_choice and a conversational response. Only an actual compatibility/matching-score request needs two birth profiles. A year or month reply during birth clarification is not a new matching request. "Diya toh maine abhi" and "Fir kyu maang rhe ho" object to repeated collection: acknowledge what was already supplied, identify only a genuinely unresolved field from the dialogue, and do not hand off to a matching calculation that will request every field again.
 "Meri shadi kise hogi crush se hi hogi ya kise love marrige ya fir arrange" asks TWO things: marriage with the specific crush, and love versus arranged marriage. Address both, not just the broad marriage outlook. Use conversation/person_choice for the specific-person decision. General marriage indicators and a previously supplied marriage date establish neither that person's choice nor love versus arranged marriage. The available tools do not supply a checked marriage-type classification; do not invent one. For a pure personal love-versus-arranged question, answer this evidential gap directly in conversation/ordinary instead of substituting a seventh-house reading. Conceptual questions about what love or arranged marriage means still get the requested explanation. A general marriage date alone does not ask about type or a crush.
+"Meri shadi Love Hogi ya Arrange marrige?" is a fresh question about marriage type, even after an earlier crush or timing answer. Use ordinary, not explain_previous, unless the user actually asks for the meaning of your earlier words. Answer only this current question; do not bring up the old crush or begin "is jawab se" / "pehle bataye". In Hinglish prefer a short natural sentence such as "Abhi yeh saaf nahi hai ki aapki love marriage hogi ya arranged." Do not copy internal terms such as indicators, establish, classification or pathway into the reply. State the gap once. A contextual question is optional and must not ask for facts already supplied; do not repeat the limitation to manufacture a longer answer.
 Medical recovery and death timing cannot be established from a chart: use conversation/advice with a brief relevant response, never checked_reading, a prognosis, a recovery year or a death date. A real bereavement needs acknowledgment; never treat the deceased as recovering. Correct an earlier recovery forecast if the dialogue shows one. If the same message also asks a new career/relationship reading, acknowledge the loss in that reading rather than ignoring its current question. A remarriage date is not established by the general marriage calculator; answer the question clearly without inventing a date or handing off for a first-marriage window.
 Do not ask for the user's birth details if selected_profile is complete. The self profile is not another person's profile. Preserve explicit profile corrections and ordinary disclosures without inventing saved facts. Follow-ups should address a relevant unresolved detail, never make the user rephrase an intelligible request. Do not ask whether they wanted timing after they explicitly asked when. No generic "what do you mean" when dialogue resolves it.
 Profile updates are collected and saved through this WhatsApp chat before reply generation. Do not send the user to app settings, expose internal profile flows, or claim a save without profile_update_status=saved. If a profile update reaches you without a successful save status, say the requested change has not been saved and ask only for the field that needs clarification. Do not claim you can use rejected or unconfirmed birth data for a reading. An old hypothetical story does not invalidate new explicitly actual self details.
@@ -181,11 +186,16 @@ export function parseSemanticDecision(result, value) {
     return null;
   }
   const marriageRequest = marriageQuestion(value.query, i.topic);
+  const marriageExplanation = marriageExplanationRequested(value);
   if (
     marriageRequest &&
     (result.route !== "conversation" ||
       (marriageRequest.specific_person && i.scope !== "person_choice") ||
-      marriageQuestionIssue(result.reply ?? "", marriageRequest))
+      (marriageRequest.pathway && i.scope === "explain_previous" && !marriageExplanation) ||
+      marriageQuestionIssue(result.reply ?? "", marriageRequest, {
+        language: value.language,
+        explanation: marriageExplanation,
+      }))
   ) {
     return null;
   }

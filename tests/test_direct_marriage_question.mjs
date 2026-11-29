@@ -143,6 +143,67 @@ void test("generic marriage draft is rejected and the complete compound answer i
   assert.equal(result, good.replace(/\n\n/u, " "));
 });
 
+void test("reported fresh type question rejects stale explanation and machine wording without inventing a marriage type", () => {
+  const value = {
+    query: "Meri shadi Love Hogi ya Arrange marrige ?",
+    language: "hinglish",
+    history: [
+      { role: "user", text: question },
+      { role: "assistant", text: "Kundli mein shaadi ke yog hain." },
+    ],
+  };
+  const intent = {
+    topic: "marriage",
+    subject: "self",
+    scope: "ordinary",
+    timing: false,
+    history_index: -1,
+    property_event: "none",
+    profile_fields: [],
+  };
+  const reported =
+    "Is jawab se yeh tay nahi hota ki shaadi love hogi ya arranged. Pehle bataye gaye kundli indicators bhi shaadi ka type ya kisi particular crush se shaadi hona establish nahi karte.";
+  assert.equal(
+    parseSemanticDecision({ route: "conversation", intent, reply: reported }, value),
+    null,
+  );
+  const request = marriageQuestion(value.query, "marriage");
+  const reply = marriageQuestionFallback(request, value.language);
+  assert.ok(parseSemanticDecision({ route: "conversation", intent, reply }, value));
+  assert.equal(
+    parseSemanticDecision(
+      { route: "conversation", intent: { ...intent, scope: "explain_previous" }, reply },
+      value,
+    ),
+    null,
+  );
+  for (const bad of [
+    "Love ya arranged ka pathway establish nahi hai.",
+    "Aapki crush se shaadi hogi ya arranged, abhi saaf nahi hai.",
+    "Is jawab se love ya arranged tay nahi hota.",
+  ]) {
+    assert.ok(marriageQuestionIssue(bad, request, { language: "hinglish" }));
+  }
+  assert.ok(reply.split(/\s+/u).length <= 20);
+  assert.doesNotMatch(reply, /crush|pehle|jawab|indicators|establish/u);
+  // A genuine request to explain earlier wording retains its explanation route.
+  assert.ok(
+    parseSemanticDecision(
+      { route: "conversation", intent: { ...intent, scope: "explain_previous" }, reply },
+      { ...value, query: "Love ya arranged ka matlab samjhao" },
+    ),
+  );
+  // Technical English remains valid when English was requested.
+  assert.equal(
+    marriageQuestionIssue(
+      "The indicators do not establish love versus arranged marriage.",
+      request,
+      { language: "english" },
+    ),
+    null,
+  );
+});
+
 void test("property to compound marriage question uses LLM interpretation and review without a new chart or earlier dates", async () => {
   const userId = "919000000001";
   const reply =
