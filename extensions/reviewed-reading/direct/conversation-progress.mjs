@@ -1,10 +1,29 @@
+export function allUsersReviewedRepliesEnabled(env) {
+  return (
+    env.ASTROFRIEND_REVIEWED_REPLIES_ALL_USERS === "1" &&
+    env.ASTROFRIEND_DIRECT_MODE === "production" &&
+    env.ASTROFRIEND_DIRECT_ENVIRONMENT === "production"
+  );
+}
+
 export function conversationProgressEnabled(env, userId) {
-  if (env.ASTROFRIEND_CONVERSATION_PROGRESS_ENABLED !== "1") return false;
-  const normalize = value => typeof value === "string" && /^\+?\d{10,15}$/.test(value.trim())
-    ? value.trim().replace(/^\+/, "") : null;
+  if (env.ASTROFRIEND_CONVERSATION_PROGRESS_ENABLED !== "1") {
+    return false;
+  }
+  const normalize = (value) =>
+    typeof value === "string" && /^\+?[1-9]\d{9,14}$/.test(value.trim())
+      ? value.trim().replace(/^\+/, "")
+      : null;
   const user = normalize(userId);
-  return Boolean(user && (env.ASTROFRIEND_CONVERSATION_PROGRESS_USERS || "")
-    .split(",").map(normalize).filter(Boolean).includes(user));
+  return Boolean(
+    user &&
+    (allUsersReviewedRepliesEnabled(env) ||
+      (env.ASTROFRIEND_CONVERSATION_PROGRESS_USERS || "")
+        .split(",")
+        .map(normalize)
+        .filter(Boolean)
+        .includes(user)),
+  );
 }
 
 export const conversationProgressInstruction = `
@@ -15,23 +34,43 @@ Birth information is required only for a calculation that needs it, not for ordi
 `;
 
 export function conversationalHistory(history, excludeForecasts = false) {
-  if (!excludeForecasts) return history;
-  return history.flatMap(turn => {
-    if (turn.role !== "assistant") return [turn];
-    const text = turn.text.split(/\n\s*\n|(?<=[.!?])\s+/u)
-      .filter(part => !/\b(?:20\d{2}|dasha|antardasha|transit|kundli|horoscope|saturn|jupiter|rahu|ketu|shani|mercury|venus|mars)\b/iu.test(part)).join(" ");
-    return text ? [{...turn, text}] : [];
+  if (!excludeForecasts) {
+    return history;
+  }
+  return history.flatMap((turn) => {
+    if (turn.role !== "assistant") {
+      return [turn];
+    }
+    const text = turn.text
+      .split(/\n\s*\n|(?<=[.!?])\s+/u)
+      .filter(
+        (part) =>
+          !/\b(?:20\d{2}|dasha|antardasha|transit|kundli|horoscope|saturn|jupiter|rahu|ketu|shani|mercury|venus|mars)\b/iu.test(
+            part,
+          ),
+      )
+      .join(" ");
+    return text ? [{ ...turn, text }] : [];
   });
 }
 
 // Detect verbatim clarification loops in any language, without topic keywords.
 export function repeatsClarification(reply, history = []) {
-  const normalize = (text) => text.normalize("NFKC").toLocaleLowerCase()
-    .replace(/[\p{P}\p{S}\s]+/gu, " ").trim();
+  const normalize = (text) =>
+    text
+      .normalize("NFKC")
+      .toLocaleLowerCase()
+      .replace(/[\p{P}\p{S}\s]+/gu, " ")
+      .trim();
   const questions = (text) => text.match(/[^.!?。！？\n]*[?？]/gu) ?? [];
-  const previous = new Set(history.filter(turn => turn.role === "assistant").slice(-4)
-    .flatMap(turn => questions(turn.text)).map(normalize));
-  return questions(reply).some(question => {
+  const previous = new Set(
+    history
+      .filter((turn) => turn.role === "assistant")
+      .slice(-4)
+      .flatMap((turn) => questions(turn.text))
+      .map(normalize),
+  );
+  return questions(reply).some((question) => {
     const clean = normalize(question);
     return clean.length >= 18 && previous.has(clean);
   });
