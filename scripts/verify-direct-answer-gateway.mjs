@@ -152,7 +152,20 @@ try {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     });
-  assert.equal((await post(payload, "")).status, 401);
+  // The health endpoint can be ready before dynamically loaded plugin routes.
+  // Wait only for registration; the route must still enforce gateway auth.
+  let unauthenticated = await post(payload, "");
+  while (unauthenticated.status === 404 && Date.now() < deadline && child.exitCode === null) {
+    await unauthenticated.body?.cancel();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    unauthenticated = await post(payload, "");
+  }
+  assert.equal(
+    unauthenticated.status,
+    401,
+    "Packaged direct route must register and reject unauthenticated requests: " + logs.slice(-8000),
+  );
+  await unauthenticated.body?.cancel();
   const invalid = await post({ ...payload, user_id: "not-in-pilot" });
   assert.equal(invalid.status, 400);
   assert.equal(invalid.headers.get("x-astrofriend-reply-format"), "house-strength-v3");
@@ -173,7 +186,10 @@ try {
       signal: AbortSignal.timeout(15000),
     });
   const profilePayload = {
-    user_id: "919000000001", message: "Hello", history: [], awaiting_birth_details: false,
+    user_id: "919000000001",
+    message: "Hello",
+    history: [],
+    awaiting_birth_details: false,
   };
   assert.equal((await postProfile(profilePayload, "")).status, 401);
   assert.equal((await postProfile({ ...profilePayload, user_id: "919000000003" })).status, 400);
