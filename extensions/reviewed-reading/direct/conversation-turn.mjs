@@ -125,6 +125,7 @@ export async function interpretTurn(
     capabilityBoundary = null,
     memoryUpdateStatus = null,
     semanticRouting = false,
+    onDiagnostic = () => {},
   },
 ) {
   const envelope = JSON.parse(redact(JSON.stringify(turnEnvelope(value, savedContext))));
@@ -178,7 +179,12 @@ export async function interpretTurn(
           (semanticRouting
             ? contract.replace(legacyReadingRoute, semanticReadingRoute)
             : contract) +
-          (semanticRouting ? semanticRoutingInstruction + "\n" + explanationInstruction : "") +
+          (semanticRouting
+            ? semanticRoutingInstruction +
+              "\n" +
+              explanationInstruction +
+              "\nFor a brief explain_previous meaning request, use one plain sentence conveying the earlier statement's actual point. Do not append a generic certainty warning. For a detailed explanation or an explicit certainty question, follow the user's requested detail instead."
+            : "") +
           conversationProgressInstruction +
           personaInstruction(value) +
           responseLanguageInstruction(value) +
@@ -232,39 +238,71 @@ export async function interpretTurn(
   ) {
     body.response_format =
       semanticRouting && !review ? semanticResponseFormat : { type: "json_object" };
-    signal.throwIfAborted();
-    const response = await fetchModel("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      redirect: "error",
-      headers: {
-        Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal,
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      return null;
+    // Keep interpretation at the configured effort. The bounded JSON verdict
+    // checks an existing draft; it does not need another long generation budget.
+    const requestBody =
+      conversationModel &&
+      review &&
+      semanticRouting &&
+      naturalListening &&
+      reasoningEffort === "low"
+        ? { ...body, reasoning: { ...body.reasoning, effort: "minimal" }, max_tokens: 400 }
+        : body;
+    const started = performance.now();
+    const before = requests;
+    let status = null;
+    let valid = false;
+    try {
+      signal.throwIfAborted();
+      const response = await fetchModel("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        redirect: "error",
+        headers: {
+          Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(requestBody),
+        signal,
+      });
+      status = response.status;
+      if (!response.ok) {
+        await response.body?.cancel();
+        return null;
+      }
+      const text = await response.text();
+      if (Buffer.byteLength(text) > 131072) {
+        throw new Error("Conversation response too large");
+      }
+      const data = JSON.parse(text),
+        choice = data.choices?.[0];
+      usage.push({
+        generation_id: data.id,
+        provider: data.provider,
+        model: data.model || body.model,
+        input_tokens: data.usage?.prompt_tokens,
+        output_tokens: data.usage?.completion_tokens,
+        cost_usd: data.usage?.cost,
+        cache_hit: false,
+      });
+      const parsed =
+        choice?.finish_reason === "stop" && !choice.message?.tool_calls?.length
+          ? parser(choice.message?.content)
+          : null;
+      valid = Boolean(parsed);
+      return parsed;
+    } finally {
+      // Bounded operational fields only: no dialogue, identity or model prose.
+      // Diagnostics must never turn an otherwise valid reply into a failure.
+      try {
+        onDiagnostic({
+          stage: review ? "review" : "interpret",
+          milliseconds: Math.round(performance.now() - started),
+          attempts: requests - before,
+          status,
+          valid,
+        });
+      } catch {}
     }
-    const text = await response.text();
-    if (Buffer.byteLength(text) > 131072) {
-      throw new Error("Conversation response too large");
-    }
-    const data = JSON.parse(text),
-      choice = data.choices?.[0];
-    usage.push({
-      generation_id: data.id,
-      provider: data.provider,
-      model: data.model || body.model,
-      input_tokens: data.usage?.prompt_tokens,
-      output_tokens: data.usage?.completion_tokens,
-      cost_usd: data.usage?.cost,
-      cache_hit: false,
-    });
-    return choice?.finish_reason === "stop" && !choice.message?.tool_calls?.length
-      ? parser(choice.message?.content)
-      : null;
   }
   async function draft() {
     const candidate = await request();

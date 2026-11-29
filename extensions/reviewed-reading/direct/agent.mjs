@@ -586,6 +586,13 @@ export async function directAnswer(
         onRequest: () => {
           pilotCalls++;
         },
+        onDiagnostic: (diagnostic) => {
+          if (focusedPilot && env.ASTROFRIEND_DIRECT_ENVIRONMENT === "production") {
+            console.info(
+              JSON.stringify({ event: "pilot_conversation_model_timing", ...diagnostic }),
+            );
+          }
+        },
         redact: (text) => redactIdentity(text, value.user_id),
       });
     } catch (error) {

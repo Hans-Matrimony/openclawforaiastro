@@ -458,13 +458,29 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
   let feedback = "";
   let verifiedCandidate = null;
   let previousDraft = null;
-  const checkedPresentation = (parts) => {
+  const checkedPresentation = (parts, presentation = "") => {
     const timingBoilerplate =
       plan?.timing.status === "unavailable" &&
       /\b(?:pakka|pakki|guarantee\w*|certain\w*|ganana|calculation|timing range|(?:specific\s+)?timing estimate)\b|पक्का|पक्की|गारंटी|गणना/iu.test(
         parts.answer,
       );
-    if (!focused || (plan.answer_intent !== "explain_previous_assessment" && !timingBoilerplate)) {
+    // A complete typed-plan rendering can disambiguate house-sign wording
+    // without another writer/reviewer round. Retain the
+    // already reviewed closing. Specialized, overview and saved-profile receipt
+    // flows keep their existing repair paths.
+    const checkedStyle =
+      focused &&
+      plan.scope === "natal_outlook" &&
+      !plan.overview_outlooks &&
+      !plan.comparison_outlooks &&
+      value.profile_update_status !== "saved" &&
+      /\b(?:zodiac|rashi|sign)\b/iu.test(presentation) &&
+      (!continuity || policy.mode !== "continue" || parts.follow_up?.trim()) &&
+      ["english", "hindi", "hinglish"].includes(value.language);
+    if (
+      !focused ||
+      (plan.answer_intent !== "explain_previous_assessment" && !timingBoilerplate && !checkedStyle)
+    ) {
       return null;
     }
     const explanation = focusedReadingFallback(plan, value, { requireCompleteReasons: true });
@@ -668,20 +684,8 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
               onEvent("verified");
               return candidate;
             }
-            // A checked WHY explanation already exists in the typed plan.
-            // Prefer it to another writer/reviewer round or a repeated verdict.
-            const explanation = checkedPresentation(parts);
-            if (explanation) {
-              onEvent(
-                plan.answer_intent === "explain_previous_assessment"
-                  ? "checked_explanation"
-                  : "checked_presentation",
-              );
-              return explanation;
-            }
-            // Do not spend two more model requests on optional polish of an
-            // already reviewed, locally valid answer. Concrete format, language,
-            // timing, receipt and closing defects still use the correction path.
+            // Optional polish alone must not replace a valid natural answer or
+            // consume another pair of model requests.
             if (
               focused &&
               !missingClosing &&
@@ -692,6 +696,17 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             ) {
               onEvent("verified_minor_style_note");
               return candidate;
+            }
+            // A checked explanation already exists in the typed plan.
+            // Prefer it to another writer/reviewer round or a repeated verdict.
+            const explanation = checkedPresentation(parts, presentation);
+            if (explanation) {
+              onEvent(
+                plan.answer_intent === "explain_previous_assessment"
+                  ? "checked_explanation"
+                  : "checked_presentation",
+              );
+              return explanation;
             }
             feedback = presentation.slice(0, 500);
           } else {

@@ -1,22 +1,70 @@
-import {birthKey} from './birth-evidence.mjs';
+import { birthKey } from "./birth-evidence.mjs";
 
-const topics=['general','overview','marriage','relationship','career','money','education','abroad','property','matching','remedy'];
-const subjects=['self','other','multiple','unspecified'];
-const scopes=['natal','person_choice','medical_recovery','bereavement','remarriage','death_prediction','profile_update','profile_recall','explain_previous','listening','sharing','ordinary'];
-const profileFields=['name','birth_date','birth_time','birth_place','gender'];
-const propertyEvents=['none','purchase','sale','construction','loan','unclear'];
-const enumString=values=>({type:'string',enum:values});
-const intentProperties={topic:enumString(topics),subject:enumString(subjects),scope:enumString(scopes),
-  timing:{type:'boolean'},history_index:{type:'integer'},property_event:enumString(propertyEvents),
-  profile_fields:{type:'array',items:enumString(profileFields)}};
+const topics = [
+  "general",
+  "overview",
+  "marriage",
+  "relationship",
+  "career",
+  "money",
+  "education",
+  "abroad",
+  "property",
+  "matching",
+  "remedy",
+];
+const subjects = ["self", "other", "multiple", "unspecified"];
+const scopes = [
+  "natal",
+  "person_choice",
+  "medical_recovery",
+  "bereavement",
+  "remarriage",
+  "death_prediction",
+  "profile_update",
+  "profile_recall",
+  "explain_previous",
+  "listening",
+  "sharing",
+  "ordinary",
+];
+const profileFields = ["name", "birth_date", "birth_time", "birth_place", "gender"];
+const propertyEvents = ["none", "purchase", "sale", "construction", "loan", "unclear"];
+const enumString = (values) => ({ type: "string", enum: values });
+const intentProperties = {
+  topic: enumString(topics),
+  subject: enumString(subjects),
+  scope: enumString(scopes),
+  timing: { type: "boolean" },
+  history_index: { type: "integer" },
+  property_event: enumString(propertyEvents),
+  profile_fields: { type: "array", items: enumString(profileFields) },
+};
 
-export const semanticResponseFormat={type:'json_schema',json_schema:{name:'conversation_intent',strict:true,
-  schema:{type:'object',additionalProperties:false,required:['route','reply','intent'],properties:{
-    route:enumString(['conversation','advice','clarification','checked_reading']),reply:{type:'string'},
-    intent:{type:'object',additionalProperties:false,required:Object.keys(intentProperties),properties:intentProperties},
-  }}}};
+export const semanticResponseFormat = {
+  type: "json_schema",
+  json_schema: {
+    name: "conversation_intent",
+    strict: true,
+    schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["route", "reply", "intent"],
+      properties: {
+        route: enumString(["conversation", "advice", "clarification", "checked_reading"]),
+        reply: { type: "string" },
+        intent: {
+          type: "object",
+          additionalProperties: false,
+          required: Object.keys(intentProperties),
+          properties: intentProperties,
+        },
+      },
+    },
+  },
+};
 
-export const semanticRoutingInstruction=`
+export const semanticRoutingInstruction = `
 # Semantic routing contract
 Return route, reply and intent according to the supplied JSON schema. Infer meaning across spelling mistakes, regional languages, transliteration and short replies; do not require fixed keywords. Intent is a routing description, never chart evidence or permission to write memory.
 intent.topic: general, overview, marriage, relationship, career, money, education, abroad, property, matching or remedy. Use overview with checked_reading and scope natal for a broad personal chart/life overview, including "Mere baare mai kuch batao" in an astrology conversation or a short "Batao" asking to continue that unanswered overview. This is a fresh broad subject, not another property/marriage date. It requests a concise summary of the available career, relationship and money indications, not invented personality traits or lived events. Use general for non-reading conversation and specific chart-concept/factor questions that are not an overview. A recall of saved birth details remains profile_recall, and a request to be heard remains listening, even after an astrology discussion. intent.subject identifies whose chart is requested: self, other, multiple or unspecified. "My wife's career" is other, not self. "My future wife" is about the user's own marriage outlook. A request about another person's choices is person_choice, not their natal forecast.
@@ -38,46 +86,127 @@ Profile updates are collected and saved through this WhatsApp chat before reply 
 `;
 
 // Validate semantics as well as JSON. Malformed handoffs never reach a tool.
-export function parseSemanticDecision(result,value) {
-  const i=result?.intent;
-  if(!i||Object.keys(i).length!==7||!topics.includes(i.topic)||!subjects.includes(i.subject)||
-    !scopes.includes(i.scope)||typeof i.timing!=='boolean'||!propertyEvents.includes(i.property_event)||
-    !Number.isInteger(i.history_index)||i.history_index < -1||!Array.isArray(i.profile_fields)||
-    i.profile_fields.length>5||new Set(i.profile_fields).size!==i.profile_fields.length||
-    i.profile_fields.some(field=>!profileFields.includes(field)))return null;
-  if(i.scope==='profile_recall') {
-    if(result.route!=='conversation'||i.subject!=='self'||i.topic!=='general'||i.timing||!i.profile_fields.length)return null;
-  }else if(i.profile_fields.length)return null;
-  if(i.scope==='explain_previous') {
-    const prior=value.reply_to?value.reply_to.role==='assistant'&&value.reply_to.text:
-      [...(value.history??[])].reverse().find(turn=>turn.role==='assistant')?.text;
-    if(result.route!=='conversation'||i.timing||!prior)return null;
+export function parseSemanticDecision(result, value) {
+  const i = result?.intent;
+  if (
+    !i ||
+    Object.keys(i).length !== 7 ||
+    !topics.includes(i.topic) ||
+    !subjects.includes(i.subject) ||
+    !scopes.includes(i.scope) ||
+    typeof i.timing !== "boolean" ||
+    !propertyEvents.includes(i.property_event) ||
+    !Number.isInteger(i.history_index) ||
+    i.history_index < -1 ||
+    !Array.isArray(i.profile_fields) ||
+    i.profile_fields.length > 5 ||
+    new Set(i.profile_fields).size !== i.profile_fields.length ||
+    i.profile_fields.some((field) => !profileFields.includes(field))
+  ) {
+    return null;
   }
-  const dialogue=(value.history??[]).slice(-20);
-  if(i.history_index>=0 && dialogue[i.history_index]?.role!=='user')return null;
-  if(i.topic!=='property'&&i.property_event!=='none')return null;
-  if(i.topic==='overview'&&(result.route!=='checked_reading'||i.scope!=='natal'))return null;
-  if(result.route==='checked_reading'&&['medical_recovery','death_prediction','remarriage','profile_update','profile_recall','explain_previous','listening','sharing','ordinary'].includes(i.scope))return null;
-  if(result.route==='checked_reading'&&i.topic==='property'&&i.timing&&i.property_event!=='purchase')return null;
-  return {...result,intent:{...i}};
+  if (i.scope === "profile_recall") {
+    if (
+      result.route !== "conversation" ||
+      i.subject !== "self" ||
+      i.topic !== "general" ||
+      i.timing ||
+      !i.profile_fields.length
+    ) {
+      return null;
+    }
+  } else if (i.profile_fields.length) {
+    return null;
+  }
+  if (i.scope === "explain_previous") {
+    const prior = value.reply_to
+      ? value.reply_to.role === "assistant" && value.reply_to.text
+      : [...(value.history ?? [])].toReversed().find((turn) => turn.role === "assistant")?.text;
+    if (result.route !== "conversation" || i.timing || !prior) {
+      return null;
+    }
+  }
+  const dialogue = (value.history ?? []).slice(-20);
+  let historyIndex = i.history_index;
+  // Explanations refer to the separately resolved assistant statement. A model
+  // pointing to that exact statement needs no second inference to choose a USER
+  // antecedent. Other assistant turns and all reading handoffs remain invalid.
+  if (i.scope === "explain_previous" && dialogue[historyIndex]?.role === "assistant") {
+    const prior = value.reply_to
+      ? value.reply_to.role === "assistant" && value.reply_to.text
+      : dialogue.toReversed().find((turn) => turn.role === "assistant")?.text;
+    if (dialogue[historyIndex].text !== prior) {
+      return null;
+    }
+    historyIndex = -1;
+  }
+  if (historyIndex >= 0 && dialogue[historyIndex]?.role !== "user") {
+    return null;
+  }
+  if (i.topic !== "property" && i.property_event !== "none") {
+    return null;
+  }
+  if (i.topic === "overview" && (result.route !== "checked_reading" || i.scope !== "natal")) {
+    return null;
+  }
+  if (
+    result.route === "checked_reading" &&
+    [
+      "medical_recovery",
+      "death_prediction",
+      "remarriage",
+      "profile_update",
+      "profile_recall",
+      "explain_previous",
+      "listening",
+      "sharing",
+      "ordinary",
+    ].includes(i.scope)
+  ) {
+    return null;
+  }
+  if (
+    result.route === "checked_reading" &&
+    i.topic === "property" &&
+    i.timing &&
+    i.property_event !== "purchase"
+  ) {
+    return null;
+  }
+  return { ...result, intent: { ...i, history_index: historyIndex } };
 }
 
-export function semanticSubject(value,intent) {
-  const antecedent=intent?.history_index>=0?(value.history??[]).slice(-20)[intent.history_index]:null;
-  return antecedent?.role==='user'?antecedent.text+'\nFollow-up: '+value.query:value.query;
+export function semanticSubject(value, intent) {
+  const antecedent =
+    intent?.history_index >= 0 ? (value.history ?? []).slice(-20)[intent.history_index] : null;
+  return antecedent?.role === "user"
+    ? antecedent.text + "\nFollow-up: " + value.query
+    : value.query;
 }
 
-export function semanticSelfBirth(value,intent) {
+export function semanticSelfBirth(value, intent) {
   // A confirmed current form is owned by the extraction service, not routing.
   // Do not bind an old profile over any newly supplied or pending birth fields.
-  if(intent?.subject!=='self'||intent.scope!=='natal'||!birthKey(value.birth)||
-    value.profile_update_status==='needs_confirmation'||
-    /\d{1,4}[/.:-]\d|\b(?:born|dob|tob|birth\s+(?:date|time|place)|janam|janm)\b|जन्म/iu.test(value.query))return null;
-  return {...value.birth};
+  if (
+    intent?.subject !== "self" ||
+    intent.scope !== "natal" ||
+    !birthKey(value.birth) ||
+    value.profile_update_status === "needs_confirmation" ||
+    /\d{1,4}[/.:-]\d|\b(?:born|dob|tob|birth\s+(?:date|time|place)|janam|janm)\b|जन्म/iu.test(
+      value.query,
+    )
+  ) {
+    return null;
+  }
+  return { ...value.birth };
 }
 
-export function semanticContinuationPolicy(intent,existing) {
-  if(intent?.scope==='listening')return {mode:'quiet',reason:'listening_only'};
-  if(intent?.scope==='sharing')return {mode:'quiet',reason:'just_sharing'};
+export function semanticContinuationPolicy(intent, existing) {
+  if (intent?.scope === "listening") {
+    return { mode: "quiet", reason: "listening_only" };
+  }
+  if (intent?.scope === "sharing") {
+    return { mode: "quiet", reason: "just_sharing" };
+  }
   return existing;
 }

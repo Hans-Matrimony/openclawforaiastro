@@ -48,7 +48,12 @@ const packet = coherentEvidencePacket([raw], "career", { focused: true });
 const checked = focusedReadingFallback(buildReadingPlan(value, value.query, packet), value);
 const parts = checked.split("\n\n");
 
-for (const scenario of ["optional wording", "factual rejection", "report heading"]) {
+for (const scenario of [
+  "optional wording",
+  "factual rejection",
+  "report heading",
+  "ambiguous house sign",
+]) {
   void test(`${scenario}: preserve checked content with three normal requests and at most five including corrections`, async () => {
     let calls = 0,
       writers = 0,
@@ -86,7 +91,9 @@ for (const scenario of ["optional wording", "factual rejection", "report heading
                     reviews === 1
                       ? scenario === "optional wording"
                         ? "Minor wording could be a little more conversational."
-                        : "Remove the report heading."
+                        : scenario === "ambiguous house sign"
+                          ? "Clarify that Capricorn is the fourth-house sign, not the user's own zodiac sign."
+                          : "Remove the report heading."
                       : "",
                 };
         } else {
@@ -104,7 +111,7 @@ for (const scenario of ["optional wording", "factual rejection", "report heading
       },
     });
     assert.equal(charts, 1);
-    assert.equal(calls, scenario === "optional wording" ? 3 : 5);
+    assert.equal(calls, ["factual rejection", "report heading"].includes(scenario) ? 5 : 3);
     assert.equal(result.answer_model_calls, calls);
     assert.ok(result.answer_validation.includes("pilot_model_call_budget_5"));
     assert.doesNotMatch(
@@ -116,6 +123,11 @@ for (const scenario of ["optional wording", "factual rejection", "report heading
     }
     if (scenario === "factual rejection") {
       assert.ok(result.answer_validation.includes("pilot_coherent_fallback"));
+    }
+    if (scenario === "ambiguous house sign") {
+      assert.ok(result.answer_validation.includes("pilot_coherent_checked_presentation"));
+      assert.equal(writers, 1);
+      assert.equal(reviews, 1);
     }
   });
 }
