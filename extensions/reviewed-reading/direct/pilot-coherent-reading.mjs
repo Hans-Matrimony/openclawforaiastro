@@ -347,7 +347,13 @@ export async function writeCoherentReading({
     remedy_references: remedies,
     ...(plan ? { reading_plan: plan } : {}),
     ...(continuity ? { continuation_policy: policy } : {}),
+    ...(focused && value.profile_update_status === "saved"
+      ? { profile_update_receipt: { status: "saved", source: "application_profile_store" } }
+      : {}),
   };
+  const profileReceiptInstruction = payload.profile_update_receipt
+    ? "\nThe application has already saved the supplied validated profile details before this reading. profile_update_receipt is an authoritative completed save receipt, not a request for you to perform a write. If the latest request asks to save those details, you may briefly acknowledge that they were saved to the profile. Do not claim they are unsaved, unavailable to save, only usable for this answer, or that you cannot confirm the save. Do not promise storage forever. Continue answering the actual astrology question from the checked evidence. The writer, reviewer and presentation edit must preserve this completed application receipt."
+    : "";
   const estimateInstruction = packet.timing_estimate
     ? "\n" + (focused ? focusedTimingContract : estimateContract)
     : "";
@@ -370,7 +376,8 @@ export async function writeCoherentReading({
     "\n" +
     personaInstruction(value, { includeDeliveryPolicy: false }) +
     "\n" +
-    responseLanguageInstruction(value);
+    responseLanguageInstruction(value) +
+    profileReceiptInstruction;
   const repairClosing = async (checked, eventPrefix) => {
     if (!continuity || policy.mode !== "continue") {
       return checked;
@@ -495,7 +502,8 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
           "\n" +
           personaInstruction(value, { includeDeliveryPolicy: false }) +
           "\n" +
-          responseLanguageInstruction(value)
+          responseLanguageInstruction(value) +
+          profileReceiptInstruction
         : writer;
       const raw = await generate(
         instruction,
@@ -621,7 +629,8 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
                   personaInstruction(value, { includeDeliveryPolicy: false }) +
                   "\n" +
                   responseLanguageInstruction(value) +
-                  closingReviewScope,
+                  closingReviewScope +
+                  profileReceiptInstruction,
                 JSON.stringify({
                   ...payload,
                   proposed: candidate,
