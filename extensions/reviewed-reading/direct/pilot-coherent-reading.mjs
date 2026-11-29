@@ -15,6 +15,11 @@ import {
   removeRepeatedChoiceLimit,
 } from "./focused-reading-delivery.mjs";
 import { focusedTopicSignal } from "./focused-topic-evidence.mjs";
+import {
+  marriageQuestion,
+  marriageQuestionIssue,
+  marriageQuestionFallback,
+} from "./marriage-question.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { isSpecificReturnQuestion } from "./pilot-bubbles.mjs";
 import {
@@ -218,7 +223,8 @@ export function coherentEvidencePacket(results, topic, { question = "", focused 
     : rows
         .flatMap((row) => row.event_windows ?? [])
         .filter((window) => window.area === area || window.topic === topic);
-  const personChoice = isSpecificReturnQuestion(question);
+  const personChoice =
+    isSpecificReturnQuestion(question) || marriageQuestion(question, topic)?.specific_person;
   // The timing calculation also checks aspects. Its current-period evidence
   // replaces the legacy ownership/occupation-only period-link summary, so
   // the same unchanged major lord cannot be both linked and unlinked.
@@ -345,6 +351,9 @@ export async function writeCoherentReading({
   const plan = focused
     ? buildReadingPlan(value, subject, packet, remedies, { timingRequested })
     : null;
+  if (plan?.marriage_question) {
+    fallback = marriageQuestionFallback(plan.marriage_question, value.language);
+  }
   const continuity = focused && continueConversation;
   const policy = continuity ? continuationPolicy(value) : null;
   const continuation = continuity
@@ -661,6 +670,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
           : "Return a concise complete reply within 150 words.";
       } else {
         const issue =
+          marriageQuestionIssue(candidate, plan?.marriage_question) ||
           (focused ? focusedReplyIssue(candidate, plan) : null) ||
           validate(candidate) ||
           (continuity && !missingClosing ? continuationIssue(candidate, value, policy) : null);
