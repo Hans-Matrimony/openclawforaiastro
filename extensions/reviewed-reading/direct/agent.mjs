@@ -1085,6 +1085,7 @@ export async function directAnswer(
     maxTokens = 160,
     finalWriter = false,
     jsonOutput = false,
+    generationOptions = {},
   ) => {
     if (upstreamCalls >= maxCalls) {
       throw new Error("Closing call budget exhausted");
@@ -1106,7 +1107,7 @@ export async function directAnswer(
         ...(finalWriter && env.ASTROFRIEND_CONVERSATION_MODEL
           ? {
               provider: { require_parameters: true, max_price: { prompt: 0.5, completion: 0.5 } },
-              reasoning: { effort: "low", exclude: true },
+              reasoning: { effort: generationOptions.reasoningEffort ?? "low", exclude: true },
             }
           : companionGeneration),
         messages: [
@@ -1240,8 +1241,23 @@ export async function directAnswer(
       timingRequested: semanticIntent?.timing,
       remedies: remedyKnowledge?.status === "available" ? remedyKnowledge.sources : [],
       fallback,
-      generate: (instruction, data) =>
-        generateClosing(instruction, redactIdentity(data, value.user_id), 1400, true, true),
+      generate: (instruction, data, stage) => {
+        // Only the bounded pilot overview uses the smaller verdict budget.
+        // Keep the independent factual review and reject truncated decisions.
+        const overview =
+          focusedPilot &&
+          packet.scope === "natal_overview" &&
+          Boolean(env.ASTROFRIEND_CONVERSATION_MODEL);
+        const review = overview && stage === "review";
+        return generateClosing(
+          instruction,
+          redactIdentity(data, value.user_id),
+          review ? 400 : overview ? 1000 : 1400,
+          true,
+          true,
+          review ? { reasoningEffort: "minimal" } : {},
+        );
+      },
       onEvent: (event) => validation.push("pilot_coherent_" + event),
       validate: (candidate) => {
         const timingIssue = eventWindowReplyIssue(candidate, packet.timing_estimate, {

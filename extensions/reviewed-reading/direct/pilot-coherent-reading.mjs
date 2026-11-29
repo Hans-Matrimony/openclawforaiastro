@@ -32,6 +32,38 @@ import { asksForTiming } from "./reading-intent.mjs";
 import { responseLanguageInstruction } from "./response-language.mjs";
 import { studyWorkComparison } from "./study-work-comparison.mjs";
 
+// Explain the role of a displayed house number before review. Keep its number
+// and the surrounding chart claim intact; this is not a new interpretation.
+function overviewHouseLabels(text, language) {
+  const labels = {
+    english: {
+      2: "2nd house (savings)",
+      7: "7th house (partnership)",
+      10: "10th house (career)",
+      11: "11th house (income)",
+    },
+    hinglish: {
+      2: "bachhat se juda 2ra ghar",
+      7: "shaadi se juda 7va ghar",
+      10: "kaam se juda 10va ghar",
+      11: "aamdani se juda 11va ghar",
+    },
+    hindi: {
+      2: "बचत से जुड़ा दूसरा घर",
+      7: "साझेदारी से जुड़ा सातवाँ घर",
+      10: "काम से जुड़ा दसवाँ घर",
+      11: "आमदनी से जुड़ा ग्यारहवाँ घर",
+    },
+  }[language];
+  if (!labels) {
+    return text;
+  }
+  return text.replace(
+    /\b(?:(2|7|10|11)(?:st|nd|rd|th)\s+house|house\s+(2|7|10|11))\b(?!\s*\()/giu,
+    (match, before, after) => labels[before ?? after] ?? match,
+  );
+}
+
 // Roll out only through the existing exact-account WhatsApp pilot. Specialist
 // calculations and every other surface retain their established flow.
 export function coherentReadingEnabled(env, value) {
@@ -533,6 +565,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
               }
             : {}),
         }),
+        "write",
       );
       if (typeof raw !== "string") {
         throw Error("empty_candidate");
@@ -587,6 +620,9 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
           }
           if (focused) {
             text = normalizeFocusedReadingLanguage(text, value);
+          }
+          if (overview) {
+            text = overviewHouseLabels(text, value.language);
           }
           // The typed packet already excludes display scores. Legacy cleanup
           // removes terms such as retrograde/combust and prose separators,
@@ -656,6 +692,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
                     contains_latin: /[A-Za-z]/u.test(candidate),
                   },
                 }),
+                "review",
               ),
             );
           } catch {
@@ -682,6 +719,20 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             }
             if (!presentation) {
               onEvent("verified");
+              return candidate;
+            }
+            // A factual pass plus an explicit minor-wording verdict preserves
+            // the reviewed text. Never use this for a missing closing, changed
+            // meaning, jargon or another concrete presentation defect.
+            if (
+              overview &&
+              !missingClosing &&
+              review.presentation_kind === "wording" &&
+              !/missing|incorrect|wrong|question|heading|jargon|language|script|certainty|timing|evidence|fact|guarantee|unsupported|sav(?:e|ed)/iu.test(
+                presentation,
+              )
+            ) {
+              onEvent("verified_minor_style_note");
               return candidate;
             }
             // Optional polish alone must not replace a valid natural answer or
