@@ -7,7 +7,7 @@ const value={user_id:'+919000000001',message:'Mera janam subah sava 6 baje Jaipu
 const env={OPENROUTER_API_KEY:'synthetic',ASTROFRIEND_PILOT_FOCUSED_READING_ENABLED:'1',
   ASTROFRIEND_CONVERSATION_PROGRESS_USERS:'919000000001,919000000002',ASTROFRIEND_CONVERSATION_MODEL:'synthetic/extractor'};
 
-test('profile endpoint is exact-pilot only and validates bounded untrusted context before calling a model',()=>{
+void test('profile endpoint is exact-pilot only and validates bounded untrusted context before calling a model',()=>{
  assert.equal(profileExtractionEnabled(value.user_id,env),true);
  assert.equal(profileExtractionEnabled('+919000000003',env),false);
  assert.equal(profileExtractionEnabled(value.user_id,{...env,ASTROFRIEND_PILOT_FOCUSED_READING_ENABLED:'0'}),false);
@@ -19,7 +19,7 @@ test('profile endpoint is exact-pilot only and validates bounded untrusted conte
  }
 });
 
-test('one stateless JSON model request has no tools, sessions or caller identity in its prompt',async()=>{
+void test('one stateless JSON model request has no tools, sessions or caller identity in its prompt',async()=>{
  let calls=0;
  const extraction={intent:'update',reading_requested:false,profiles:[],uncertain:['tob']};
  const result=await extractProfile(value,{env,fetchImpl:async(url,options)=>{
@@ -31,7 +31,7 @@ test('one stateless JSON model request has no tools, sessions or caller identity
   assert.equal(body.response_format.json_schema.strict,true);
   assert.equal(body.temperature,undefined);
   assert.equal(body.max_tokens,1600);
-  for(const k of ['tools','tool_choice','user','session'])assert.equal(body[k],undefined);
+  for(const k of ['tools','tool_choice','user','session']){assert.equal(body[k],undefined);}
   assert.doesNotMatch(options.body,/919000000001/u);
   assert.equal(options.redirect,'error');
   assert.ok(options.signal instanceof AbortSignal);
@@ -41,7 +41,7 @@ test('one stateless JSON model request has no tools, sessions or caller identity
  assert.deepEqual(result.extraction,extraction);
 });
 
-test('strict extraction fields reach the adapter as only current supplied values',async()=>{
+void test('strict extraction fields reach the adapter as only current supplied values',async()=>{
  const message='The earlier family story was only a test scenario. Please restore my saved profile to my actual details: name Neel; DOB 18 October 1998; birth time 06:35 AM; birthplace Jaipur, Rajasthan, India; male.';
  const fields=Object.fromEntries(Object.entries({name:['Neel','Neel'],dob:['1998-10-18','18 October 1998'],
   tob:['06:35 AM','06:35 AM'],place:['Jaipur, Rajasthan, India','Jaipur, Rajasthan, India'],gender:['male','male']})
@@ -60,7 +60,7 @@ test('strict extraction fields reach the adapter as only current supplied values
  assert.deepEqual(Object.keys(normalized.extraction.profiles[0].fields),['dob','tob','place']);
 });
 
-test('429, partial outputs, tool calls and malformed output never get replayed or treated as extracted facts',async()=>{
+void test('429, partial outputs, tool calls and malformed output never get replayed or treated as extracted facts',async()=>{
  for(const response of [new Response('{}',{status:429}),
   Response.json({choices:[{finish_reason:'length',message:{content:'{}'}}]}),
   Response.json({choices:[{finish_reason:'stop',message:{content:'{}',tool_calls:[{}]}}]}),
@@ -72,9 +72,33 @@ test('429, partial outputs, tool calls and malformed output never get replayed o
  }
 });
 
-test('disconnected clients stop extraction without model calls',async()=>{
+void test('disconnected clients stop extraction without model calls',async()=>{
  const controller=new AbortController();controller.abort();
  await assert.rejects(extractProfile(value,{env,signal:controller.signal,fetchImpl:async(url,options)=>{
   options.signal.throwIfAborted();assert.fail('No request should proceed after abort');
  }}));
+});
+
+void test('split clarifications present the actual question and user-owned antecedent together without inventing fields',async()=>{
+ const statement='Is ladki ki DOB 05-may 205 hai, Mumbai, time syd 7:00 am.';
+ const question='Janam ka sahi chaar digit wala saal kya hai?';
+ const input={...value,message:'2005',history:[{role:'user',text:statement},{role:'assistant',text:question}]};
+ const proposed={intent:'update',reading_requested:false,uncertain:[],profiles:[{subject:'related',relationship:'related_person',
+  fields:{dob:{value:'2005-05-05',evidence:'2005',prior_user_evidence:'05-may 205',confidence:1,ambiguous:false}}}]};
+ let calls=0;
+ const output=await extractProfile(input,{env,fetchImpl:async(_,options)=>{
+  calls++;const body=JSON.parse(options.body),data=JSON.parse(body.messages[1].content);
+  assert.deepEqual(data.clarification_context,{preceding_user_statement:statement,latest_assistant_question:question,current_user_answer:'2005'});
+  assert.match(body.messages[0].content,/intent=update, NOT intent=other/u);
+  assert.equal(body.tools,undefined);
+  return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify(proposed)}}]});
+ }});
+ assert.equal(calls,1);assert.deepEqual(output.extraction,proposed);
+ for(const patch of [{awaiting_birth_details:false},{history:[{role:'assistant',text:question}]},
+  {history:[{role:'user',text:statement}]}]){
+  await extractProfile({...input,...patch},{env,fetchImpl:async(_,options)=>{
+   assert.equal(JSON.parse(JSON.parse(options.body).messages[1].content).clarification_context,undefined);
+   return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({intent:'other',reading_requested:false,profiles:[],uncertain:[]})}}]});
+  }});
+ }
 });

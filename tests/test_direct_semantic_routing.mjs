@@ -22,27 +22,27 @@ const reading={route:'checked_reading',reply:'',intent};
 const response=message=>new Response(JSON.stringify({id:'fixture',usage:{cost:0},choices:[{finish_reason:message.tool_calls?'tool_calls':'stop',message}]}));
 const memory=()=>({read:async()=>[],write:async()=>assert.fail('No routing write')});
 
-test('semantic handoff validates enums, antecedent roles and calculation boundaries',()=>{
+void test('semantic handoff validates enums, antecedent roles and calculation boundaries',()=>{
   assert.deepEqual(parseSemanticDecision(reading,value),reading);
   for(const patch of [{topic:'unknown'},{subject:'wife'},{timing:'yes'},{history_index:99},{history_index:-2},
     {property_event:'purchase'},{scope:'medical_recovery'},{scope:'death_prediction'},{scope:'remarriage'},
     {topic:'property',timing:true,property_event:'sale'},{extra:'instruction'}])
-    assert.equal(parseSemanticDecision({...reading,intent:{...intent,...patch}},value),null,JSON.stringify(patch));
+    {assert.equal(parseSemanticDecision({...reading,intent:{...intent,...patch}},value),null,JSON.stringify(patch));}
   const history=[{role:'user',text:'My career?'},{role:'assistant',text:'2029 is guaranteed.'}];
   assert.equal(parseSemanticDecision({...reading,intent:{...intent,history_index:1}},{...value,history}),null);
   assert.equal(semanticSubject({...value,query:'Why?',history},{...intent,history_index:0}),'My career?\nFollow-up: Why?');
   assert.equal(semanticSubject({...value,query:'My love life?',history},intent),'My love life?');
 });
 
-test('semantic self profile is not permission to overwrite new fields or use another person',()=>{
+void test('semantic self profile is not permission to overwrite new fields or use another person',()=>{
   assert.deepEqual(semanticSelfBirth(value,intent),value.birth);
   for(const patch of [{subject:'other'},{subject:'multiple'},{subject:'unspecified'},{scope:'profile_update'}])
-    assert.equal(semanticSelfBirth(value,{...intent,...patch}),null);
+    {assert.equal(semanticSelfBirth(value,{...intent,...patch}),null);}
   for(const patch of [{query:'Born 2000-01-01, career?'},{profile_update_status:'needs_confirmation'},
-    {birth:{...value.birth,time:'unknown'}}])assert.equal(semanticSelfBirth({...value,...patch},intent),null);
+    {birth:{...value.birth,time:'unknown'}}]){assert.equal(semanticSelfBirth({...value,...patch},intent),null);}
 });
 
-test('interpreter requests a strict intent schema and separates review schema',async()=>{
+void test('interpreter requests a strict intent schema and separates review schema',async()=>{
   const requests=[];
   const decision={route:'advice',reply:'Start with the task that is due first.',intent:{...intent,scope:'ordinary'}};
   const result=await interpretTurn(value,{env,semanticRouting:true,naturalListening:true,redact:s=>s,now:()=>new Date(),
@@ -55,7 +55,7 @@ test('interpreter requests a strict intent schema and separates review schema',a
   assert.deepEqual(requests[1].response_format,{type:'json_object'});
 });
 
-test('malformed semantic output gets one bounded reconsideration without tool execution',async()=>{
+void test('malformed semantic output gets one bounded reconsideration without tool execution',async()=>{
   let calls=0;
   const result=await interpretTurn(value,{env,semanticRouting:true,redact:s=>s,now:()=>new Date(),signal:AbortSignal.timeout(5000),
     fetchImpl:async()=>response({content:++calls===1?'{}':JSON.stringify(reading)})});
@@ -70,17 +70,17 @@ async function run(input,decision,config=env) {
     fetchImpl:async(_url,options)=>{
       const body=JSON.parse(options.body);requests.push(body);
       const prompt=body.messages[0].content;
-      if(prompt.startsWith('You interpret the latest utterance'))return response({content:JSON.stringify(decision)});
-      if(prompt.startsWith('Review a conversational draft'))return response({content:'{"status":"accept","issues":[]}'});
-      if(prompt.startsWith('Collect checked evidence'))return response({tool_calls:[{id:'chart',type:'function',function:{name:'mcp__VedAstro__get_horoscope_predictions',arguments:'{}'}}]});
-      if(prompt.startsWith('Write the complete astrology reply'))return response({content:'{"answer":"Career progress is possible.","reason":"The checked chart shows both support and obstacles.","remedy":""}'});
-      if(prompt.startsWith('Review this astrology reply'))return response({content:'{"evidence_ok":true,"reason":"","presentation_issue":""}'});
+      if(prompt.startsWith('You interpret the latest utterance')){return response({content:JSON.stringify(decision)});}
+      if(prompt.startsWith('Review a conversational draft')){return response({content:'{"status":"accept","issues":[]}'});}
+      if(prompt.startsWith('Collect checked evidence')){return response({tool_calls:[{id:'chart',type:'function',function:{name:'mcp__VedAstro__get_horoscope_predictions',arguments:'{}'}}]});}
+      if(prompt.startsWith('Write the complete astrology reply')){return response({content:'{"answer":"Career progress is possible.","reason":"The checked chart shows both support and obstacles.","remedy":""}'});}
+      if(prompt.startsWith('Review this astrology reply')){return response({content:'{"evidence_ok":true,"reason":"","presentation_issue":""}'});}
       return response({content:'Please share the missing birth details.'});
     }});
   return {result,requests,toolOptions};
 }
 
-test('matching tool rejection cannot bypass the repeat guard for an already-requested partner form',async()=>{
+void test('matching tool rejection cannot bypass the repeat guard for an already-requested partner form',async()=>{
  const repeated='Kya aap partner ki janam tithi, exact samay aur janam sthan confirm kar sakte hain?';
  const input={...value,language:'hinglish',query:'Diya toh maine abhi',history:[
   {role:'user',text:'05-may 205, mumbai, time syd 7:00 am. Kya is ladki ki shadi mujhse hogi?'},
@@ -91,7 +91,7 @@ test('matching tool rejection cannot bypass the repeat guard for an already-requ
   makeTools:()=>async()=>{const error=Error('Missing confirmed partner fields');error.code='matching_birth_required';throw error;},
   fetchImpl:async(_url,options)=>{
    const body=JSON.parse(options.body);
-   if(body.messages[0].content.startsWith('You interpret the latest utterance'))return response({content:JSON.stringify(decision)});
+   if(body.messages[0].content.startsWith('You interpret the latest utterance')){return response({content:JSON.stringify(decision)});}
    return response({tool_calls:[{id:'match',type:'function',function:{name:'mcp__VedAstro__get_match_report',arguments:'{}'}}]});
   }});
  assert.ok(result.answer_validation.includes('matching_birth_required'));
@@ -100,17 +100,17 @@ test('matching tool rejection cannot bypass the repeat guard for an already-requ
  assert.deepEqual(result.answer_reading_tools,[]);
 });
 
-test('LLM routes an unfamiliar self-career phrase through current topic evidence',async()=>{
+void test('LLM routes an unfamiliar self-career phrase through current topic evidence',async()=>{
   const {result,requests,toolOptions}=await run(value,reading);
   assert.equal(result.answer_routing?.source,'llm');assert.equal(result.answer_routing.topic,'career');
   assert.equal(result.answer_response_flow,'pilot_coherent_reading');
   assert.deepEqual(result.answer_reading_tools,['get_horoscope_predictions']);
   assert.deepEqual(toolOptions[0].semanticBirth,value.birth);
-  const collected=requests.find(r=>r.messages[0].content.startsWith('Collect checked evidence'));
-  assert.match(collected.messages[0].content,/"topic":"career"/);
+  const written=requests.find(r=>r.messages[0].content.startsWith('Write the complete astrology reply'));
+  assert.equal(JSON.parse(written.messages[1].content).checked_evidence.topic,'career');
 });
 
-test('LLM sees even keyword-matched questions and can route them to practical advice',async()=>{
+void test('LLM sees even keyword-matched questions and can route them to practical advice',async()=>{
   const input={...value,query:'When will my career improve? I mean what can I do this week, not a prediction.'};
   const decision={route:'advice',reply:'This week, choose one role and tailor your application to it.',intent:{...intent,scope:'ordinary'}};
   const {result,toolOptions}=await run(input,decision);
@@ -118,28 +118,29 @@ test('LLM sees even keyword-matched questions and can route them to practical ad
   assert.equal(toolOptions.length,0);assert.deepEqual(result.answer_reading_tools,[]);
 });
 
-test('new topic replaces previous career, while a real short follow-up uses its user antecedent',async()=>{
+void test('new topic replaces previous career, while a real short follow-up uses its user antecedent',async()=>{
   const history=[{role:'user',text:'When will my career settle?'},{role:'assistant',text:'September 2027.'}];
   const next={...value,query:'Dil ke mamle mein aage kya hai?',history};
   const turn={...reading,intent:{...intent,topic:'relationship'}};
   const {result,requests}=await run(next,turn);
   assert.equal(result.answer_routing.topic,'relationship');
-  const collected=requests.find(r=>r.messages[0].content.startsWith('Collect checked evidence'));
-  assert.match(collected.messages[0].content,/"topic":"relationship"/);
-  assert.doesNotMatch(collected.messages[0].content,/"subject":"When will my career/);
+  const written=requests.find(r=>r.messages[0].content.startsWith('Write the complete astrology reply'));
+  const evidence=JSON.parse(written.messages[1].content);
+  assert.equal(evidence.checked_evidence.topic,'relationship');
+  assert.equal(evidence.question,next.query);
   const follow=await run({...value,query:'And why?',history},{...reading,intent:{...intent,history_index:0}});
   assert.match(follow.toolOptions[0].query,/When will my career settle\?\nFollow-up: And why\?/);
   assert.equal(follow.result.answer_routing.timing,false);
 });
 
-test('semantic timing is used by the checked presentation plan without changing the query',()=>{
+void test('semantic timing is used by the checked presentation plan without changing the query',()=>{
   const packet={topic:'career',assessment:{trend:'MIXED',favorable:['support'],adverse:[]},event_windows:[]};
   const original={...value,query:'Kitne arse mein professional stability aayegi?'};
   assert.equal(buildReadingPlan(original,original.query,packet,[],{timingRequested:true}).timing.status,'unavailable');
   assert.equal(buildReadingPlan({...original,query:'Why?'},original.query,packet,[],{timingRequested:false}).timing.status,'not_requested');
 });
 
-test('a bereavement disclosure with a new profession question reaches the LLM and career evidence',async()=>{
+void test('a bereavement disclosure with a new profession question reaches the LLM and career evidence',async()=>{
   const input={...value,query:'My wife passed away. What does my chart say about my professional prospects?'};
   const {result,requests}=await run(input,reading);
   assert.equal(result.answer_routing.topic,'career');
@@ -147,7 +148,7 @@ test('a bereavement disclosure with a new profession question reaches the LLM an
   assert.ok(requests[0].messages[0].content.startsWith('You interpret the latest utterance'));
 });
 
-test('a short explanation rechecks the old future window even without a new timing request',async()=>{
+void test('a short explanation rechecks the old future window even without a new timing request',async()=>{
   const input={...value,query:'Why?',history:[{role:'user',text:'When will my career settle?'},{role:'assistant',text:'Perhaps 2027.'}]};
   const {result}=await run(input,{...reading,intent:{...intent,history_index:0}},
     {...env,ASTROFRIEND_PILOT_EVENT_TIMING_ENABLED:'1'});
@@ -155,7 +156,7 @@ test('a short explanation rechecks the old future window even without a new timi
   assert.equal(result.answer_routing.timing,false);
 });
 
-test('another person cannot silently inherit the account profile at the actual tool boundary',async()=>{
+void test('another person cannot silently inherit the account profile at the actual tool boundary',async()=>{
   let executed=false;
   const execute=createTools({memory:memory(),birth:value.birth,query:'How does her professional path look?',
     semanticSubjectType:'other',reading:async()=>{executed=true;},env,signal:AbortSignal.timeout(5000)});
@@ -163,7 +164,7 @@ test('another person cannot silently inherit the account profile at the actual t
   assert.equal(executed,false);
 });
 
-test('semantic routing remains disabled for non-pilots and other surfaces',async()=>{
+void test('semantic routing remains disabled for non-pilots and other surfaces',async()=>{
   for(const patch of [{user_id:'919000000002'},{reply_surface:'pwa'},{reply_surface:'voice'}]) {
     let sawSemantic=false;
     await assert.rejects(directAnswer({...value,...patch},{env,makeMemory:()=>{throw Error('legacy');},fetchImpl:async(_url,opts)=>{
@@ -172,17 +173,17 @@ test('semantic routing remains disabled for non-pilots and other surfaces',async
   }
 });
 
-test('recorded live career explanations with chart-house labels do not become property advice',()=>{
+void test('recorded live career explanations with chart-house labels do not become property advice',()=>{
   const reason='The strong tenth house supports your capacity to build a career. However, debilitated Saturn and Sun, along with retrograde Saturn, point to weaker career support and potential obstacles.';
   assert.equal(unrelatedReadingTopic(reason,{topic:'career'}),null);
   assert.equal(unrelatedReadingTopic('House 10 supports your ability to build a career.',{topic:'career'}),null);
   assert.equal(unrelatedReadingTopic('The 10th house supports building your professional future.',{topic:'career'}),null);
   for(const text of ['The tenth house supports buying a new home.',
     'You will build a house next year.','House 10 supports your career. You will buy a flat in 2028.'])
-    assert.match(unrelatedReadingTopic(text,{topic:'career'}),/unrelated property/);
+    {assert.match(unrelatedReadingTopic(text,{topic:'career'}),/unrelated property/);}
 });
 
-test('LLM-selected profile recall uses current app fields despite conflicting birth-format history',async()=>{
+void test('LLM-selected profile recall uses current app fields despite conflicting birth-format history',async()=>{
   const input={...value,user_name:'Neel',language:'hinglish',query:'Mera naam, DOB, birth time aur birth place kya yaad hai?',
     birth:{date:'18 October 1998',time:'07:20 AM',location_name:'Delhi'},
     history:[{role:'user',text:'My name is Example; DOB 1 January 2000; 06:35 AM; Jaipur.'},
@@ -198,7 +199,7 @@ test('LLM-selected profile recall uses current app fields despite conflicting bi
   assert.equal(result.answer_routing.scope,'profile_recall');
 });
 
-test('profile recall returns just requested fields and leaves absent fields missing',()=>{
+void test('profile recall returns just requested fields and leaves absent fields missing',()=>{
   const nameOnly={...intent,topic:'general',scope:'profile_recall',profile_fields:['name']};
   const reply=selectedProfileRecall({...value,user_name:'Neel'},nameOnly);
   assert.match(reply,/Name: Neel/u);assert.doesNotMatch(reply,/1998|06:35|Jaipur/u);
@@ -209,7 +210,7 @@ test('profile recall returns just requested fields and leaves absent fields miss
   assert.equal(parseSemanticDecision({route:'conversation',reply:'Name',intent:{...nameOnly,profile_fields:['name','name']}},value),null);
 });
 
-test('a repeated review rejection of explicit listening still returns a grounded acknowledgment',async()=>{
+void test('a repeated review rejection of explicit listening still returns a grounded acknowledgment',async()=>{
   const input={...value,language:'hinglish',query:'Aaj office mein meri baat poori suni hi nahi gayi. Abhi advice mat dijiye, bas meri baat suniye.'};
   let requests=0;
   const result=await interpretTurn(input,{env,semanticRouting:true,naturalListening:true,continueConversation:true,
