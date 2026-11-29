@@ -236,6 +236,11 @@ for (const rejectMissingCoverage of [false, true]) {
           });
         }
         assert.match(prompt, /^Review this multi-part reply/u);
+        assert.equal(request.response_format.type, "json_schema");
+        const reviewSchema = request.response_format.json_schema.schema;
+        assert.ok(reviewSchema.required.includes("request_coverage"));
+        assert.ok(reviewSchema.required.includes("evidence_ok"));
+        assert.equal(reviewSchema.properties.status, undefined);
         reviews++;
         return respond({
           evidence_ok: true,
@@ -259,6 +264,70 @@ for (const rejectMissingCoverage of [false, true]) {
     assert.match(result.reply, /property|home|buy/iu);
   });
 }
+
+void test("single-goal reading review declares coverage before generation and needs no format repair", async () => {
+  const input = {
+    ...value,
+    query: "What does my chart say about my career? No closing question.",
+    history: [],
+  };
+  const decision = {
+    route: "checked_reading",
+    reply: "",
+    intent: { ...intent, timing: false },
+    request_plan: {
+      context_mode: "new_question",
+      response_mode: "answer_only",
+      parts: [{ ...parts[0], question: input.query, capability: "natal_outlook" }],
+    },
+  };
+  let calls = 0;
+  let reviews = 0;
+  const result = await directAnswer(input, {
+    env: { ...env, ASTROFRIEND_PILOT_NATURAL_CONTINUATION_ENABLED: "0" },
+    now: () => now,
+    makeMemory: () => ({
+      read: async () => [],
+      write: async () => assert.fail("No memory writes"),
+    }),
+    makeTools: () => async () => raw,
+    fetchImpl: async (_url, options) => {
+      calls++;
+      const request = JSON.parse(options.body),
+        prompt = request.messages[0].content;
+      if (prompt.startsWith("You interpret the latest utterance")) {
+        return respond(decision);
+      }
+      const data = JSON.parse(request.messages.at(-1).content);
+      if (prompt.startsWith("Write the complete astrology reply")) {
+        const paragraphs = focusedReadingFallback(data.reading_plan, input).split(/(?<=[.!?])\s+/u);
+        return respond({
+          answer: paragraphs[0],
+          reason: paragraphs.slice(1).join("\n\n"),
+          remedy: "",
+        });
+      }
+      reviews++;
+      assert.equal(request.response_format.type, "json_schema");
+      const schema = request.response_format.json_schema.schema;
+      assert.ok(schema.required.includes("request_coverage"));
+      assert.ok(schema.required.includes("request_plan_ok"));
+      assert.equal(schema.properties.status, undefined);
+      assert.match(prompt, /Extend the evidence verdict/u);
+      return respond({
+        evidence_ok: true,
+        reason: "",
+        presentation_issue: "",
+        presentation_kind: "none",
+        ...coverage(data.request_plan),
+      });
+    },
+  });
+  assert.equal(calls, 3, JSON.stringify(result.answer_validation));
+  assert.equal(reviews, 1, JSON.stringify(result.answer_validation));
+  assert.ok(result.answer_validation.includes("pilot_coherent_verified"));
+  assert.ok(!result.answer_validation.includes("pilot_coherent_fallback"));
+});
 
 void test("an unavailable marriage type or other person's reading cannot erase a supported career part or use the self profile", async () => {
   const plan = {

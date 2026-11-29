@@ -693,7 +693,11 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             review = JSON.parse(
               await generate(
                 reviewerContract +
-                  (requestPlan ? "\n" + requestCoverageInstruction : "") +
+                  (requestPlan
+                    ? "\n" +
+                      requestCoverageInstruction +
+                      "\nExtend the evidence verdict with request_plan_ok and request_coverage for every goal; all required schema fields must be present. Keep evidence_ok, reason, presentation_issue and presentation_kind. Do not substitute the conversation status/issues verdict."
+                    : "") +
                   estimateInstruction +
                   continuation +
                   "\n" +

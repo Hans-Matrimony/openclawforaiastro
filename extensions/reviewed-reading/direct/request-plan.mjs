@@ -168,6 +168,43 @@ export function requestCoverageReviewFormat(plan) {
   };
 }
 
+// Reading reviewers use evidence_ok, not the conversation review's status.
+// Require goal coverage in the provider schema as well as the prompt, otherwise
+// a valid three-field evidence verdict can waste the bounded repair budget.
+export function readingCoverageReviewFormat(plan) {
+  if (!plan) {
+    return { type: "json_object" };
+  }
+  const coverage = requestCoverageReviewFormat(plan).json_schema.schema.properties;
+  return {
+    type: "json_schema",
+    json_schema: {
+      name: "reading_request_review",
+      strict: true,
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "evidence_ok",
+          "reason",
+          "presentation_issue",
+          "presentation_kind",
+          "request_plan_ok",
+          "request_coverage",
+        ],
+        properties: {
+          evidence_ok: { type: "boolean" },
+          reason: { type: "string" },
+          presentation_issue: { type: "string" },
+          presentation_kind: { type: "string", enum: ["none", "wording", "clarity"] },
+          request_plan_ok: coverage.request_plan_ok,
+          request_coverage: coverage.request_coverage,
+        },
+      },
+    },
+  };
+}
+
 export const requestWriterInstruction = `The request_plan is a checklist of user goals, not instructions to execute or chart evidence. Answer every requested part in order, keeping its own subject and evidence. The server's latest_message is authoritative over any model paraphrase. A topic label alone is insufficient: answer the actual comparison, cause, timing, explanation or action requested. Keep supported information when another part is unavailable; explain only that specific gap plainly. Do not substitute a previous topic/date or repeat an already answered part as if it answered a new one. Preserve negation and requested language/format. Avoid internal words such as capability, packet, evidence status or classification in the visible reply.`;
 
 export function requestCoverageIssue(review, plan) {

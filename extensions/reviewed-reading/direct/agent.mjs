@@ -156,6 +156,7 @@ import {
 } from "./remedies.mjs";
 import { previousSameQuestion } from "./repeated-question.mjs";
 import { directReplyCache } from "./reply-cache.mjs";
+import { readingCoverageReviewFormat } from "./request-plan.mjs";
 import {
   currentResponseLanguage,
   englishOnlyPracticalReply,
@@ -1104,7 +1105,9 @@ export async function directAnswer(
           (finalWriter && env.ASTROFRIEND_CONVERSATION_MODEL) ||
           env.VEDASTRO_DIRECT_MODEL ||
           SOURCE_CONFIG.model,
-        ...(jsonOutput ? { response_format: { type: "json_object" } } : {}),
+        ...(jsonOutput
+          ? { response_format: generationOptions.responseFormat ?? { type: "json_object" } }
+          : {}),
         ...(finalWriter && env.ASTROFRIEND_CONVERSATION_MODEL
           ? {
               provider: { require_parameters: true, max_price: { prompt: 0.5, completion: 0.5 } },
@@ -1177,7 +1180,12 @@ export async function directAnswer(
             stage === "review" ? 800 : entries.length > 2 ? 1400 : 1000,
             true,
             true,
-            { reasoningEffort: stage === "review" ? "minimal" : "low" },
+            {
+              reasoningEffort: stage === "review" ? "minimal" : "low",
+              ...(stage === "review"
+                ? { responseFormat: readingCoverageReviewFormat(requestPlan) }
+                : {}),
+            },
           ),
         onEvent: (event) => validation.push("pilot_request_plan_" + event),
       });
@@ -1293,7 +1301,12 @@ export async function directAnswer(
           review ? 400 : overview ? 1000 : 1400,
           true,
           true,
-          review ? { reasoningEffort: "minimal" } : {},
+          {
+            ...(review ? { reasoningEffort: "minimal" } : {}),
+            ...(stage === "review" && requestPlan
+              ? { responseFormat: readingCoverageReviewFormat(requestPlan) }
+              : {}),
+          },
         );
       },
       onEvent: (event) => validation.push("pilot_coherent_" + event),
