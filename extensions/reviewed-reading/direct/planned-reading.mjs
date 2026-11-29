@@ -128,16 +128,41 @@ export async function plannedEvidence(
   });
 }
 
-const sharedPlanPolicy = `For each part, reading_plan is authoritative for the interpretation as well as its checked_evidence. reasons.supporting supplies favorable factors, reasons.opposing supplies actual obstacles, and reasons.neutral is neither support nor an obstacle. A mixed or neutral house-strength indicator does not imply difficulty, adjustment problems, delay, or a real-life circumstance. Do not turn it into either a negative claim or a claim that there are no obstacles. Retain actual opposing factors when supplied.
+const sharedPlanPolicy = `For each part, reading_plan is authoritative for the interpretation as well as its checked_evidence. reasons.supporting supplies favorable factors, reasons.opposing supplies actual obstacles, and reasons.neutral is neither support nor an obstacle. Mention a neutral house only as a mixed indication (mile-jule sanket); do not explain the internal neutral category, list what it is not, or add consequences from it. A mixed or neutral house-strength indicator does not imply difficulty, adjustment problems, delay, or a real-life circumstance. Do not turn it into either a negative claim or a claim that there are no obstacles. Retain actual opposing factors when supplied.
 Answer each distinct goal once in ordinary chat language, usually 25-45 words for a reading and one short sentence for a limitation; there is no minimum. An attributed chart possibility already expresses uncertainty: do not stack a guarantee/admission disclaimer onto it. A part whose timing is not requested needs no date or timing disclaimer merely because another part asks when. Give any requested supplied month/year window with both boundaries; otherwise explain the missing timing once for that specific goal. An unsupported visa, bank or other person's decision must not acquire a forecast from the adjacent reading.
-Keep internal terms such as checked calculation, checked window, evidence, capability, packet, classification and status out of the reply. In Hinglish prefer natural phrases such as "padhai ke yog dikhte hain", "samay saaf nahi hai" and "visa ki tareekh kundli se nahi bata sakti" when those meanings are supported. Explain chart reasons together in ordinary Hindi; use numbered houses or technical terms only when they clarify the answer. These examples are wording guidance, not additional facts. Preserve dates, actors, negation, the degree of certainty and all material opposing evidence. Review these same constraints without demanding extra caveats or a compulsory closing question.`;
+Keep internal terms such as checked calculation, checked window, evidence, capability, packet, classification and status out of the reply. In Hinglish prefer natural phrases such as "padhai ke yog dikhte hain", "samay saaf nahi hai" and "visa ki tareekh kundli se nahi bata sakti" when those meanings are supported. Do not follow that clear limitation with another sentence about calculation availability. Use one plain phrase for a concept, rather than stacking synonyms such as padhai, higher education and learning. Explain chart reasons together in ordinary Hindi; use numbered houses or technical terms only when they clarify the answer. These examples are wording guidance, not additional facts. Preserve dates, actors, negation, the degree of certainty and all material opposing evidence. Review these same constraints without demanding extra caveats or a compulsory closing question.`;
+
+export function removeUnavailableBoilerplate(answer, reason, value) {
+  if (
+    value.language !== "hinglish" ||
+    /\b(?:why|reason|kyun|kyu|wajah)\b/iu.test(value.query) ||
+    !/\bnahi\s+(?:bata|keh)\s+sakt[ai]\b/iu.test(answer)
+  ) {
+    return { answer, reason };
+  }
+  const boilerplate =
+    /(?:iske liye|is date ke liye)\s+ganana\s+(?:(?:available|uplabdh)\s+)?nahi\s+hai[.!]?\s*$/iu;
+  // The direct limitation already answers this part. Remove only the repeated
+  // implementation explanation, before independent review of the full display.
+  return {
+    answer: answer.replace(new RegExp("[;.!]\\s*" + boilerplate.source, "iu"), "."),
+    reason: boilerplate.test(reason) && reason.replace(boilerplate, "").trim() === "" ? "" : reason,
+  };
+}
 
 // Presentation-only vocabulary replacements happen before independent review.
 // Quoted text, code, links, numbers, dates and uncertainty retain their meaning.
-export function normalizePlannedReadingLanguage(text, value) {
+export function normalizePlannedReadingLanguage(text, value, topic) {
   if (value.language !== "hinglish") {
     return text;
   }
+  const labels =
+    topic === "abroad"
+      ? {
+          9: "aage ki padhai aur door ke safar se juda 9va ghar",
+          12: "videsh mein rehne se juda 12va ghar",
+        }
+      : {};
   return normalizeFocusedReadingLanguage(text, value)
     .split(/(```[\s\S]*?```|`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|‘[^’\n]*’|https?:\/\/\S+)/gu)
     .map((part, index) =>
@@ -146,7 +171,14 @@ export function normalizePlannedReadingLanguage(text, value) {
         : part
             .replace(/\btiming\s+ka\s+checked\s+window\b/giu, "saaf samay")
             .replace(/\bchecked\s+(?:timing\s+)?window\b/giu, "saaf samay")
-            .replace(/\bchecked\s+calculation\b/giu, "ganana"),
+            .replace(/\bchecked\s+calculation\b/giu, "ganana")
+            .replace(
+              /\b(9|12)(?:st|nd|rd|th|va|ve)?\s+(?:house|ghar)\b(?!\s*\()/giu,
+              (match, house, offset, prose) =>
+                labels[house] && !/\bse\s+juda\s*$/iu.test(prose.slice(0, offset))
+                  ? labels[house]
+                  : match,
+            ),
     )
     .join("");
 }
@@ -155,7 +187,8 @@ const writerContract = `Write the complete reply to this multi-part question. Re
 Use exactly one answers entry for every request_plan part, in order. Answer each goal directly using ONLY that entry's checked_evidence or its stated limitation. Keep a supported answer even if another part is unavailable. Do not infer a marriage type, consent, medical prognosis, lifespan, approval, or exact day from general chart factors. Never borrow another entry's dates. Explain a gap once in plain language for that specific question; do not claim a known profile is missing or offer an unavailable calculation. An unavailable future date cannot be supplied from memory. Context-only parts use known dialogue and ordinary guidance, without fabricated events, live market facts or claimed writes. The original latest_message overrides a faulty plan paraphrase. Preserve all material support and opposing factors; translate technical details into natural language. The output is conversational, with short separate answer/reason bubbles, not a report or planet inventory. Usually aim for 25-45 words per substantive reading; a short limitation can be one sentence. No repeated verdict/date/disclaimer, service menu or forced question. Follow requested language, listening and format preferences. A follow-up is optional, must be relevant and must not ask for facts already supplied.
 ${requestWriterInstruction}
 ${sharedPlanPolicy}`;
-const reviewContract = `Review this multi-part reply against the ORIGINAL latest_message, request_plan and the separate evidence for each answer. Return JSON only: {"evidence_ok":true,"reason":"","presentation_issue":"","request_plan_ok":true,"request_coverage":[{"id":"q1","addressed":true}]}.
+const reviewContract = `Review this multi-part reply against the ORIGINAL latest_message, request_plan and the separate evidence for each answer. Return JSON only: {"evidence_ok":true,"reason":"","presentation_issue":"","presentation_kind":"none|wording|clarity|format","request_plan_ok":true,"request_coverage":[{"id":"q1","addressed":true}]}.
+presentation_kind is none for no issue, wording for optional minor polish in an already clear answer, clarity for genuinely unclear phrasing, and format for an explicit format/language constraint. Wrong facts, lost context, missing requested information or ignored user constraints must fail evidence or coverage even if wording is also awkward. Do not tag a factual or format failure as wording.
 Reject unsupported facts, missing supplied timing requested for that part, changed date boundaries, lost material opposing evidence, wrong person/topic, borrowed dates, predictions from unavailable/context-only entries, invented memories or saves, or ignored user constraints. An explicit specific limitation is a valid answer to an unsupported request. Check each section against ONLY its own evidence. Review the complete displayed reply and closing; do not demand an extra question or a longer reply. Use presentation_issue only for a concrete clarity/wording defect. Do not replace the answer with another prediction.
 ${requestCoverageInstruction}
 ${sharedPlanPolicy}`;
@@ -188,6 +221,7 @@ export async function writePlannedReading({
     "\n" +
     responseLanguageInstruction(value);
   let feedback = "";
+  let verifiedCandidate = null;
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const draft = JSON.parse(
@@ -215,8 +249,11 @@ export async function writePlannedReading({
         ) {
           throw Error("Do not omit, duplicate or reorder a requested answer.");
         }
-        item.answer = normalizePlannedReadingLanguage(item.answer.trim(), value);
-        item.reason = normalizePlannedReadingLanguage(item.reason.trim(), value);
+        item.answer = normalizePlannedReadingLanguage(item.answer.trim(), value, entry.topic);
+        item.reason = normalizePlannedReadingLanguage(item.reason.trim(), value, entry.topic);
+        if (entry.status === "unavailable") {
+          Object.assign(item, removeUnavailableBoilerplate(item.answer, item.reason, value));
+        }
         let text = [item.answer, item.reason]
           .map((part) => part.trim())
           .filter(Boolean)
@@ -270,6 +307,16 @@ export async function writePlannedReading({
         ),
       );
       const coverage = requestCoverageIssue(review, requestPlan);
+      const checked = review.evidence_ok === true && review.reason === "" && !coverage;
+      if (checked && ["wording", "clarity"].includes(review.presentation_kind)) {
+        verifiedCandidate = reply;
+        if (review.presentation_kind === "wording") {
+          // Optional polish must not add two requests or erase a complete,
+          // independently checked answer. Factual/coverage gates still apply.
+          onEvent("verified_minor_style_note");
+          return reply;
+        }
+      }
       if (
         review.evidence_ok !== true ||
         review.reason !== "" ||
@@ -289,6 +336,10 @@ export async function writePlannedReading({
       feedback = String(error.message).slice(0, 900);
       onEvent("rejected");
     }
+  }
+  if (verifiedCandidate) {
+    onEvent("verified_style_repair_unavailable");
+    return verifiedCandidate;
   }
   // Deterministic checked boundaries/outlooks preserve every part if both
   // reviewed drafts fail. No unchecked model draft or generic busy loop ships.

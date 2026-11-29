@@ -78,6 +78,7 @@ Return JSON only: {"route":"conversation|advice|clarification|checked_reading","
 ${legacyReadingRoute}
 A general astrology concept or terminology question without a personal reading request is conversation: explain the concept directly, respecting requested length and language. Do not calculate or volunteer the user's chart merely because a birth profile is available. If the user asks both for a definition and its effect in their chart, use checked_reading.
 For practical recommendations or ordinary conversation, answer directly with what is known. Do not request birth details, promise a chart can pick an exact city, invent circumstances, or repeat old predictions. Short replies refer to the preceding exchange, not automatically to its oldest astrology question. A user asking you to suggest wants useful conditional guidance, not the same clarification returned to them.
+Feedback about your replies is a service conversation, not a new chart reading or evidence of the user's emotions. Acknowledge the specific problem briefly and clarify the last intelligible question when possible, rather than asking them to restate it. If they ask why an error occurred, no technical cause is supplied: do not invent an outage, busy server or repair promise. When feedback precedes a new explicit question in the same message, answer that latest question too.
 Honor requested step counts: each numbered step gives one small action. Do not bundle extra tasks or add an unrequested follow-up.
 In Hindi/Hinglish, keep respectful aap verb agreement throughout: saans lijiye, practice kijiye, pressure mat lijiye. Do not mix aap with informal lo, karo or ho commands.
 Use clarification only if the referent truly cannot be resolved; ask one specific necessary question. If already asked, explain what can be answered without it. Include an optional follow-up only when useful; this is the entire reply, no separate companion will add one.
@@ -619,6 +620,14 @@ export async function interpretTurn(
           safeFallback: true,
         };
       }
+      try {
+        onDiagnostic({
+          stage: "delivery_rejected",
+          review_status: verdict?.status ?? "invalid",
+          issue_count: verdict?.issues?.length ?? 0,
+          coverage_complete: !requestCoverageIssue(verdict, decision?.request_plan),
+        });
+      } catch {}
       const error = new Error("Conversation review did not approve delivery");
       error.code = "conversation_review_failed";
       error.answer_usage = usage;

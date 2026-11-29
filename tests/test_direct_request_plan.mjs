@@ -3,11 +3,15 @@ import test from "node:test";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
 import { get_horoscope_predictions } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { sameBirth } from "../extensions/reviewed-reading/direct/birth-evidence.mjs";
-import { focusedReadingFallback } from "../extensions/reviewed-reading/direct/focused-reading-delivery.mjs";
+import {
+  focusedReadingFallback,
+  focusedReplyIssue,
+} from "../extensions/reviewed-reading/direct/focused-reading-delivery.mjs";
 import {
   plannedEvidence,
   writePlannedReading,
   normalizePlannedReadingLanguage,
+  removeUnavailableBoilerplate,
 } from "../extensions/reviewed-reading/direct/planned-reading.mjs";
 import { unrelatedReadingTopic } from "../extensions/reviewed-reading/direct/reading-topic-guard.mjs";
 import { requestCoverageIssue } from "../extensions/reviewed-reading/direct/request-plan.mjs";
@@ -678,7 +682,9 @@ void test("overseas study keeps its explicitly requested education facet without
         });
       }
       assert.equal(
-        JSON.parse(data).proposed.includes(normalizePlannedReadingLanguage(outlook, input)),
+        JSON.parse(data).proposed.includes(
+          normalizePlannedReadingLanguage(outlook, input, "abroad"),
+        ),
         true,
       );
       return JSON.stringify({
@@ -773,6 +779,14 @@ void test("planned wording is normalized before complete independent review with
   const input = { ...value, language: "hinglish", query: "Job aur visa ka samay alag batao." };
   const text =
     'Timing ka checked window nahi hai. Checked calculation nahi hai. "checked window" 2027-09 to 2027-11';
+  assert.equal(
+    normalizePlannedReadingLanguage("12th house ka sanket mixed hai.", input),
+    "12th house ka sanket mila-jula hai.",
+  );
+  assert.equal(
+    normalizePlannedReadingLanguage("12th house ke sanket mixed hain.", input),
+    "12th house ke sanket mile-jule hain.",
+  );
   assert.equal(
     normalizePlannedReadingLanguage(text, input),
     'saaf samay nahi hai. ganana nahi hai. "checked window" 2027-09 to 2027-11',
@@ -913,3 +927,162 @@ void test("real production tool boundary accepts saved ISO and named dates with 
     assert.doesNotMatch(result.reply, /checked|2031|busy/iu);
   }
 });
+
+void test("negation about a mixed factor does not become an invented difficulty or a license to predict an obstacle-free outcome", async () => {
+  const input = { ...value, query: "Videsh mein padhai ke yog", language: "hinglish" };
+  const plan = {
+    parts: [{ ...parts[0], question: input.query, topic: "abroad", capability: "natal_outlook" }],
+  };
+  const entry = (await plannedEvidence(input, plan, [raw], { now }))[0];
+  for (const text of [
+    "Videsh mein padhai ke yog dikhte hain. 9th house strong hai; 12th house ka mixed factor na support hai, na rukawat.",
+    "Videsh mein padhai ke yog dikhte hain. Higher education se juda 9va ghar strong hai; 12ve ghar ka sanket mixed hai, isliye ise na pakka support kahungi na rukawat.",
+  ]) {
+    assert.equal(focusedReplyIssue(text, entry.reading_plan), null, text);
+  }
+  for (const text of [
+    "Videsh mein padhai ke yog hain. 12th house mixed hai, isliye adjustment mein challenges honge.",
+    "Videsh mein padhai ke yog hain. 12th house ka mixed factor na support hai, na rukawat, lekin adjustment mein challenges honge.",
+    "Videsh mein padhai ke yog hain. Life mein koi rukawat nahi hogi.",
+  ]) {
+    assert.ok(focusedReplyIssue(text, entry.reading_plan), text);
+  }
+});
+
+void test("a specific unavailable answer loses only a repeated calculation footer, never a requested explanation", () => {
+  const input = { ...value, language: "hinglish", query: "Canada visa ki tareekh batao" };
+  const answer =
+    "Canada visa ki exact approval date saaf taur par nahi bata sakti; iske liye ganana available nahi hai.";
+  assert.deepEqual(removeUnavailableBoilerplate(answer, "", input), {
+    answer: "Canada visa ki exact approval date saaf taur par nahi bata sakti.",
+    reason: "",
+  });
+  assert.deepEqual(
+    removeUnavailableBoilerplate(
+      "Visa ki tareekh nahi bata sakti.",
+      "Is date ke liye ganana uplabdh nahi hai.",
+      input,
+    ),
+    {
+      answer: "Visa ki tareekh nahi bata sakti.",
+      reason: "",
+    },
+  );
+  assert.equal(
+    removeUnavailableBoilerplate(answer, "", {
+      ...input,
+      query: "Kyun nahi bata sakti? Wajah samjhao.",
+    }).answer,
+    answer,
+  );
+  assert.equal(
+    removeUnavailableBoilerplate("Ganana uplabdh nahi hai.", "", input).answer,
+    "Ganana uplabdh nahi hai.",
+  );
+  assert.equal(
+    removeUnavailableBoilerplate(answer, "Unki marzi maloom nahi hai.", input).reason,
+    "Unki marzi maloom nahi hai.",
+  );
+});
+
+for (const scenario of [
+  "wording",
+  "clarity repair fails",
+  "factual rejection",
+  "missing coverage",
+]) {
+  void test(`multipart ${scenario}: keep independently checked text and never turn optional polish into a generic fallback`, async () => {
+    const input = {
+      ...value,
+      query: "Videsh mein padhai aur Canada visa ki tareekh alag batao.",
+      language: "hinglish",
+    };
+    const plan = {
+      latest_message: input.query,
+      context_mode: "new_question",
+      response_mode: "answer_only",
+      parts: [
+        {
+          ...parts[0],
+          topic: "abroad",
+          capability: "natal_outlook",
+          question: "Videsh mein padhai ke yog",
+        },
+        {
+          ...parts[0],
+          id: "q2",
+          topic: "abroad",
+          capability: "unavailable",
+          question: "Canada visa ki tareekh",
+        },
+      ],
+    };
+    const entries = await plannedEvidence(input, plan, [raw], { now });
+    const events = [];
+    let calls = 0;
+    const reply = await writePlannedReading({
+      value: input,
+      requestPlan: plan,
+      entries,
+      now,
+      onEvent: (event) => events.push(event),
+      generate: async (_, data, stage) => {
+        calls++;
+        if (stage === "write") {
+          if (calls > 2 && scenario === "clarity repair fails") {
+            throw Error("Synthetic optional style-repair outage");
+          }
+          return JSON.stringify({
+            answers: [
+              {
+                id: "q1",
+                answer:
+                  "Videsh mein padhai ke yog dikhte hain. 9th house strong hai, aur 12th house ka sanket mixed hai.",
+                reason: "",
+              },
+              {
+                id: "q2",
+                answer:
+                  "Canada visa ki tareekh nahi bata sakti; is date ke liye checked calculation nahi hai.",
+                reason: "",
+              },
+            ],
+            follow_up: "",
+          });
+        }
+        const proposed = JSON.parse(data).proposed;
+        assert.match(proposed, /padhai aur door ke safar/u);
+        assert.match(proposed, /videsh mein rehne/u);
+        assert.doesNotMatch(proposed, /checked|ganana|ka sanket mile-jule hain/u);
+        return JSON.stringify({
+          evidence_ok: scenario !== "factual rejection",
+          reason: scenario === "factual rejection" ? "Synthetic unsupported fact" : "",
+          presentation_issue: "Optional phrasing note",
+          presentation_kind: scenario === "clarity repair fails" ? "clarity" : "wording",
+          ...coverage(plan),
+          ...(scenario === "missing coverage"
+            ? { request_coverage: [{ id: "q1", addressed: true }] }
+            : {}),
+        });
+      },
+    });
+    if (["wording", "clarity repair fails"].includes(scenario)) {
+      assert.match(reply, /Canada visa ki tareekh nahi bata sakti/u);
+      assert.doesNotMatch(reply, /doosre sawal|verify|busy/u);
+      assert.equal(calls, scenario === "wording" ? 2 : 3);
+      assert.ok(
+        events.includes(
+          scenario === "wording"
+            ? "verified_minor_style_note"
+            : "verified_style_repair_unavailable",
+        ),
+      );
+      assert.ok(!events.includes("bounded_reply"));
+    } else {
+      assert.ok(
+        events.includes("bounded_reply"),
+        "A wording tag cannot bypass fact or coverage rejection",
+      );
+    }
+  });
+}

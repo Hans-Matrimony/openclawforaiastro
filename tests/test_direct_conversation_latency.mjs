@@ -32,6 +32,55 @@ const env = {
   ASTROFRIEND_CONVERSATION_REVIEW_ENABLED: "1",
 };
 
+for (const accepted of [true, false]) {
+  void test(`a negated prediction during feedback still requires independent approval: ${accepted}`, async () => {
+    let calls = 0;
+    const feedback = { ...value, query: "Response Asche nahi hai tumhre" };
+    const draft = {
+      route: "conversation",
+      reply: "Main confirm nahi kar sakti ki aapki shaadi love hogi ya arranged.",
+      intent: { ...candidate.intent, topic: "general", scope: "ordinary", history_index: -1 },
+    };
+    const result = interpretTurn(feedback, {
+      env,
+      signal: new AbortController().signal,
+      redact: (text) => text,
+      now: () => new Date(),
+      semanticRouting: true,
+      naturalListening: true,
+      fetchImpl: async (_, options) => {
+        calls++;
+        const body = JSON.parse(options.body);
+        const review = body.messages[0].content.startsWith("Review a conversational draft");
+        return Response.json({
+          choices: [
+            {
+              finish_reason: "stop",
+              message: {
+                content: JSON.stringify(
+                  review
+                    ? {
+                        status: accepted ? "accept" : "reject",
+                        issues: accepted ? [] : ["The feedback is not acknowledged."],
+                      }
+                    : draft,
+                ),
+              },
+            },
+          ],
+        });
+      },
+    });
+    if (accepted) {
+      assert.equal((await result).decision.reply, draft.reply);
+      assert.equal(calls, 2);
+    } else {
+      await assert.rejects(result, (error) => error.code === "conversation_review_failed");
+      assert.equal(calls, 4);
+    }
+  });
+}
+
 void test("an exact assistant explanation reference is normalized without allowing an assistant forecast into a new chart handoff", () => {
   const parsed = parseSemanticDecision(candidate, value);
   assert.equal(parsed.intent.history_index, -1);
