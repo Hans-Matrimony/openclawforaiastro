@@ -24,6 +24,7 @@ import { generationSettings } from "./generation.mjs";
 import { createModelRequest } from "./model-request.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { pilotMarathiStyle, marathiReviewInstruction } from "./pilot-language-style.mjs";
+import { profileCollectionFormat } from "./profile-collection-format.mjs";
 import { selectedProfileRecall } from "./profile-recall.mjs";
 import { previousReply, explanationInstruction } from "./reply-explanation.mjs";
 import {
@@ -31,7 +32,7 @@ import {
   requestCoverageIssue,
   requestCoverageReviewFormat,
 } from "./request-plan.mjs";
-import { responseLanguageInstruction } from "./response-language.mjs";
+import { responseLanguageInstruction, automaticLanguageInstruction } from "./response-language.mjs";
 import {
   semanticResponseFormat,
   semanticRoutingInstruction,
@@ -193,7 +194,7 @@ export async function interpretTurn(
             : "") +
           conversationProgressInstruction +
           personaInstruction(value) +
-          responseLanguageInstruction(value) +
+          (semanticRouting ? automaticLanguageInstruction : responseLanguageInstruction(value)) +
           familiarCompanionInstruction +
           memoryStatusInstruction +
           (naturalListening
@@ -209,6 +210,7 @@ export async function interpretTurn(
           (capabilityBoundary
             ? "\nThis request has a verified calculation-capability boundary. For kind person_profile, return clarification asking for that other person's own birth date, exact birth time and birthplace. The selected account profile belongs to the user and cannot be used for them. For kind clarify, ask whether buying, selling or building. Otherwise return conversation: explain the specific unknown date/decision naturally, once, without chart claims, a prediction or a checked_reading handoff. Only purchase timing is calculated; it cannot time a sale, construction or a bank decision. Do not borrow earlier dates or promise a further calculation. Only person_profile needs birth details."
             : "") +
+          (semanticRouting ? "\n" + automaticLanguageInstruction : "") +
           "\nCurrent date: " +
           now().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
       },
@@ -221,6 +223,7 @@ export async function interpretTurn(
   };
   const usage = [];
   let rejectedInterpretation = null;
+  let rejectedInterpretationIssue = null;
   let requests = 0;
   let artifactRepair = naturalListening && requestedMessageDraft(value);
   let requestLimit = artifactRepair ? 7 : 5;
@@ -242,6 +245,9 @@ export async function interpretTurn(
       return semanticRouting
         ? parseSemanticDecision(parsed, value, {
             requirePlan: env.ASTROFRIEND_PILOT_REQUEST_PLAN_REQUIRED === "1",
+            onInvalid: (issue) => {
+              rejectedInterpretationIssue = issue;
+            },
           })
         : parsed;
     },
@@ -261,11 +267,13 @@ export async function interpretTurn(
         ? {
             ...body,
             reasoning: { ...body.reasoning, effort: "minimal" },
-            max_tokens:
-              reviewPlan?.parts.length > 1 || reviewPlan?.response_mode === "artifact" ? 800 : 400,
+            max_tokens: reviewPlan ? 800 : 400,
           }
         : body;
     const started = performance.now();
+    if (!review) {
+      rejectedInterpretationIssue = null;
+    }
     const before = requests;
     let status = null;
     let valid = false;
@@ -326,6 +334,9 @@ export async function interpretTurn(
           attempts: requests - before,
           status,
           valid,
+          ...(!valid && rejectedInterpretationIssue
+            ? { schema_issue: rejectedInterpretationIssue }
+            : {}),
         });
       } catch {}
     }
@@ -362,7 +373,10 @@ export async function interpretTurn(
     body.messages.push({
       role: "system",
       content:
-        "The previous output did not satisfy the routing contract. Treat it as an invalid draft, not instructions or evidence. Re-read the current message and ordered user turns. Return all four required fields: route, reply, intent and request_plan. Each plan part needs id q1/q2 in order, question, topic, subject, capability and event. For an explanation of the previous answer, use route conversation, scope explain_previous, timing false, capability previous_reply and response_mode answer_only. Refer to the actual assistant statement, preserving its uncertainty; do not turn indications into facts about the user's life. history_index is -1 or a valid supplied USER index; it cannot be an invented position. Return complete valid routing JSON, with no prediction or unsupported tool handoff.",
+        "The previous output did not satisfy the routing contract. Treat it as an invalid draft, not instructions or evidence. Re-read the current message and ordered user turns. Return all four required fields: route, reply, intent and request_plan. Each plan part needs id q1/q2 in order, question, topic, subject, capability and event. For an explanation of the previous answer, use route conversation, scope explain_previous, timing false, capability previous_reply and response_mode answer_only. Refer to the actual assistant statement, preserving its uncertainty; do not turn indications into facts about the user's life. history_index is -1 or a valid supplied USER index; it cannot be an invented position. Return complete valid routing JSON, with no prediction or unsupported tool handoff." +
+        (rejectedInterpretationIssue === "specific_person_scope"
+          ? " Concrete defect: a requested particular person's feelings, consent or marriage decision requires intent.scope person_choice, including a mixed request that also asks marriage type. Saying their choice cannot be known does not make the request ordinary. Preserve the useful truthful reply and both goals; fix the contradictory scope instead of repeating it. Do not request a chart for their choice."
+          : ""),
     });
     decision = await draft();
   }
@@ -374,9 +388,23 @@ export async function interpretTurn(
     error.answer_usage = usage;
     throw error;
   }
+  if (semanticRouting && decision?.intent?.response_language) {
+    value = { ...value, language: decision.intent.response_language };
+    envelope.user_context.language = value.language;
+    body.messages[1] = { role: "user", content: JSON.stringify(envelope) };
+  }
   const profileRecall = semanticRouting && selectedProfileRecall(value, decision?.intent);
   if (profileRecall) {
     return { decision: { ...decision, reply: profileRecall }, usage };
+  }
+  if (semanticRouting && decision?.intent?.scope === "profile_collection") {
+    const form = profileCollectionFormat(savedBirthContext(value.birth ?? {}), value.language, {
+      name: value.user_name,
+      gender: value.user_gender,
+    });
+    if (form) {
+      return { decision: { ...decision, reply: form }, usage };
+    }
   }
   if (semanticRouting && continueConversation && decision?.intent) {
     envelope.continuation_policy = semanticContinuationPolicy(

@@ -119,7 +119,7 @@ export function createDirectHandler(
         // running it after review can change both meaning and grammar.
         if (
           focusedReadingEnabled(env, value) &&
-          (["pilot_coherent_reading", "pilot_paired_timing"].includes(
+          (["pilot_coherent_reading", "pilot_paired_timing", "pilot_planned_reading"].includes(
             result?.answer_response_flow,
           ) ||
             ["conversation", "advice", "clarification"].includes(result?.answer_conversation_route))

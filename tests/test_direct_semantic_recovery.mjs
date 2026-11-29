@@ -71,6 +71,74 @@ const noWrites = () => ({
   write: async () => assert.fail("No memory writes"),
 });
 
+void test("specific-person scope repair receives its actual defect and preserves the useful reply", async () => {
+  const input = {
+    ...value,
+    query:
+      "Meri shaadi love hogi ya arranged? Kisi specific crush se pakki shaadi bol sakte ho kya?",
+    history: [],
+  };
+  const draft = {
+    route: "conversation",
+    reply:
+      "Abhi yeh saaf nahi hai ki shaadi love hogi ya arranged. Kisi specific crush se pakki shaadi bhi nahi keh sakti; yeh aap dono ki choice par depend karta hai.",
+    intent: { ...valid.intent, topic: "marriage", subject: "multiple", scope: "ordinary" },
+    request_plan: {
+      context_mode: "new_question",
+      response_mode: "answer_only",
+      parts: [
+        {
+          id: "q1",
+          question: "Love or arranged?",
+          topic: "marriage",
+          subject: "self",
+          capability: "unavailable",
+          event: "none",
+        },
+        {
+          id: "q2",
+          question: "Will the specific crush marry me?",
+          topic: "marriage",
+          subject: "multiple",
+          capability: "unavailable",
+          event: "none",
+        },
+      ],
+    },
+  };
+  let calls = 0;
+  const result = await directAnswer(input, {
+    env,
+    makeMemory: noWrites,
+    makeTools: () => async () => assert.fail("No chart for consent"),
+    fetchImpl: async (_url, options) => {
+      calls++;
+      const request = JSON.parse(options.body);
+      if (calls === 1) {
+        return response(draft);
+      }
+      if (calls === 2) {
+        assert.match(request.messages.at(-1).content, /Concrete defect:.*person_choice/u);
+        return response({ ...draft, intent: { ...draft.intent, scope: "person_choice" } });
+      }
+      assert.equal(calls, 3);
+      assert.match(request.messages[0].content, /^Review a conversational draft/u);
+      return response({
+        status: "accept",
+        issues: [],
+        request_plan_ok: true,
+        request_coverage: [
+          { id: "q1", addressed: true },
+          { id: "q2", addressed: true },
+        ],
+      });
+    },
+  });
+  assert.equal(result.reply, draft.reply);
+  assert.equal(result.answer_routing.scope, "person_choice");
+  assert.equal(calls, 3);
+});
+
 void test("strict semantic failures cannot escape to an unreviewed legacy answer", async () => {
   let calls = 0;
   await assert.rejects(

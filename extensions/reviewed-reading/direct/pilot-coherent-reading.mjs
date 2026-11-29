@@ -40,7 +40,8 @@ import {
   requestCoverageInstruction,
   requestCoverageIssue,
 } from "./request-plan.mjs";
-import { responseLanguageInstruction } from "./response-language.mjs";
+import { responseLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
+import { semanticContinuationPolicy } from "./semantic-routing.mjs";
 import { studyWorkComparison } from "./study-work-comparison.mjs";
 
 // Explain the role of a displayed house number before review. Keep its number
@@ -350,12 +351,14 @@ export async function writeCoherentReading({
   continueConversation = false,
   timingRequested,
   generate,
-  validate,
+  validate: validateEvidence,
   fallback,
   requestPlan = null,
   preferCheckedDraft = false,
   onEvent = () => {},
 }) {
+  const validate = (candidate) =>
+    responseScriptIssue(candidate, value) || validateEvidence(candidate);
   const plan = focused
     ? buildReadingPlan(value, subject, packet, remedies, { timingRequested })
     : null;
@@ -363,7 +366,9 @@ export async function writeCoherentReading({
     fallback = marriageQuestionFallback(plan.marriage_question, value.language);
   }
   const continuity = focused && continueConversation;
-  const policy = continuity ? continuationPolicy(value) : null;
+  const policy = continuity
+    ? semanticContinuationPolicy(null, continuationPolicy(value), requestPlan)
+    : null;
   const continuation = continuity
     ? "\n" +
       continuationInstruction +
@@ -715,7 +720,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
       } else {
         const issue =
           marriageQuestionIssue(candidate, plan?.marriage_question, { language: value.language }) ||
-          (focused ? focusedReplyIssue(candidate, plan) : null) ||
+          (focused ? focusedReplyIssue(candidate, plan, { language: value.language }) : null) ||
           validate(candidate) ||
           (continuity && !missingClosing ? continuationIssue(candidate, value, policy) : null);
         if (issue) {
@@ -788,7 +793,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             // the reviewed text. Never use this for a missing closing, changed
             // meaning, jargon or another concrete presentation defect.
             if (
-              overview &&
+              focused &&
               !missingClosing &&
               review.presentation_kind === "wording" &&
               !/missing|incorrect|wrong|question|heading|jargon|language|script|certainty|timing|evidence|fact|guarantee|unsupported|sav(?:e|ed)/iu.test(
@@ -849,6 +854,11 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
     return verifiedCandidate;
   }
   onEvent("fallback");
+  if (focused && !["english", "hindi", "hinglish"].includes(value.language)) {
+    const error = new Error("No independently verified reply in the detected language");
+    error.code = "reading_review_failed";
+    throw error;
+  }
   if (focused) {
     const checked = focusedReadingFallback(plan, value);
     if (checked && !focusedReplyIssue(checked, plan) && !validate(checked)) {

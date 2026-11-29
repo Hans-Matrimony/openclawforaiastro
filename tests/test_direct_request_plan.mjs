@@ -270,9 +270,11 @@ for (const scenario of [
   "accepted",
   "coverage rejected",
   "fact rejected",
+  "plan rejected",
   "overview accepted",
+  "answer-only continuation",
 ]) {
-  const preferCheckedDraft = scenario !== "disabled";
+  const preferCheckedDraft = !["disabled", "answer-only continuation"].includes(scenario);
   const rejected = scenario.endsWith("rejected");
   const overview = scenario === "overview accepted";
   void test(`single-goal reading review declares coverage with checked draft ${scenario}`, async () => {
@@ -280,7 +282,9 @@ for (const scenario of [
       ...value,
       query: overview
         ? "Tell me a little about myself from my chart. No questions."
-        : "What does my chart say about my career? No closing question.",
+        : scenario === "answer-only continuation"
+          ? "Please give a short career outlook."
+          : "What does my chart say about my career? No closing question.",
       history: [],
     };
     const decision = {
@@ -305,7 +309,8 @@ for (const scenario of [
     const result = await directAnswer(input, {
       env: {
         ...env,
-        ASTROFRIEND_PILOT_NATURAL_CONTINUATION_ENABLED: "0",
+        ASTROFRIEND_PILOT_NATURAL_CONTINUATION_ENABLED:
+          scenario === "answer-only continuation" ? "1" : "0",
         ASTROFRIEND_PILOT_CHECKED_DRAFT_ENABLED: preferCheckedDraft ? "1" : "0",
       },
       now: () => now,
@@ -322,6 +327,9 @@ for (const scenario of [
           return respond(decision);
         }
         const data = JSON.parse(request.messages.at(-1).content);
+        if (scenario === "answer-only continuation") {
+          assert.equal(data.continuation_policy.mode, "format");
+        }
         if (prompt.startsWith("Write the complete astrology reply")) {
           assert.equal(
             scenario.endsWith("accepted"),
@@ -335,6 +343,7 @@ for (const scenario of [
             answer: paragraphs[0],
             reason: paragraphs.slice(1).join("\n\n"),
             remedy: "",
+            ...(scenario === "answer-only continuation" ? { follow_up: "" } : {}),
           });
         }
         reviews++;
@@ -345,6 +354,11 @@ for (const scenario of [
         assert.equal(schema.properties.status, undefined);
         assert.match(prompt, /complete evidence review schema|Extend the evidence verdict/u);
         if (overview) {
+          assert.equal(
+            request.max_tokens,
+            800,
+            "Structured coverage and reasoning must fit the verdict budget",
+          );
           assert.equal(data.proposed.split("\n\n").length, 2);
           assert.match(data.proposed, /career|work/iu);
           assert.match(data.proposed, /financial|income|money|savings/iu);
@@ -357,7 +371,7 @@ for (const scenario of [
             reason: scenario === "fact rejected" ? "Synthetic unsupported fact" : "",
             presentation_issue: "",
             presentation_kind: "none",
-            request_plan_ok: true,
+            request_plan_ok: scenario !== "plan rejected",
             request_coverage: [{ id: "q1", addressed: scenario !== "coverage rejected" }],
           });
         }

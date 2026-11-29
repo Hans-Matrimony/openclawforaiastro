@@ -22,7 +22,7 @@ import {
   requestCoverageInstruction,
   requestCoverageIssue,
 } from "./request-plan.mjs";
-import { responseLanguageInstruction } from "./response-language.mjs";
+import { responseLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
 
 // Reuse the confirmed chart, never another person's birth details or an old
 // topic's event window. These are local calculations, not extra model requests.
@@ -249,6 +249,7 @@ export async function writePlannedReading({
         const marriage = marriageQuestion(entry.question, entry.topic);
         if (
           entry.status === "unavailable" &&
+          ["english", "hindi", "hinglish"].includes(value.language) &&
           marriageQuestionIssue(text, marriage, { language: value.language })
         ) {
           // A fixed truthful boundary can replace jargon without re-generating
@@ -264,7 +265,10 @@ export async function writePlannedReading({
             // This path always performs an independent semantic evidence and
             // coverage review below. Let that review resolve neutral-factor
             // negation rather than a keyword rule blocking a valid correction.
-            focusedReplyIssue(text, entry.reading_plan, { deferNeutralMeaningToReview: true }) ||
+            focusedReplyIssue(text, entry.reading_plan, {
+              deferNeutralMeaningToReview: true,
+              language: value.language,
+            }) ||
             eventWindowReplyIssue(text, entry.checked_evidence.timing_estimate, {
               requested: entry.capability === "event_timing",
             });
@@ -281,6 +285,10 @@ export async function writePlannedReading({
       }
       draft.follow_up = normalizePlannedReadingLanguage(draft.follow_up.trim(), value);
       const reply = [...displayed, draft.follow_up].filter(Boolean).join("\n\n");
+      const scriptIssue = responseScriptIssue(reply, value);
+      if (scriptIssue) {
+        throw Error(scriptIssue);
+      }
       if (reply.split(/\s+/u).length > 220 || reply.length > 5000) {
         throw Error(
           "Shorten the wording while retaining every requested answer and material opposing factor.",
@@ -334,6 +342,11 @@ export async function writePlannedReading({
   }
   // Deterministic checked boundaries/outlooks preserve every part if both
   // reviewed drafts fail. No unchecked model draft or generic busy loop ships.
+  if (!["english", "hindi", "hinglish"].includes(value.language)) {
+    const error = new Error("No complete independently verified regional reply");
+    error.code = "reading_review_failed";
+    throw error;
+  }
   onEvent("bounded_reply");
   return entries
     .map((entry) => {

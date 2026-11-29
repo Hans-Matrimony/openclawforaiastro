@@ -373,7 +373,7 @@ export async function directAnswer(
     value = { ...value, language: currentResponseLanguage(value) };
   }
   const lifeBoundary = focusedPilot ? lifeEventBoundary(value) : null;
-  if (lifeBoundary && !(semanticRouting && lifeBoundary.kind === "bereavement_acknowledgement")) {
+  if (lifeBoundary && !semanticRouting) {
     return {
       schema: "vedastro-direct-reply-v1",
       reply: lifeBoundary.reply,
@@ -610,6 +610,9 @@ export async function directAnswer(
         pilotTurn = { decision: null, usage: [] };
       }
     }
+    if (semanticRouting && pilotTurn?.decision?.intent?.response_language) {
+      value = { ...value, language: pilotTurn.decision.intent.response_language };
+    }
     // An explicit preference-save request is an action, not a personal chart
     // question. A semantic handoff must not reinterpret the preference as
     // astrology merely because it mentions work or relationships.
@@ -649,7 +652,11 @@ export async function directAnswer(
             )
           : null) ?? partialBirthCollectionReply(value);
       if (collectionReply && (!semanticRouting || pilotTurn.decision.intent?.subject === "self")) {
-        pilotTurn.decision = { route: "clarification", reply: collectionReply };
+        pilotTurn.decision = {
+          ...pilotTurn.decision,
+          route: "clarification",
+          reply: collectionReply,
+        };
       }
     }
     const decision = pilotTurn?.decision;
@@ -1299,7 +1306,7 @@ export async function directAnswer(
         return generateClosing(
           instruction,
           redactIdentity(data, value.user_id),
-          review ? 400 : overview ? 1000 : 1400,
+          review ? (requestPlan ? 800 : 400) : overview ? 1000 : 1400,
           true,
           true,
           {

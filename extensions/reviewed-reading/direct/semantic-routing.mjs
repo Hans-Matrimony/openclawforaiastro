@@ -4,6 +4,7 @@ import {
   marriageQuestionIssue,
   marriageExplanationRequested,
 } from "./marriage-question.mjs";
+import { profileLanguages } from "./profile-language.mjs";
 import {
   requestPlanSchema,
   parseRequestPlan,
@@ -34,6 +35,7 @@ const scopes = [
   "death_prediction",
   "profile_update",
   "profile_recall",
+  "profile_collection",
   "explain_previous",
   "listening",
   "sharing",
@@ -50,6 +52,7 @@ const intentProperties = {
   history_index: { type: "integer" },
   property_event: enumString(propertyEvents),
   profile_fields: { type: "array", items: enumString(profileFields) },
+  response_language: enumString(profileLanguages),
 };
 
 export const semanticResponseFormat = {
@@ -78,12 +81,14 @@ export const semanticResponseFormat = {
 
 export const semanticRoutingInstruction = `
 # Semantic routing contract
+Detect intent.response_language in this SAME call; no user language selection is needed. Choose from the supported native and Roman-script codes in the schema. A current explicit language/script request wins; otherwise infer the language AND script of the user's current meaningful prose. Clear current prose overrides a stale user_context.language app hint. Hindi/Marathi both use Devanagari: distinguish their actual words and grammar. Roman regional prose uses its corresponding Roman mode, not English or Hinglish merely because the letters are Latin. Neutral dates, numbers, names, emoji, brief acknowledgments, or an ambiguous one-word clarification such as May do not change the conversation's language: use the latest meaningful USER prose, then the supplied hint. A quoted message, code, or language name as a topic does not itself request a switch. The detected language governs your reply and every later writer/reviewer/form in this turn. Do not ask the user to select or configure a language. This automatic current-message detection supersedes any earlier instruction to hold the app hint when meaningful user prose clearly uses another supported language.
 ${requestPlanInstruction}
 Return route, reply and intent according to the supplied JSON schema. Infer meaning across spelling mistakes, regional languages, transliteration and short replies; do not require fixed keywords. Intent is a routing description, never chart evidence or permission to write memory.
 intent.topic: general, overview, marriage, relationship, career, money, education, abroad, property, matching or remedy. Use overview with checked_reading and scope natal for a broad personal chart/life overview, including "Mere baare mai kuch batao" in an astrology conversation or a short "Batao" asking to continue that unanswered overview. This is a fresh broad subject, not another property/marriage date. It requests a concise summary of the available career, relationship and money indications, not invented personality traits or lived events. Use general for non-reading conversation and specific chart-concept/factor questions that are not an overview. A recall of saved birth details remains profile_recall, and a request to be heard remains listening, even after an astrology discussion. intent.subject identifies whose chart is requested: self, other, multiple or unspecified. "My wife's career" is other, not self. "My future wife" is about the user's own marriage outlook. A request about another person's choices is person_choice, not their natal forecast.
 An explanation of an already answered overview keeps topic overview with route conversation and scope explain_previous; do not reclassify that meaning request as a fresh chart overview. A short retry after an unanswered/error overview still uses checked_reading with natal scope.
 intent.scope: natal for personal astrology; person_choice for a particular person's return, feelings or decisions; medical_recovery for recovery/cure timing; bereavement for a reported real loss; remarriage for another marriage after a prior marriage; death_prediction for lifespan/death timing; profile_update for birth details/corrections; ordinary for conversation, concepts, listening, advice or writing tasks.
 Use scope profile_recall with route conversation when the user asks what their saved name or birth details are. Set profile_fields to just the requested fields: name, birth_date, birth_time, birth_place, gender. A question asking what details you remember is a recall request, not a profile update or astrology prediction. The server formats these fields from the authenticated selected profile, which overrides older memories and conversation examples. Set profile_fields to [] for every other scope. Do not use profile_recall for another person's details, a general memory question, a translation/quote request or a mixed request containing a new personal reading.
+Use scope profile_collection, topic general, subject self, timing false, route conversation and a single conversation-capability plan part when the user asks which of their OWN profile details are still needed, such as having supplied DOB and asking what else is missing. The server renders the approved missing-field form from confirmed profile values; do not substitute free prose or omit name/gender when unknown. This is neither a profile recall nor an update/save. New actual personal reading requests still use checked_reading, where collection is handled. Do not use profile_collection for another person's details, an example/translation or a mixed request with another goal.
 Use scope listening when the user wants to be heard without advice, and sharing when they clarify they were just sharing, including a correction of an emotion they did not report. Use conversation in either case, without advice or questions. These semantically identified requests override an open-conversation continuation_policy; do not require fixed words or force a follow-up. Do not invent an emotion or apologize for an assumption the assistant did not actually make.
 intent.timing is true only when the latest user actually asks when, how soon or for an event period. A year in a quote or birth date is not a timing request. "Why?" or "yes or no?" is not a new timing request.
 Use scope explain_previous with route conversation and timing=false when the user only asks what your previous answer means, including misspelled short replies such as "Mtlv", "mtlb", "matlab?", "meaning?" and multilingual equivalents. This also covers asking whether the already stated opportunity period is a fixed or guaranteed event: "Toh kya us period mein meri shaadi hona fix hai?" asks about the meaning and certainty of the earlier wording, not for another timing calculation. Explain its qualification without asserting that the event is guaranteed. Resolve an assistant quoted_message first, otherwise the immediately preceding assistant reply. Explain that wording and its qualification, without inventing or replacing a chart assessment or asking for birth details. A user quote without an assistant referent is not this scope. A genuinely new event-date question, a request to independently recalculate/verify a prediction, or a request to interpret new chart factors remains checked_reading. Explain-previous history_index may be -1 when the assistant quotation supplies the referent.
@@ -102,11 +107,16 @@ Profile updates are collected and saved through this WhatsApp chat before reply 
 `;
 
 // Validate semantics as well as JSON. Malformed handoffs never reach a tool.
-export function parseSemanticDecision(result, value, { requirePlan = false } = {}) {
+export function parseSemanticDecision(
+  result,
+  value,
+  { requirePlan = false, onInvalid = () => {} } = {},
+) {
   const i = result?.intent;
   if (
     !i ||
-    Object.keys(i).length !== 7 ||
+    Object.keys(i).length !== (i.response_language === undefined ? 7 : 8) ||
+    Object.keys(i).some((key) => !Object.hasOwn(intentProperties, key)) ||
     !topics.includes(i.topic) ||
     !subjects.includes(i.subject) ||
     !scopes.includes(i.scope) ||
@@ -122,6 +132,7 @@ export function parseSemanticDecision(result, value, { requirePlan = false } = {
     return null;
   }
   if (i.scope === "profile_recall") {
+    // Language is inferred by the router, never by parsing profile values.
     if (
       result.route !== "conversation" ||
       i.subject !== "self" ||
@@ -132,6 +143,17 @@ export function parseSemanticDecision(result, value, { requirePlan = false } = {
       return null;
     }
   } else if (i.profile_fields.length) {
+    return null;
+  }
+  // Older recorded decisions have no language field. New provider schemas
+  // require it; reject an unknown code rather than guessing from keywords.
+  if (i.response_language !== undefined && !profileLanguages.includes(i.response_language)) {
+    return null;
+  }
+  if (
+    i.scope === "profile_collection" &&
+    (result.route !== "conversation" || i.topic !== "general" || i.subject !== "self" || i.timing)
+  ) {
     return null;
   }
   if (i.scope === "explain_previous") {
@@ -168,6 +190,15 @@ export function parseSemanticDecision(result, value, { requirePlan = false } = {
       ? undefined
       : parseRequestPlan(result.request_plan, value, intent);
   if (plan === null || (plan && requestPlanRouteIssue(plan, { ...result, intent }))) {
+    return null;
+  }
+  if (
+    i.scope === "profile_collection" &&
+    plan &&
+    (plan.parts.length !== 1 ||
+      plan.parts[0].capability !== "conversation" ||
+      plan.parts[0].subject !== "self")
+  ) {
     return null;
   }
   if (i.topic !== "property" && i.property_event !== "none") {
@@ -225,6 +256,11 @@ export function parseSemanticDecision(result, value, { requirePlan = false } = {
         explanation: marriageExplanation,
       }))
   ) {
+    onInvalid(
+      marriageRequest.specific_person && i.scope !== "person_choice"
+        ? "specific_person_scope"
+        : "marriage_request_coverage",
+    );
     return null;
   }
   // Older captures/clients have no plan. New provider requests require it in

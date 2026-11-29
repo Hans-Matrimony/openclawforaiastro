@@ -160,7 +160,17 @@ export function removeRepeatedChoiceLimit(answer, reason) {
 
 // Check the degree of certainty independently of the model reviewer. Never
 // upgrade a measured natal strength into a measured real-world likelihood.
-export function focusedReplyIssue(reply, plan, { deferNeutralMeaningToReview = false } = {}) {
+export function focusedReplyIssue(
+  reply,
+  plan,
+  { deferNeutralMeaningToReview = false, language } = {},
+) {
+  // These lexical checks were authored for English/Hindi. Regional meaning
+  // and topic coverage belong to the mandatory independent model reviewer;
+  // a Tamil word containing "padh" is not evidence of an education answer.
+  if (language && !["english", "hindi", "hinglish"].includes(language)) {
+    return null;
+  }
   const comparisonIssue = studyWorkComparisonIssue(reply, plan);
   if (comparisonIssue) {
     return comparisonIssue;
@@ -470,6 +480,11 @@ export function overviewAreaPlan(plan, row) {
 }
 
 export function focusedReadingFallback(plan, value, { requireCompleteReasons = false } = {}) {
+  // This renderer has three authored languages. Other supported languages
+  // retain the reviewed writer, never a silent Hinglish substitution.
+  if (!["english", "hindi", "hinglish"].includes(value.language)) {
+    return null;
+  }
   if (plan.overview_outlooks) {
     const { overview_outlooks } = plan;
     const parts = [];
