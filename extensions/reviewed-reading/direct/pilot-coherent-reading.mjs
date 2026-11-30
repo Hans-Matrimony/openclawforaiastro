@@ -780,11 +780,18 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
           }
           const coverageIssue = requestCoverageIssue(review, requestPlan);
           if (coverageIssue) {
-            review = { evidence_ok: false, reason: coverageIssue, presentation_issue: "" };
+            // Preserve the actionable defect: replacing it with generic coverage
+            // text makes the writer repeat the same rejected event wording.
+            review = {
+              ...review,
+              evidence_ok: false,
+              reason: [review?.reason, coverageIssue].filter(Boolean).join(" "),
+              presentation_issue: review?.presentation_issue ?? "",
+            };
           }
           if (
             review?.evidence_ok === true &&
-            review.reason === "" &&
+            typeof review.reason === "string" &&
             typeof review.presentation_issue === "string"
           ) {
             verifiedCandidate = candidate;

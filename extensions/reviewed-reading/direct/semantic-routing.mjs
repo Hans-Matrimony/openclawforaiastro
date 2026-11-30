@@ -206,6 +206,9 @@ export function parseSemanticDecision(
   if (plan === null || (plan && requestPlanRouteIssue(plan, { ...result, intent }))) {
     return invalid("request_plan_contract");
   }
+  // The validated calculation request owns this execution flag. Do not lose
+  // a requested event period because the model duplicated it as timing=false.
+  if (plan?.parts.some((part) => part.capability === "event_timing")) intent.timing = true;
   // A user's timing question does not make natal-factor evidence an event
   // calculator. Derive this execution flag from the validated capability.
   if (

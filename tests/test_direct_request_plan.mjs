@@ -274,6 +274,8 @@ for (const scenario of [
   "plan rejected",
   "overview accepted",
   "answer-only continuation",
+  "coverage with actionable reason rejected",
+  "positive evidence explanation",
 ]) {
   const preferCheckedDraft = !["disabled", "answer-only continuation"].includes(scenario);
   const rejected = scenario.endsWith("rejected");
@@ -332,6 +334,12 @@ for (const scenario of [
           assert.equal(data.continuation_policy.mode, "format");
         }
         if (prompt.startsWith("Write the complete astrology reply")) {
+          if (scenario === "coverage with actionable reason rejected" && reviews === 1) {
+            assert.match(
+              JSON.stringify(data),
+              /Do not substitute marriage discussions for the marriage event/,
+            );
+          }
           const rendered = overview
             ? data.reading_plan.overview_outlooks
                 .filter((area) => ["career", "money", "finance"].includes(area.topic))
@@ -379,16 +387,32 @@ for (const scenario of [
         if (rejected && reviews === 1) {
           return respond({
             evidence_ok: scenario !== "fact rejected",
-            reason: scenario === "fact rejected" ? "Synthetic unsupported fact" : "",
+            reason:
+              scenario === "coverage with actionable reason rejected"
+                ? "Do not substitute marriage discussions for the marriage event."
+                : scenario === "fact rejected"
+                  ? "Synthetic unsupported fact"
+                  : "",
             presentation_issue: "",
             presentation_kind: "none",
             request_plan_ok: scenario !== "plan rejected",
-            request_coverage: [{ id: "q1", addressed: scenario !== "coverage rejected" }],
+            request_coverage: [
+              {
+                id: "q1",
+                addressed: ![
+                  "coverage rejected",
+                  "coverage with actionable reason rejected",
+                ].includes(scenario),
+              },
+            ],
           });
         }
         return respond({
           evidence_ok: true,
-          reason: "",
+          reason:
+            scenario === "positive evidence explanation"
+              ? "The supplied chart supports the answer and both date boundaries."
+              : "",
           presentation_issue: "",
           presentation_kind: "none",
           ...coverage(data.request_plan),
@@ -1628,4 +1652,10 @@ void test("captured internal reason cannot be displayed even if the reviewer wou
   assert.equal(writes, 2);
   assert.equal(reviews, 1);
   assert.doesNotMatch(reply, /checked capability/);
+});
+
+void test("a validated timing capability cannot be disabled by a contradictory duplicate flag", () => {
+  const parsed = parseSemanticDecision({ ...routing, intent: { ...intent, timing: false } }, value);
+  assert.equal(parsed.intent.timing, true);
+  assert.deepEqual(parsed.request_plan.parts, parts);
 });
