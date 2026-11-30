@@ -60,6 +60,19 @@ export async function openCalculationAnswer(
     env.ASTROFRIEND_CONVERSATION_MODEL ||
     env.VEDASTRO_DIRECT_MODEL;
   const run = async (name, args) => {
+    if (
+      name === "calculate_event_timing" &&
+      (!["marriage", "relationship", "career", "money", "property", "vehicle"].includes(
+        args.topic,
+      ) ||
+        (["vehicle", "property"].includes(args.topic) && args.event !== "purchase"))
+    ) {
+      return {
+        status: "unavailable",
+        reason:
+          "Invalid calculation arguments, not a missing timing window. Retry with a supported topic key: marriage, relationship, career, money, property, vehicle. For car/vehicle or property buying use topic vehicle/property and event purchase exactly.",
+      };
+    }
     const subject = args.subject;
     if (
       [

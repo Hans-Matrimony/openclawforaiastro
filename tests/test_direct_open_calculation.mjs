@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openCalculationFlow } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
+import {
+  openCalculationFlow,
+  removeRedundantTimingDisclaimer,
+} from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
+
+test("redundant timing suffix is removed without changing uncertainty or specific limitations", () => {
+  const base = "January se June 2027 tak ka samay behtar dikh raha hai.";
+  assert.equal(
+    removeRedundantTimingDisclaimer(
+      base + "\n\nYeh sambhavit avadhi hai, pakki joining date nahi.",
+    ),
+    base,
+  );
+  assert.equal(removeRedundantTimingDisclaimer(base + "\n\nGuarantee nahi."), base);
+  const specific = base + " Yeh aapki girlfriend ke lautne ki timing nahi batati.";
+  assert.equal(removeRedundantTimingDisclaimer(specific), specific);
+  assert.equal(
+    removeRedundantTimingDisclaimer("June 2027 mein job milegi. Guarantee nahi."),
+    "June 2027 mein job milegi. Guarantee nahi.",
+  );
+});
 const value = {
   query: "Could moving my workshop closer to home affect my plans?",
   history: [],

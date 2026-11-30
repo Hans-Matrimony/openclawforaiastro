@@ -42,6 +42,63 @@ const selected = (subject, extra = {}) => ({
 });
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
 
+test("car argument errors are retryable and corrected purchase reaches the real calculator", async () => {
+  let calls = 0,
+    readings = 0;
+  const result = await openCalculationAnswer(
+    { ...value, query: "main nayi car kab tak khareed paunga" },
+    {
+      env,
+      now: () => new Date("2026-11-30T10:00:00Z"),
+      makeTools: (options) =>
+        createTools({
+          ...options,
+          reading: async (name, args) => {
+            readings++;
+            return sourceReading(name, args, null, { rawSource: true });
+          },
+        }),
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        calls++;
+        if (calls <= 3) {
+          if (calls > 1) {
+            const error = JSON.parse(body.messages.at(-1).content);
+            assert.equal(error.status, "unavailable");
+            assert.match(error.reason, /Retry/);
+          }
+          const args =
+            calls === 1
+              ? { topic: "vehicle purchase", event: "buying a new car" }
+              : calls === 2
+                ? { topic: "vehicle", event: "vehicle purchase" }
+                : { topic: "vehicle", event: "purchase" };
+          const turn = selected("self", args);
+          turn.message.tool_calls[0].function.name = "calculate_event_timing";
+          return response(turn);
+        }
+        if (!body.response_format) {
+          const evidence = JSON.parse(body.messages.at(-1).content);
+          assert.equal(evidence.calculation_scope, "vehicle");
+          assert.ok(evidence.event_timing);
+          assert.ok(
+            !["unsupported_topic", "unsupported_event"].includes(evidence.event_timing.status),
+          );
+        }
+        return response(
+          choice(
+            body.response_format
+              ? '{"ok":true,"issues":[]}'
+              : "Here is the calculated car purchase period.",
+          ),
+        );
+      },
+    },
+  );
+  assert.equal(readings, 1);
+  assert.deepEqual(result.answer_reading_tools, ["calculate_event_timing"]);
+});
+
 for (const surface of ["app", "web", "whatsapp"]) {
   test(`${surface} calculates a relative's timing after an inline midnight form and confirmations`, async () => {
     let calls = 0,
