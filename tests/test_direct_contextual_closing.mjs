@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contextualClosing } from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
 import {
   concernFallback,
   companionConcern,
 } from "../extensions/reviewed-reading/direct/companion-concern.mjs";
+import { contextualClosing } from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
 
 void test("exhausted fee follow-ups retain the known concern and preserve the reading", async () => {
   const value = {

@@ -1,7 +1,7 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { contextualClosing } from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
+import test from "node:test";
 import { companionConcern } from "../extensions/reviewed-reading/direct/companion-concern.mjs";
+import { contextualClosing } from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
 import { formatDisplayReply } from "../extensions/reviewed-reading/direct/format-reply.mjs";
 
 const base =

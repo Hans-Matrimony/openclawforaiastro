@@ -1,5 +1,5 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 import { limitResponseLength } from "../extensions/reviewed-reading/direct/response-length.mjs";
 const count = (s) => s.trim().split(/\s+/u).length;
 

@@ -1,8 +1,8 @@
-import test from "node:test";
 import assert from "node:assert/strict";
-import { stressFollowup } from "../extensions/reviewed-reading/direct/stress-followup.mjs";
-import { contextualClosing } from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
+import test from "node:test";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
+import { contextualClosing } from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
+import { stressFollowup } from "../extensions/reviewed-reading/direct/stress-followup.mjs";
 
 const value = {
   query: "life main bahut tension hai kab khatam hogi",

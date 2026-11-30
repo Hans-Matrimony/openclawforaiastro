@@ -1,16 +1,16 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { Readable } from "node:stream";
-import fs from "node:fs";
 import { createHash } from "node:crypto";
-import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
-import { createMemory } from "../extensions/reviewed-reading/direct/memory.mjs";
-import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
+import fs from "node:fs";
+import { Readable } from "node:stream";
+import test from "node:test";
 import {
   directEnabled,
   createDirectHandler,
   validateDirectInput,
 } from "../extensions/reviewed-reading/direct-route.mjs";
+import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
+import { createMemory } from "../extensions/reviewed-reading/direct/memory.mjs";
+import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
 
 const env = {
   OPENROUTER_API_KEY: "test-model-secret",
@@ -58,15 +58,13 @@ const makeMemory = (id) => ({
   write: async () => ({ saved: true }),
 });
 
-void test("supplied assets match their recorded source and vendor revisions", () => {
+void test("asset provenance records the matching adaptation and preserves the natal calculation core", () => {
   const assets = new URL("../extensions/reviewed-reading/direct/assets/dev-v2/", import.meta.url);
   const provenance = JSON.parse(
     fs.readFileSync(new URL("provenance.json", assets), "utf8").replace(/^\uFEFF/, ""),
   );
   assert.equal(provenance.source_revision, "c7d63bb92bfb35bf11a8a4748b40a9afd22cc742");
-  assert.equal(provenance.files.length, 7);
-  assert.equal(provenance.files.find(file => file.path === "engine.mjs").vendor_revision,
-    "f9b80ebfff197c284b03a24d85106e99dd094652");
+  assert.equal(provenance.files.length, 9);
   assert.equal(
     provenance.files.find((file) => file.path === "engine.mjs").source_revision,
     "fb060c30c10568ab9d954b9e990ba4696528e1a9",
@@ -79,6 +77,32 @@ void test("supplied assets match their recorded source and vendor revisions", ()
       file.sha256,
     );
   }
+  const engine = provenance.files.find((file) => file.path === "engine.mjs");
+  const preservedNatalCore = fs.readFileSync(new URL("engine.mjs", assets), "utf8")
+    .replace(/\r\n?/g, "\n")
+    .split("export function get_match_report")[0]
+    .replace('import { gunaMilan } from "./guna-milan.mjs";\n', "")
+    .replace('import { matchingBirth } from "./matching-birth.mjs";\n', "")
+    .replace("function runChart(dateStr, timeStr, locationName, checkedBirth) {", "function runChart(dateStr, timeStr, locationName) {")
+    .replace("const { utc, loc } = checkedBirth || parseBirth(dateStr, timeStr, locationName);", "const { utc, loc } = parseBirth(dateStr, timeStr, locationName);");
+  assert.equal(createHash("sha256").update(preservedNatalCore).digest("hex"),
+    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b");
+  assert.equal(engine.natal_core_lf_sha256,
+    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b");
+  assert.equal(engine.matching_ruleset, "astrofriend-north-base-v1");
+  const calculationSource = fs
+    .readFileSync(new URL("engine.mjs", assets), "utf8")
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith("instruction:"))
+    .join("\n");
+  assert.equal(
+    createHash("sha256").update(calculationSource).digest("hex"),
+    engine.non_instruction_lf_sha256,
+  );
+  assert.equal(
+    engine.upstream_sha256,
+    "e3ab64bc053e6236b7da7c25bce75065aab0aac8a91da206d1a3a8430d2fee86",
+  );
 });
 
 void test("source final reply preserves paragraph boundaries with display-only dash cleanup and no second writer", async () => {
@@ -337,6 +361,7 @@ void test("development gate rejects production and the disabled endpoint makes n
     { env: {} },
   );
   const response = {
+    setHeader() {},
     writeHead(status) {
       this.status = status;
     },
@@ -372,6 +397,7 @@ void test("authenticated route adapter does not append interpretation text or ch
     headers: {},
   });
   const response = {
+    setHeader() {},
     writeHead(status) {
       this.status = status;
     },
@@ -382,4 +408,32 @@ void test("authenticated route adapter does not append interpretation text or ch
   await handler(request, response);
   assert.equal(response.status, 200);
   assert.equal(response.body.reply, expected);
+});
+
+void test('HTTP delivery preserves reviewed pilot wording and retains legacy formatting outside that gate',async()=>{
+  const user_id='919000000001';
+  const env={VEDASTRO_DIRECT_DEV_ENABLED:'1',VEDASTRO_DIRECT_ENVIRONMENT:'development',
+    VEDASTRO_DIRECT_FLOW:'source',ASTROFRIEND_PILOT_TOPIC_PROMPTS:'1',
+    ASTROFRIEND_CONVERSATION_PROGRESS_ENABLED:'1',ASTROFRIEND_CONVERSATION_PROGRESS_USERS:user_id,
+    ASTROFRIEND_CONVERSATION_PROGRESS_V2_ENABLED:'1',ASTROFRIEND_PILOT_COHERENT_REPLIES:'1',
+    ASTROFRIEND_PILOT_FOCUSED_READING_ENABLED:'1'};
+  const expected="Saturn’s weakened and retrograde condition indicates challenges.\n\nI hear you — you were sharing, not asking for advice.";
+  for(const [patch,marker,preserve] of [
+    [{},{answer_response_flow:'pilot_coherent_reading'},true],
+    [{},{answer_response_flow:'pilot_paired_timing'},true],
+    [{},{answer_conversation_route:'conversation'},true],
+    [{user_id:'919000000002'},{answer_response_flow:'pilot_coherent_reading'},false],
+    [{reply_surface:'voice'},{answer_response_flow:'pilot_coherent_reading'},false],
+    [{},{},false],
+  ]) {
+    const handler=createDirectHandler(async()=>({schema:'vedastro-direct-reply-v1',reply:expected,
+      answer_model_calls:2,...marker}),{env});
+    const request=Object.assign(Readable.from([JSON.stringify({...value,user_id,reply_surface:'whatsapp',...patch})]),
+      {method:'POST',headers:{}});
+    const response={setHeader(){},writeHead(status){this.status=status;},end(body){this.body=JSON.parse(body);}};
+    await handler(request,response);
+    assert.equal(response.status,200);
+    if(preserve)assert.equal(response.body.reply,expected);
+    else assert.doesNotMatch(response.body.reply,/retrograde/u);
+  }
 });

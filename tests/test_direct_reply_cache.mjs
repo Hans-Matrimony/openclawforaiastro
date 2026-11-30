@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createReplyCache } from "../extensions/reviewed-reading/direct/reply-cache.mjs";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
+import { createReplyCache } from "../extensions/reviewed-reading/direct/reply-cache.mjs";
 
 const body = {
   model: "test",

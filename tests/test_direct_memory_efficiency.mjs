@@ -1,5 +1,5 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 import { createMemory } from "../extensions/reviewed-reading/direct/memory.mjs";
 
 const env = { MEM0_URL: "https://memory.test", VEDASTRO_DIRECT_MEM0_DEV_HOST: "memory.test" };

@@ -1,8 +1,8 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
-import { createReplyCache } from "../extensions/reviewed-reading/direct/reply-cache.mjs";
 import { formatDisplayReply } from "../extensions/reviewed-reading/direct/format-reply.mjs";
+import { createReplyCache } from "../extensions/reviewed-reading/direct/reply-cache.mjs";
 
 const count = (text) => text.trim().split(/\s+/u).filter(Boolean).length;
 
@@ -21,7 +21,7 @@ void test("display removes only blocked whole words across all bubbles, preservi
     "Prashna chart mein 337 bindus hai, jo strong hai. Jupiter retrograde hai.\n\n1 BINDU; 2 Bindus; RETROGRADE, combust.\n\nBindu ko lekar kya soch rahe ho?";
   assert.equal(
     formatDisplayReply(raw),
-    "Prashna chart mein 337 hai, jo strong hai. Jupiter hai.\n\n1; 2;,.\n\nko lekar kya soch rahe ho?",
+    "Prashna chart mein 337 points hai, jo strong hai. Jupiter hai.\n\n1 point; 2 points;,.\n\npoint ko lekar kya soch rahe ho?",
   );
   assert.equal(
     formatDisplayReply("binduism retrograded precombustion 2027"),
@@ -57,7 +57,7 @@ void test("long structured responses remain intact", () => {
   }
 });
 
-void test("fresh and cached long answers obey the response ceiling while evidence and companion stay intact", async () => {
+void test("fresh and cached long answers retain dates, verdict and companion within the current response cap", async () => {
   const cache = createReplyCache();
   const evidence = "Saturn retrograde, 31 bindus and Mercury combust are raw tool evidence.";
   const first = "Career ka mauka 2029 mein hai. " + Array(40).fill("reason").join(" ") + ".";
@@ -114,13 +114,12 @@ void test("fresh and cached long answers obey the response ceiling while evidenc
   };
   for (const cached of [false, true]) {
     const result = await directAnswer(input, options);
-    const bubbles = result.reply.split("\n\n");
-    assert.deepEqual(bubbles.slice(1), [
-      "2029 to 2032 mein mauka hai.",
-      closing,
-    ]);
-    assert.equal(bubbles[0].replace(/\s+/g," "), first);
+    assert.deepEqual(
+      result.reply.split("\n\n").map((s) => s.replace(/\s+/g, " ").trim()),
+      [first, "2029 to 2032 mein mauka hai.", closing],
+    );
     assert.ok(count(result.reply) <= 100);
+    assert.match(result.reply, /2029 to 2032/);
     assert.equal(result.answer_cache_hits, cached ? 1 : 0);
     assert.equal(result.answer_model_calls, cached ? 2 : 3);
   }

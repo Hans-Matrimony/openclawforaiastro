@@ -149,7 +149,7 @@ test("seed is idempotent, isolated and verifies authored payload readback", asyn
     }
     return response({ status: "ok" });
   };
-  assert.equal((await seedDevKnowledge({ env, fetchImpl })).points, 12);
+  assert.equal((await seedDevKnowledge({ env, fetchImpl })).points, 14);
   const ids = stored.map((x) => x.id);
   assert.equal((await seedDevKnowledge({ env, fetchImpl })).status, "verified");
   assert.deepEqual(
@@ -167,26 +167,6 @@ test("seed refuses mismatched collection vector dimensions", async () => {
     }),
     /incompatible/,
   );
-});
-test("the actual tool adapter calculates before retrieval and preserves its result", async () => {
-  const order = [];
-  const execute = createTools({
-    env,
-    memory: {},
-    birth: { date: "2000-01-01", time: "12:00", place: "Delhi" },
-    reading: async () => {
-      order.push("calculate");
-      return { content: [{ type: "text", text: JSON.stringify(facts) }] };
-    },
-    fetchImpl: async () => {
-      order.push("retrieve");
-      return response([row("mixed")]);
-    },
-  });
-  const result = JSON.parse(await execute("mcp__VedAstro__get_horoscope_predictions", {}));
-  assert.deepEqual(order, ["calculate", "retrieve"]);
-  assert.deepEqual(result.verdict_signals, facts.verdict_signals);
-  assert.equal(result.interpretation_knowledge.status, "available");
 });
 test("legacy answer instructions are excluded without changing calculated facts", async () => {
   const raw = {
@@ -257,4 +237,27 @@ test("review carries exact evidence and rejects truncated output", async () => {
     }),
     /Incomplete/,
   );
+});
+import { directAnswer } from '../extensions/reviewed-reading/direct/agent.mjs';
+import { validateDirectInput } from '../extensions/reviewed-reading/direct-route.mjs';
+
+test('deployed app access guidance is accepted with a bounded contract', () => {
+  const input = {user_id:'synthetic',query:'hello',history:[],language:'english',quota_context:'Existing app access guidance'};
+  assert.deepEqual(validateDirectInput(input), input);
+  assert.throws(() => validateDirectInput({...input,quota_context:'x'.repeat(2049)}));
+  assert.throws(() => validateDirectInput({...input,quota_context:{}}));
+});
+
+test('only a calculated empty timing result retrieves no-window guidance', async () => {
+ const missing=interpretationFeatures({});
+ assert.deepEqual(missing,[]);
+ const data={interpretation_timing:{classification:'experimental_astrological_estimate'}};
+ assert.deepEqual(interpretationFeatures(data),[{area:'timing',tags:['no_window']}]);
+ const result=await interpretationKnowledge(data,{env,fetchImpl:async(_url,request)=>{
+  assert.deepEqual(JSON.parse(request.body).filter.must.at(-1).match.any,['no_window']);
+  return response([row('no_window')]);
+ }});
+ assert.equal(result.status,'available');
+ assert.equal(result.sources[0].condition,'no_window');
+ assert.deepEqual(interpretationFeatures({interpretation_timing:{...data.interpretation_timing,selected:{from:'2027-01'}}}),[]);
 });

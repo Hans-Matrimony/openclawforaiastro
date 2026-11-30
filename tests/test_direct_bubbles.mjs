@@ -1,5 +1,5 @@
-import test from "node:test";
 import assert from "node:assert/strict";
+import test from "node:test";
 import { readingContext } from "../extensions/reviewed-reading/direct/context.mjs";
 import { contextualClosing } from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
 import { formatReadingReply } from "../extensions/reviewed-reading/direct/format-reply.mjs";

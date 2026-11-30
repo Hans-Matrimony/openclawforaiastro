@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
+import { formatReadingReply } from "../extensions/reviewed-reading/direct/format-reply.mjs";
+import { appendFriendlyClosing } from "../extensions/reviewed-reading/direct/friendly-closing.mjs";
 import {
   asksForRemedy,
   remedySearchQuery,
   retrieveRemedies,
   normalizeRemedies,
 } from "../extensions/reviewed-reading/direct/remedies.mjs";
-import { formatReadingReply } from "../extensions/reviewed-reading/direct/format-reply.mjs";
-import { appendFriendlyClosing } from "../extensions/reviewed-reading/direct/friendly-closing.mjs";
 
 void test("simple remedy evidence excludes gemstone purchases and unrelated prediction fields", () => {
   const result = normalizeRemedies({

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { houseLordConflicts } from "../extensions/reviewed-reading/direct/house-evidence.mjs";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
+import { houseLordConflicts } from "../extensions/reviewed-reading/direct/house-evidence.mjs";
 
 const evidence = JSON.stringify({
   engine: "local-sweph-v2",
@@ -90,8 +90,8 @@ for (const fixed of [true, false]) {
     } else {
       const reply = (await run).reply;
       assert.doesNotMatch(reply, /lord Mars|Income improves/);
-      assert.match(reply, /could not be reconciled with the returned chart evidence/);
-      assert.match(reply, /did not include period data/);
+      assert.match(reply, /couldn't verify this answer/);
+      assert.doesNotMatch(reply, /Would you like me to explain/);
     }
     assert.equal(calls, 3);
   });
