@@ -440,7 +440,7 @@ export async function writeCoherentReading({
     }
     try {
       const instruction = `Write only one contextual closing question for the supplied completed astrology explanation.
-Return JSON only: {"follow_up":"one short question"}. Do not rewrite the explanation, add advice, repeat a recent question, invent circumstances or introduce another topic. Ask about one useful current detail or priority not already supplied.
+Return JSON only: {"follow_up":"one short question, optionally with a brief warm lead-in"}. Use the supplied companion persona naturally: gentle, attentive and personally engaged, with soft affection when welcomed. Avoid a clinical questionnaire, possessiveness, pet names without invitation, or claiming a real romantic relationship. Do not rewrite the explanation, add advice, repeat a recent question, invent circumstances or introduce another topic. Ask about one useful current detail or priority not already supplied.
 The current continuation_policy is continue, so follow_up must be nonempty. Earlier requests for quiet listening in the dialogue describe those earlier turns; use the current latest_request and current continuation_policy for this response.
 ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy: false })}\n${responseLanguageInstruction(value)}`;
       const context = JSON.stringify({ latest_request: value.query, dialogue: payload.dialogue,
@@ -463,6 +463,12 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             "closing",
           ),
         );
+      }
+      if (eventPrefix === "checked_timing" && closing?.follow_up?.trim() &&
+          continuationIssue(checked + "\n\n" + closing.follow_up.trim(), value, policy)) {
+        closing = JSON.parse(await generate(instruction +
+          "\nThe previous closing was invalid or repeated. Ask a different relevant current detail; do not paraphrase this rejected question: " +
+          JSON.stringify(closing.follow_up), context, "closing"));
       }
       if (
         closing &&
@@ -517,6 +523,23 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
   let feedback = "";
   let verifiedCandidate = null;
   let previousDraft = null;
+  // A single calculated timing goal already has a complete typed answer.
+  // Validate that rendering locally and spend the bounded model budget on the
+  // contextual closing, rather than repeatedly asking a writer to recalculate
+  // the same dates and factors. Unsupported goals/languages keep their writer.
+  const timingPart = requestPlan?.parts?.length === 1 ? requestPlan.parts[0] : null;
+  if (preferCheckedDraft && focused && timingPart?.capability === "event_timing" &&
+      timingPart.subject === "self" && timingPart.topic === plan.topic &&
+      packet.timing_estimate?.selected && plan.timing.status === "supplied_window" &&
+      !remedies.length && value.profile_update_status !== "saved" &&
+      ["english", "hindi", "hinglish"].includes(value.language)) {
+    const checkedTiming = focusedReadingFallback(plan, value, { requireCompleteReasons: true });
+    if (checkedTiming && checkedTiming.split(/\s+/u).length <= 125 &&
+        !focusedReplyIssue(checkedTiming, plan) && !validate(checkedTiming)) {
+      onEvent("checked_timing_rendered");
+      return repairClosing(checkedTiming, "checked_timing");
+    }
+  }
   const checkedDraft =
     preferCheckedDraft &&
     focused &&

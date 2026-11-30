@@ -653,7 +653,7 @@ export function focusedReadingFallback(plan, value, { requireCompleteReasons = f
           ? "Jupiter's transit"
           : lang === "hindi"
             ? "गुरु का गोचर"
-            : "Guru ka gochar",
+            : "Guru ke gochar",
       );
     }
     if (supportLabels.length) {

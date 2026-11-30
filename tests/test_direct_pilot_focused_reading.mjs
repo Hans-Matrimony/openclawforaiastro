@@ -8,6 +8,7 @@ import {directAnswer} from '../extensions/reviewed-reading/direct/agent.mjs';
 import {removeTimingBoilerplate} from '../extensions/reviewed-reading/direct/event-window-evidence.mjs';
 import {focusedReplyIssue,focusedReadingFallback,normalizeFocusedReadingLanguage,removeRepeatedChoiceLimit} from '../extensions/reviewed-reading/direct/focused-reading-delivery.mjs';
 import {specificReturnSubject} from '../extensions/reviewed-reading/direct/pilot-bubbles.mjs';
+import {calculateEventTiming} from '../extensions/reviewed-reading/direct/assets/dev-v2/event-timing.mjs';
 
 const env={OPENROUTER_API_KEY:'fixture',VEDASTRO_DIRECT_FLOW:'source',VEDASTRO_DIRECT_ENVIRONMENT:'development',
  VEDASTRO_DIRECT_REPLY_CACHE:'0',VEDASTRO_DIRECT_CONTEXTUAL_CLOSING:'1',ASTROFRIEND_PILOT_TOPIC_PROMPTS:'1',
@@ -17,6 +18,22 @@ const env={OPENROUTER_API_KEY:'fixture',VEDASTRO_DIRECT_FLOW:'source',VEDASTRO_D
 const value={user_id:'919000000001',reply_surface:'whatsapp',language:'english',user_gender:'male',
  birth:{date:'2001-01-03',time:'05:00',location_name:'Delhi'},history:[],query:'When will my career settle?'};
 const now=new Date('2026-11-26T06:00:00Z');
+test('complete calculated timing uses only closing generation and review, preserving every typed reason',async()=>{
+ const input={...value,query:'When might I get married?',language:'english'};
+ const row=JSON.parse(get_horoscope_predictions({birth_date:'12/4/1989',birth_time:'09:20',location_name:'Delhi'}).content[0].text);
+ const timing=calculateEventTiming(row,{topic:'marriage',asOf:now});
+ const packet=coherentEvidencePacket([JSON.stringify({...row,event_timing:timing,event_windows:timing.windows})],'marriage',{focused:true,eventTiming:true});
+ assert.ok(packet.timing_estimate?.selected);
+ const requestPlan={response_mode:'open',parts:[{id:'q1',subject:'self',topic:'marriage',capability:'event_timing',question:input.query}]};
+ const stages=[];
+ const reply=await writeCoherentReading({value:input,subject:input.query,packet,focused:true,continueConversation:true,requestPlan,preferCheckedDraft:true,timingRequested:true,
+  generate:async(system,data,stage)=>{stages.push(stage);assert.ok(['closing','closing_review'].includes(stage));
+   return JSON.stringify(stage==='closing'?{follow_up:'Are you currently considering someone?'}:{evidence_ok:true,reason:'',presentation_issue:''});
+  },validate:()=>null,fallback:'safe'});
+ assert.deepEqual(stages,['closing','closing_review']);
+ const body=focusedReadingFallback(buildReadingPlan(input,input.query,packet,[],{timingRequested:true}),input,{requireCompleteReasons:true});
+ assert.equal(reply,body+'\n\nAre you currently considering someone?');
+});
 test('a review-rejected repeated closing repairs only the closing, preserving the checked body',async()=>{
  const input={...value,query:'How are my career prospects?'};
  const packet={topic:'career',assessment:{trend:'NEGATIVE',favorable:[{kind:'house_strength',house:10,strength:'strong'}],adverse:['Saturn retrograde']},event_windows:[]};

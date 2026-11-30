@@ -194,7 +194,7 @@ export async function interpretTurn(
             ? semanticRoutingInstruction +
               "\n" +
               explanationInstruction +
-              "\nFor a brief explain_previous meaning request, use one plain sentence conveying the earlier statement's actual point. Do not append a generic certainty warning. For a detailed explanation or an explicit certainty question, follow the user's requested detail instead."
+              "\nFor a brief explain_previous meaning request, convey the earlier statement's actual point in plain language. When it mentions both obstacles and a possible opportunity, explain both together; neither cancels the other. Attribute the interpretation to what you previously said, retaining its dates and possibility, without listing the planets again. Do not append a generic certainty warning. For a detailed explanation or an explicit certainty question, follow the user's requested detail instead."
             : "") +
           conversationProgressInstruction +
           personaInstruction(value) +
@@ -539,6 +539,7 @@ export async function interpretTurn(
             (semanticRouting
               ? "\nAlso check the candidate intent and route against the current user request. Reject a borrowed previous topic, wrong person, an ignored personal reading request, a false missing-profile claim or a forecast disguised as advice. A reported bereavement is not a death prediction. A practical question must not become astrology merely because its words mention career, love or a house.\n" +
                 explanationInstruction
+                + "\nFor previous_reply coverage, judge whether the meaning of the previous_statement is faithfully explained, not whether a fresh chart reading was performed. A brief attributed paraphrase can omit planet names and technical reasons. A statement containing both obstacles and an opportunity may be explained as a possible opportunity with difficulties; do not reject that combination as contradictory. Reject a changed outcome, dates, certainty or invented personal fact, not ordinary concise paraphrasing."
               : "") +
             (candidate.request_plan
               ? "\nThe response schema requires status, issues, request_plan_ok and request_coverage together. Do not omit coverage even when rejecting. Only natal_outlook, chart_factors, event_timing, current_transits and matching parts call for checked_reading. An unavailable part needs an honest direct limitation in conversation, not an unsupported chart handoff. No available tool establishes love-versus-arranged marriage or a particular person's marriage decision; a concise clear limitation for that question is valid useful progress, without a forced follow-up.\n" +
