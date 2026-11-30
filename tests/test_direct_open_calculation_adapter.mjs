@@ -493,3 +493,64 @@ test("provider errors do not enter the legacy unreviewed path", async () => {
   );
   assert.equal(calls, 1);
 });
+
+for (const mode of ["app", "web", "whatsapp", "invented", "assistant"]) {
+  test(`split birth answers retain provenance and calculate: ${mode}`, async () => {
+    let calls = 0,
+      readings = 0;
+    const valid = !["invented", "assistant"].includes(mode);
+    const history = [
+      { role: "user", text: "Mere bete ki shaadi kab hogi?" },
+      { role: "user", text: "Uski date 3 January 2002 hai" },
+      { role: "assistant", text: "Time aur birthplace?" },
+      { role: mode === "assistant" ? "assistant" : "user", text: "Delhi mein hua tha" },
+      { role: "user", text: "3:00 AM" },
+      { role: "assistant", text: "Please repeat the details" },
+    ];
+    const result = await openCalculationAnswer(
+      { ...value, history, query: "3:00 AM tha, ab batao", reply_surface: valid ? mode : "app" },
+      {
+        env,
+        makeTools: (options) =>
+          createTools({
+            ...options,
+            reading: async (name, args) => {
+              readings++;
+              assert.equal(args.location_name, "Delhi");
+              assert.equal(args.birth_time, "3:00 AM");
+              assert.equal(args.birth_date, "3/1/2002");
+              return sourceReading(name, args, null, { rawSource: true });
+            },
+          }),
+        fetchImpl: async (url, options) => {
+          const body = JSON.parse(options.body);
+          if (++calls === 1) {
+            const turn = selected("other", {
+              topic: "marriage",
+              event: "marriage",
+              birth_fields: {
+                date: { message_index: 1, text: "3 January 2002" },
+                time: { message_index: 6, text: "3:00 AM" },
+                place: { message_index: 3, text: mode === "invented" ? "Jaipur" : "Delhi" },
+              },
+            });
+            turn.message.tool_calls[0].function.name = "calculate_event_timing";
+            return response(turn);
+          }
+          if (!body.response_format) {
+            const evidence = JSON.parse(body.messages.at(-1).content);
+            assert.equal(evidence.status === "unavailable", !valid);
+            if (valid) {
+              assert.ok(evidence.event_timing);
+            }
+          }
+          return response(
+            choice(body.response_format ? '{"ok":true,"issues":[]}' : "Here is the answer."),
+          );
+        },
+      },
+    );
+    assert.equal(readings, valid ? 1 : 0);
+    assert.ok(result.reply);
+  });
+}

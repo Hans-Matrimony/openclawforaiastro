@@ -93,6 +93,7 @@ export async function openCalculationAnswer(
     let proof = value.query;
     if (
       subject === "other" &&
+      args.birth_fields === undefined &&
       Number.isInteger(args.birth_message_index) &&
       args.birth_message_index >= 0
     ) {
@@ -121,6 +122,34 @@ export async function openCalculationAnswer(
         proof = args.birth_form_text;
       }
       proof = matchingFormText(proof);
+    }
+    if (subject === "other" && args.birth_fields !== undefined) {
+      const fields = ["date", "time", "place"].map((field) => {
+        const selected = args.birth_fields?.[field];
+        const source =
+          selected?.message_index === -1 ||
+          selected?.message_index === (value.history ?? []).slice(-20).length
+            ? { role: "user", text: value.query }
+            : Number.isInteger(selected?.message_index) && selected.message_index >= 0
+              ? (value.history ?? []).slice(-20)[selected.message_index]
+              : null;
+        if (
+          source?.role !== "user" ||
+          typeof selected?.text !== "string" ||
+          !selected.text.trim() ||
+          /[\r\n;]/.test(selected.text) ||
+          !source.text.includes(selected.text) ||
+          /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(
+            source.text,
+          )
+        ) {
+          throw Object.assign(Error("Birth field must be copied from a user answer"), {
+            code: "birth_details_required",
+          });
+        }
+        return selected.text.trim();
+      });
+      proof = matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`);
     }
     const birth = subject === "other" ? confirmedFormBirth(proof) : value.birth;
     if (subject && !birthKey(birth)) {
