@@ -98,6 +98,32 @@ const respond = (content) =>
     }),
   );
 
+test('a current general relationship timing request is not blocked by an earlier girlfriend-return question',async()=>{
+ const query='Sirf relationship ke liye supportive period batao, kisi ki choice ki prediction nahi.';
+ const part={id:'q1',question:query,topic:'relationship',subject:'self',capability:'event_timing',event:'none'};
+ let calculated=false;
+ const result=await directAnswer({...value,query,language:'hinglish',history:[
+  {role:'user',text:'Meri girlfriend kab tak wapas ayegi?'},
+  {role:'assistant',text:'Unka faisla chart se tay nahi hota.'},
+ ]},{env,now:()=>now,makeMemory:()=>({read:async()=>[],write:async()=>assert.fail('No writes')}),
+ makeTools:()=>async()=>raw,
+ fetchImpl:async(_,options)=>{
+  const body=JSON.parse(options.body),payload=JSON.parse(body.messages.at(-1).content);
+  if(body.messages[0].content.startsWith('You interpret the latest utterance'))
+   return respond({route:'checked_reading',reply:'',intent:{...intent,topic:'relationship',history_index:0,response_language:'hinglish'},request_plan:{context_mode:'follow_up',response_mode:'open',parts:[part]}});
+  if(payload.proposed)return respond({evidence_ok:true,reason:'',presentation_issue:'',presentation_kind:'none',request_plan_ok:true,request_coverage:[{id:'q1',addressed:true}]});
+  assert.equal(payload.checked_evidence.scope,'natal_outlook');
+  assert.ok(payload.checked_evidence.timing_estimate.selected);
+  calculated=true;
+  const reply=focusedReadingFallback(payload.reading_plan,{...value,query,language:'hinglish'});
+  const [answer,...rest]=reply.split('\n\n');
+  return respond({answer,reason:rest.join('\n\n'),remedy:'',follow_up:''});
+ }});
+ assert.equal(calculated,true);
+ assert.ok(result.answer_validation.some(v=>v==='pilot_event_timing_estimated_windows'));
+ assert.match(result.reply,/2026|2027/u);
+});
+
 void test("strict provider schema preserves question parts and parser binds original text without expanding trusted birth data", () => {
   assert.ok(semanticResponseFormat.json_schema.schema.required.includes("request_plan"));
   const parsed = parseSemanticDecision(routing, value);

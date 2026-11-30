@@ -1,3 +1,4 @@
+import { sourceHouseRuler } from "./house-evidence.mjs";
 // Only calculated fields are evidence. Exclude tool instructions, profile
 // identifiers and topic forecasts from an open-ended chart-factor question.
 export function chartFactorEvidence(results) {
@@ -11,6 +12,8 @@ export function chartFactorEvidence(results) {
       const chart = row.birth_chart;
       if (!chart?.ascendant || !Array.isArray(chart.planets) || !chart.planets.length) continue;
       packets.push({
+        chart_type: "Rasi/D1",
+        house_rulers: Object.fromEntries(Array.from({length:12},(_,i)=>[i+1,sourceHouseRuler(chart,i+1)]).filter(([,lord])=>lord)),
         ascendant: chart.ascendant,
         planets: chart.planets,
         house_strengths: chart.ashtakavarga_house_bindus ?? {},

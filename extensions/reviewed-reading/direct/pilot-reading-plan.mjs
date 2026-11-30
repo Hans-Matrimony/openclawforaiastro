@@ -79,6 +79,7 @@ export function buildReadingPlan(
             period_roles: periodRoles,
             ...(basis.property ? { property_basis: basis.property } : {}),
             ...(basis.vehicle ? { vehicle_basis: basis.vehicle } : {}),
+            ...(basis.career ? { career_basis: basis.career, period_link: basis.period_link } : {}),
           }
         : {}),
     },

@@ -1237,8 +1237,12 @@ export async function directAnswer(
     if (!coherentFlow || !readingTools.has("get_horoscope_predictions")) {
       return null;
     }
+    const currentTimingPart = semanticIntent?.scope === "natal"
+      ? pilotTurn?.decision?.request_plan?.parts.find(part=>part.capability === "event_timing" && part.subject === "self")
+      : null;
+    const packetQuestion = currentTimingPart?.question || coherentSubject;
     let packet = coherentEvidencePacket(chartResults, readingOptions.topic, {
-      question: coherentSubject,
+      question: packetQuestion,
       focused: focusedPilot,
     });
     const factorPlan = pilotTurn?.decision?.request_plan?.parts.some(
@@ -1303,7 +1307,8 @@ export async function directAnswer(
       env.ASTROFRIEND_PILOT_EVENT_TIMING_ENABLED === "1" &&
       packet.scope !== "person_choice" &&
       packet.topic !== "overview" &&
-      (asksForTiming(activeQuestion, { exactDateRequests: focusedPilot }) ||
+      (semanticIntent?.timing === true ||
+        asksForTiming(activeQuestion, { exactDateRequests: focusedPilot }) ||
         pairedPropertyTiming ||
         verifyFollowupWindow)
     ) {
@@ -1334,7 +1339,7 @@ export async function directAnswer(
             event_windows: timing.windows,
           });
           packet = coherentEvidencePacket(chartResults, readingOptions.topic, {
-            question: coherentSubject,
+            question: packetQuestion,
             focused: focusedPilot,
           });
           validation.push("pilot_event_timing_" + timing.status);
@@ -1366,7 +1371,7 @@ export async function directAnswer(
     );
     const reply = await writeCoherentReading({
       value,
-      subject: coherentSubject,
+      subject: packetQuestion,
       packet,
       facts: context.memoryFacts,
       focused: focusedPilot,

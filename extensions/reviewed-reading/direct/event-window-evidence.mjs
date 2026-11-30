@@ -7,12 +7,14 @@ const validDate=text=>/^\d{4}-\d{2}-\d{2}$/u.test(text??'')&&Number.isFinite(Dat
 // tools and untyped schedules retain their existing checks and scope.
 export function projectedTiming(row,topic) {
  const timing=row?.event_timing;
- if(timing?.schema!=='astrology-timing-estimate-v1'||timing.method!=='pilot-dasha-jupiter-transit-v1'||
+ if(timing?.schema!=='astrology-timing-estimate-v1'||!['pilot-dasha-jupiter-transit-v1','pilot-dasha-divisional-jupiter-v2'].includes(timing.method)||
    timing.topic!==topic||timing.classification!=='experimental_astrological_estimate'||timing.precision!=='month'||
    !validDate(timing.as_of)||!validDate(timing.horizon?.to))return null;
  const windows=(timing.windows??[]).filter(window=>window.topic===topic&&window.estimated===true&&window.precision==='month'&&
   validDate(window.from)&&validDate(window.to)&&window.from>=timing.as_of&&window.to>=window.from&&window.to<=timing.horizon.to&&
   Array.isArray(window.basis?.transit?.activated_houses)&&window.basis.transit.activated_houses.length>0&&window.basis?.minor?.lord&&
+  (window.basis.period_link!=='rasi-major-divisional-minor'||(window.basis.major?.relevant===true&&
+   [topic==='career'&&window.basis.career?.method==='parasara-dasamsa-v1'?window.basis.career.minor:topic==='vehicle'?window.basis.vehicle?.d16?.minor:topic==='property'?window.basis.property?.d4?.minor:null].some(p=>p?.owns_houses?.length>0||p?.occupies_houses?.length>0)))&&
   (topic!=='vehicle'||(window.basis.transit.activated_houses.includes(4)&&window.basis.vehicle?.method==='rasi-fourth-d16-v1'&&
    window.basis.vehicle.event==='vehicle_purchase'&&
    (window.basis.vehicle.rasi_fourth_link?.major===true||window.basis.vehicle.rasi_fourth_link?.minor===true)&&
@@ -27,6 +29,7 @@ export function projectedTiming(row,topic) {
  const selected=windows.sort((a,b)=>a.from.localeCompare(b.from))[0];
  return {method:timing.method,status:timing.status,as_of:timing.as_of,precision:'month',
   classification:timing.classification,horizon:timing.horizon,
+  ...(timing.coverage?.schema==='timing-coverage-v1'?{calculation_coverage:timing.coverage}:{}),
   // A future-window reply does not need today's period inventory. Keeping
   // unrelated current periods here made reviewers demand irrelevant detail.
   ...(!selected&&timing.current_period_basis?{current_period_basis:timing.current_period_basis}:{}),

@@ -37,7 +37,7 @@ export async function plannedEvidence(
   if (
     timingEnabled &&
     !calculate &&
-    requestPlan.parts.some((part) => part.capability === "event_timing")
+    requestPlan.parts.some((part) => part.capability === "event_timing" || (part.topic === "career" && part.capability === "chart_factors"))
   ) {
     try {
       // Keep native ephemeris loading inside the established asynchronous path.
@@ -76,6 +76,14 @@ export async function plannedEvidence(
     }
     if (part.subject === "self" && part.capability === "chart_factors") {
       const packet = chartFactorEvidence(chartResults);
+      if(packet && part.topic === "career" && calculate) {
+        const contexts=chartResults.map(text=>{try{return calculate(JSON.parse(text),{topic:"career",asOf:now,horizonMonths:1});}catch{return null;}});
+        const context=contexts.find(row=>row?.current_period_basis?.career);
+        if(context) {
+          packet.divisional_charts={D10:context.current_period_basis.career};
+          packet.active_periods=context.calculated_active_periods;
+        }
+      }
       return packet
         ? {
             ...entry,
@@ -83,6 +91,8 @@ export async function plannedEvidence(
             checked_evidence: packet,
             interpretation_limits: [
               "Calculated natal factors and active period labels support qualified traditional interpretation only.",
+              "house_rulers gives ownership; a planet occupying a house need not rule it. Keep each planet placement in a separate unambiguous clause if discussing different houses. Do not combine their conditions under one house label.",
+              "ascendant, planets and house_strengths are Rasi/D1 only: never relabel them as D10. Only divisional_charts.D10 supplies D10 evidence; it supplies period links, not house-strength scores. Use active_periods from this packet for current dasha boundaries.",
               "No event timing, legal outcome, medical outcome, consent or another person's decision is established by these fields.",
               "Keep the original question; explain relevant supplied factors and limit only its unsupported conclusion. Do not replace it with a broad overview.",
             ],

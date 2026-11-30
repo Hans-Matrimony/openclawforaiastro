@@ -1,10 +1,11 @@
+import {careerDivisionalChart,careerPeriodContext} from './career-timing.mjs';
 import sweph from 'sweph';
 import {DAY_MS,timingPeriods,monthHorizon} from '../../timing-periods.mjs';
 import {indiaToday} from '../../past-prediction.mjs';
 import {propertyDivisionalChart,propertyPeriodBasis} from './property-timing.mjs';
 import {vehicleDivisionalChart,vehiclePeriodBasis} from './vehicle-timing.mjs';
 
-export const EVENT_TIMING_METHOD='pilot-dasha-jupiter-transit-v1';
+export const EVENT_TIMING_METHOD='pilot-dasha-divisional-jupiter-v2';
 const SIGNS=['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
 const LORDS=['Mars','Venus','Mercury','Moon','Sun','Mercury','Venus','Mars','Jupiter','Saturn','Saturn','Jupiter'];
 // Explicit product rules, not calibrated outcome probabilities. Houses and
@@ -76,9 +77,9 @@ function dailyTransit(date,natal,rule) {
  return {jupiter_house:jupiter,activated_houses:activated,saturn_house:saturn,saturn_pressure_houses:pressured};
 }
 
-export function calculateEventTiming(row,{topic,propertyEvent='purchase',vehicleEvent='purchase',asOf=new Date(),horizonMonths=60,transits=dailyTransit}={}) {
+export function calculateEventTiming(row,{topic,propertyEvent='purchase',vehicleEvent='purchase',asOf=new Date(),horizonMonths=60,transits=dailyTransit,allowDivisionalLinks=false}={}) {
  const checked=new Date(asOf);
- const result={schema:'astrology-timing-estimate-v1',method:EVENT_TIMING_METHOD,topic,
+ const result={schema:'astrology-timing-estimate-v1',method:allowDivisionalLinks?EVENT_TIMING_METHOD:'pilot-dasha-jupiter-transit-v1',topic,
   classification:'experimental_astrological_estimate',precision:'month',as_of:Number.isFinite(+checked)?indiaToday(checked):null,
   status:'unavailable',windows:[],limits:'Estimated astrological periods, not guaranteed event dates or calibrated probabilities.'};
  const rule=TOPICS[topic];
@@ -97,6 +98,14 @@ export function calculateEventTiming(row,{topic,propertyEvent='purchase',vehicle
    const ids={Sun:C.SE_SUN,Moon:C.SE_MOON,Mercury:C.SE_MERCURY,Venus:C.SE_VENUS,Mars:C.SE_MARS,Jupiter:C.SE_JUPITER,Saturn:C.SE_SATURN,Rahu:C.SE_TRUE_NODE};
    return name==='Ketu'?(longitude(natal.birth,C.SE_TRUE_NODE)+180)%360:longitude(natal.birth,ids[name]);
   }):null;
+  // Additional divisional context must not discard otherwise valid Rasi timing.
+  let careerChart=null,careerContextError=null;
+  if(topic==='career')try {
+   careerChart=careerDivisionalChart(natal,name=>{
+    const ids={Sun:C.SE_SUN,Moon:C.SE_MOON,Mercury:C.SE_MERCURY,Venus:C.SE_VENUS,Mars:C.SE_MARS,Jupiter:C.SE_JUPITER,Saturn:C.SE_SATURN,Rahu:C.SE_TRUE_NODE};
+    return name==='Ketu'?(longitude(natal.birth,C.SE_TRUE_NODE)+180)%360:longitude(natal.birth,ids[name]);
+   });
+  } catch(error) {careerContextError=error.message;}
   const current=periods.find(period=>period.start<=+checked&&period.end>+checked);
   if(!current)throw Error('Current timing period unavailable');
   // Do not mix a corrected timing calendar with conflicting legacy period
@@ -105,10 +114,19 @@ export function calculateEventTiming(row,{topic,propertyEvent='purchase',vehicle
    throw Error('Current period evidence conflicts with the timing calendar');
   result.horizon={from:iso(start),to:iso(end)};
   result.astronomy={ayanamsa:'LAHIRI',ephemeris:'MOSEPH',sampling_days:1,dasha_year_days:365.25};
+  result.calculated_active_periods={major:{lord:current.major,from:iso(current.major_start),to:iso(current.major_end)},minor:{lord:current.minor,from:iso(current.start),to:iso(current.end)}};
   result.current_period_basis={major:relevance(current.major,natal,rule),minor:relevance(current.minor,natal,rule)};
+  if(careerChart)result.current_period_basis.career=careerPeriodContext(careerChart,current.major,current.minor,relevance,rule);
+  if(careerContextError)result.additional_context={career:{status:'unavailable',reason:careerContextError}};
+  const coverage={schema:'timing-coverage-v1',sampled_days:0,missing_period_days:0,
+   no_topic_period_link_days:0,age_excluded_days:0,divisional_link_excluded_days:0,
+   no_jupiter_activation_days:0,candidate_days:0,short_intervals:0,accepted_intervals:0,
+   minimum_interval_days:28,interpretation:'Selection-rule coverage only; exclusions are not evidence that the event cannot happen.'};
+  result.coverage=coverage;
   const windows=[];let open=null;
-  const close=()=>{if(open&&open.end-open.start>=28*DAY_MS)windows.push(open);open=null;};
+  const close=()=>{if(open){if(open.end-open.start>=28*DAY_MS){windows.push(open);coverage.accepted_intervals++;}else coverage.short_intervals++;}open=null;};
   for(let day=start;day<end;day+=DAY_MS) {
+   coverage.sampled_days++;
    const period=periods.find(p=>p.start<=day+DAY_MS/2&&p.end>day+DAY_MS/2);
    const minor=period&&relevance(period.minor,natal,rule);
    const major=period&&relevance(period.major,natal,rule);
@@ -116,24 +134,37 @@ export function calculateEventTiming(row,{topic,propertyEvent='purchase',vehicle
    // A pressure-only minor lord does not become favorable by starting. A
    // relevant major lord AND a calculated Jupiter activation are required
    // before treating that combination as a mixed opportunity window.
-   const linked=minor&&(minor.relevant||(minor.aspects_houses.length>0&&major.relevant&&!major.adverse_natal_condition));
+   const career=careerChart&&period?careerPeriodContext(careerChart,period.major,period.minor,relevance,rule):null;
+   const divisionalMinor=career?.minor??property?.basis?.[topic==='vehicle'?'d16':'d4']?.minor;
+   // Additional product rule: an explicit occupied/owned topic house in the
+   // divisional minor period can corroborate a linked Rasi major period.
+   // It does not turn an unlinked Rasi minor lord into natal support.
+   const divisionalLinked=allowDivisionalLinks&&major?.relevant===true&&divisionalMinor&&
+    (divisionalMinor.owns_houses.length>0||divisionalMinor.occupies_houses.length>0);
+   const linked=divisionalLinked||minor&&(minor.relevant||(minor.aspects_houses.length>0&&major.relevant&&!major.adverse_natal_condition));
    const marriageAge=topic==='marriage'&&day<+new Date(Date.UTC(natal.birth.getUTCFullYear()+18,natal.birth.getUTCMonth(),natal.birth.getUTCDate()));
-   if(!period||!linked||marriageAge||(property&&!property.eligible)){close();continue;}
+   if(!period){coverage.missing_period_days++;close();continue;}
+   if(!linked){coverage.no_topic_period_link_days++;close();continue;}
+   if(marriageAge){coverage.age_excluded_days++;close();continue;}
+   if(property&&!property.eligible){coverage.divisional_link_excluded_days++;close();continue;}
    const transit=transits(new Date(day+DAY_MS/2),natal,rule);
-   if(!transit.activated_houses.length){close();continue;}
+   if(!transit.activated_houses.length){coverage.no_jupiter_activation_days++;close();continue;}
+   coverage.candidate_days++;
    const signature=JSON.stringify([period.major,period.minor,transit.jupiter_house,transit.activated_houses,transit.saturn_pressure_houses]);
    if(open?.signature!==signature) {
     close();const {saturn_house,...stableTransit}=transit;
-    open={start:day,end:day+DAY_MS,signature,major,minor,...(property?{property:property.basis}:{}),transit:{...stableTransit,saturn_houses:[saturn_house]}};
+    open={start:day,end:day+DAY_MS,signature,major,minor,...(career?{career}:{}),period_link:divisionalLinked?'rasi-major-divisional-minor':'rasi-period',...(property?{property:property.basis}:{}),transit:{...stableTransit,saturn_houses:[saturn_house]}};
    } else {open.end=day+DAY_MS;if(!open.transit.saturn_houses.includes(transit.saturn_house))open.transit.saturn_houses.push(transit.saturn_house);}
   }
   close();
   result.windows=windows.slice(0,3).map(window=>({
    topic,from:iso(window.start),to:iso(window.end-DAY_MS),precision:'month',estimated:true,
-   basis:{major:window.major,minor:window.minor,transit:window.transit,...(window.property?{[topic==='vehicle'?'vehicle':'property']:window.property}:{})},
+   basis:{major:window.major,minor:window.minor,transit:window.transit,period_link:window.period_link,...(window.career?{career:window.career}:{}),...(window.property?{[topic==='vehicle'?'vehicle':'property']:window.property}:{})},
    qualification:'An astrologically supportive opportunity period; the event and its exact date are not established.',
   }));
   result.status=result.windows.length?'estimated_windows':'no_qualifying_window';
+  if(!result.windows.length&&!allowDivisionalLinks&&(careerChart||propertyChart))
+   return calculateEventTiming(row,{topic,propertyEvent,vehicleEvent,asOf:checked,horizonMonths,transits,allowDivisionalLinks:true});
   return result;
  } catch(error) {return {...result,reason:error.message};}
 }
