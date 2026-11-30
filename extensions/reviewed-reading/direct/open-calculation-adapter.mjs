@@ -2,6 +2,7 @@ import { birthKey, confirmedFormBirth } from "./birth-evidence.mjs";
 import { chartFactorEvidence } from "./chart-factor-evidence.mjs";
 import { ignoresMemory } from "./context.mjs";
 import { projectedTiming } from "./event-window-evidence.mjs";
+import { matchingFormText } from "./matching-text.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
@@ -89,6 +90,11 @@ export async function openCalculationAnswer(
         });
       }
       proof = message.text;
+    }
+    // Preserve user provenance while accepting ordinary comma-separated forms.
+    // Both this boundary and createTools must receive the same normalized proof.
+    if (subject === "other") {
+      proof = matchingFormText(proof);
     }
     const birth = subject === "other" ? confirmedFormBirth(proof) : value.birth;
     if (subject && !birthKey(birth)) {

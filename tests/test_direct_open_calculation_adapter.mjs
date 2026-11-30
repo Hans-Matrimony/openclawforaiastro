@@ -43,6 +43,68 @@ const selected = (subject, extra = {}) => ({
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
 
 for (const surface of ["app", "web", "whatsapp"]) {
+  test(`${surface} calculates a relative's timing after an inline midnight form and confirmations`, async () => {
+    let calls = 0,
+      readings = 0;
+    const history = [
+      { role: "user", text: "mere bete ki shaadi kb hogi" },
+      { role: "assistant", text: "Please share his birth details." },
+      { role: "user", text: "16-02-2001, 12:00am, Ghaziabad,Uttar Pradesh" },
+      { role: "assistant", text: "Was that midnight at the start of 16 February?" },
+      { role: "user", text: "midnight" },
+      { role: "assistant", text: "Please confirm the date boundary." },
+      { role: "user", text: "16 feb shuru hote hi tha" },
+      { role: "assistant", text: "Understood." },
+    ];
+    const result = await openCalculationAnswer(
+      { ...value, reply_surface: surface, query: "haa ab batao", history },
+      {
+        env,
+        now: () => new Date("2026-11-30T10:00:00Z"),
+        makeTools: (options) =>
+          createTools({
+            ...options,
+            reading: async (name, args) => {
+              readings++;
+              assert.equal(args.birth_date, "16-02-2001");
+              assert.equal(args.birth_time, "12:00am");
+              assert.equal(args.location_name, "Ghaziabad,Uttar Pradesh");
+              return sourceReading(name, args, null, { rawSource: true });
+            },
+          }),
+        fetchImpl: async (url, options) => {
+          const body = JSON.parse(options.body);
+          if (++calls === 1) {
+            const turn = selected("other", {
+              birth_message_index: 2,
+              topic: "marriage",
+              event: "marriage",
+            });
+            turn.message.tool_calls[0].function.name = "calculate_event_timing";
+            return response(turn);
+          }
+          if (!body.response_format) {
+            const evidence = JSON.parse(body.messages.at(-1).content);
+            assert.equal(evidence.subject, "other");
+            assert.ok(evidence.event_timing);
+            assert.notEqual(evidence.status, "unavailable");
+          }
+          return response(
+            choice(
+              body.response_format
+                ? '{"ok":true,"issues":[]}'
+                : "Here is your son's calculated marriage outlook.",
+            ),
+          );
+        },
+      },
+    );
+    assert.equal(readings, 1);
+    assert.deepEqual(result.answer_reading_tools, ["calculate_event_timing"]);
+  });
+}
+
+for (const surface of ["app", "web", "whatsapp"]) {
   test(`${surface} bypasses legacy routing, preserves history, quotes and memory without writing`, async () => {
     let count = 0;
     const result = await directAnswer(
