@@ -42,7 +42,7 @@ const selected = (subject, extra = {}) => ({
 });
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
 
-for (const surface of ["app", "web", "whatsapp"])
+for (const surface of ["app", "web", "whatsapp"]) {
   test(`${surface} bypasses legacy routing, preserves history, quotes and memory without writing`, async () => {
     let count = 0;
     const result = await directAnswer(
@@ -78,6 +78,7 @@ for (const surface of ["app", "web", "whatsapp"])
     assert.equal(count, 2);
     assert.equal(result.answer_response_flow, "open_calculation");
   });
+}
 
 test("self calculations pin authenticated birth instead of model supplied replacements", async () => {
   let calls = 0,
@@ -97,7 +98,7 @@ test("self calculations pin authenticated birth instead of model supplied replac
       }),
     fetchImpl: async (url, options) => {
       const body = JSON.parse(options.body);
-      if (++calls === 1)
+      if (++calls === 1) {
         return response(
           selected("self", {
             birth_date: "2000-01-01",
@@ -105,6 +106,7 @@ test("self calculations pin authenticated birth instead of model supplied replac
             location_name: "Delhi, India",
           }),
         );
+      }
       if (!body.response_format) {
         assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
         assert.ok(!body.messages.at(-1).content.includes("Do not generate the companion"));
@@ -140,7 +142,9 @@ test("another person can use their user-authored earlier birth form without borr
         }),
       fetchImpl: async (url, options) => {
         const body = JSON.parse(options.body);
-        if (++calls === 1) return response(selected("other", { birth_message_index: 0 }));
+        if (++calls === 1) {
+          return response(selected("other", { birth_message_index: 0 }));
+        }
         return response(
           choice(body.response_format ? '{"ok":true,"issues":[]}' : "Your son has his own chart."),
         );
@@ -150,7 +154,7 @@ test("another person can use their user-authored earlier birth form without borr
   assert.equal(readings, 1);
 });
 
-for (const subject of ["self", "other"])
+for (const subject of ["self", "other"]) {
   test(`missing ${subject} details cannot execute invented birth arguments`, async () => {
     let calls = 0;
     await openCalculationAnswer(
@@ -180,6 +184,7 @@ for (const subject of ["self", "other"])
       },
     );
   });
+}
 
 test("assistant supplied birth data cannot become another persons confirmed profile", async () => {
   let calls = 0;
@@ -198,7 +203,9 @@ test("assistant supplied birth data cannot become another persons confirmed prof
       makeTools: () => assert.fail("Assistant facts are not confirmation"),
       fetchImpl: async (url, options) => {
         const body = JSON.parse(options.body);
-        if (++calls === 1) return response(selected("other", { birth_message_index: 0 }));
+        if (++calls === 1) {
+          return response(selected("other", { birth_message_index: 0 }));
+        }
         return response(
           choice(
             body.response_format

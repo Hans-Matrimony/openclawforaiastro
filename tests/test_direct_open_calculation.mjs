@@ -51,7 +51,7 @@ test("model can inspect chart then request an additional calculation before answ
           return reply('{"ok":true,"issues":[]}');
         }
         turn++;
-        if (turn === 1)
+        if (turn === 1) {
           return {
             finish_reason: "tool_calls",
             message: {
@@ -60,6 +60,7 @@ test("model can inspect chart then request an additional calculation before answ
               ],
             },
           };
+        }
         if (turn === 2) {
           assert.equal(body.messages.at(-1).role, "tool");
           return {
@@ -92,17 +93,19 @@ test("unknown tools never execute and corrected factual answers receive review",
   const result = await openCalculationFlow(value, {
     execute: () => assert.fail("Unknown tool"),
     generate: async (body) => {
-      if (body.review)
+      if (body.review) {
         return reply(
           JSON.stringify(
             ++review === 1 ? { ok: false, issues: ["Invented date"] } : { ok: true, issues: [] },
           ),
         );
-      if (++turn === 1)
+      }
+      if (++turn === 1) {
         return {
           finish_reason: "tool_calls",
           message: { tool_calls: [tool("x", "delete_history", {})] },
         };
+      }
       return reply(turn === 2 ? "An invented date." : "No calculation established a date.");
     },
   });
@@ -151,7 +154,7 @@ test("three calculation rounds leave room for a complete factual correction and 
   const result = await openCalculationFlow(value, {
     execute: async () => ({ verified: true }),
     generate: async (body) => {
-      if (body.review)
+      if (body.review) {
         return reply(
           JSON.stringify(
             ++reviews === 1
@@ -159,7 +162,8 @@ test("three calculation rounds leave room for a complete factual correction and 
               : { ok: true, issues: [] },
           ),
         );
-      if (++turns <= 3)
+      }
+      if (++turns <= 3) {
         return {
           finish_reason: "tool_calls",
           message: {
@@ -172,7 +176,10 @@ test("three calculation rounds leave room for a complete factual correction and 
             ],
           },
         };
-      if (turns === 5) assert.match(body.messages.at(-1).content, /unseen draft/);
+      }
+      if (turns === 5) {
+        assert.match(body.messages.at(-1).content, /unseen draft/);
+      }
       return reply(turns === 4 ? "Draft requiring correction." : "A complete corrected answer.");
     },
   });
@@ -190,7 +197,9 @@ test("a relatives missing birth details produce a clarification instead of accou
     {
       execute: () => assert.fail("Do not calculate the parents chart"),
       generate: async (body) => {
-        if (body.review) return reply('{"ok":true,"issues":[]}');
+        if (body.review) {
+          return reply('{"ok":true,"issues":[]}');
+        }
         assert.match(body.messages[0].content, /never use the parent/);
         return reply("Please share your son?s birth date, time and birthplace.");
       },
