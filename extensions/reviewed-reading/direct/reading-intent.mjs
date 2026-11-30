@@ -1,3 +1,5 @@
+import { listeningOnly } from "./companion-continuity.mjs";
+
 export const CHART_TOOL_NAMES = new Set([
   "get_horoscope_predictions",
   "get_current_transits",
@@ -8,9 +10,10 @@ export const CHART_TOOL_NAMES = new Set([
 export const bareToolName = (name) => name.replace(/^mcp__VedAstro__/, "");
 
 export function isOrdinaryConcern(query) {
+  if (listeningOnly(query)) return true;
   return (
     !/[?]|\b(?:kab|when|hoga|hogi|kundli|chart|astrology|predict|horoscope|batao)\b/i.test(query) &&
-    /\b(?:pareshan|tension|worried|stressed|upset)\b/i.test(query)
+    /\b(?:pareshan|pareshaan|tension|worried|stressed|upset|ghabrahat|anxiety|anxious|akela|lonely)\b/i.test(query)
   );
 }
 

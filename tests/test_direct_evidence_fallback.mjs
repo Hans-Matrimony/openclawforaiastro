@@ -96,6 +96,16 @@ void test("observed companion chart claim cannot extend the reading", async () =
   assert.equal(result.split("\n\n").length, 3);
 });
 
+void test("companion cannot invent job timing after a completed reading", async () => {
+  const base = "Career indications are mixed.";
+  const result = await contextualClosing(base, {
+    query: "Meri naukri ke liye aane wala samay kaisa hai?", language: "hinglish", history: [],
+  }, { generate: async () => "Tumhare liye naukri ka time thoda dhire dhire aayega, lekin jo bhi mauka milega, usse pakdo. Kya abhi koi specific job ya field soch rahe ho?" });
+  assert.ok(result.startsWith(base));
+  assert.doesNotMatch(result, /dhire dhire aayega|usse pakdo/);
+  assert.match(result, /\?$/);
+});
+
 void test("observed technical score is removed only from displayed prose", () => {
   const text = "House 7 ka ashtakavarga sirf 20 hai, jo bahut kam hai.\n\nMars 2027 mein hai.";
   const shown = formatDisplayReply(text);

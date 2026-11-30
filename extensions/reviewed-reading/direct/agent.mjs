@@ -133,10 +133,10 @@ export async function directAnswer(
     sourceFlow ? { ...env, VEDASTRO_DIRECT_GENERATION_MODE: "source" } : env,
   );
   const companionGeneration = sourceFlow ? generationSettings(env) : generation;
-  const ordinaryConcern = !sourceFlow && isOrdinaryConcern(value.query);
+  const ordinaryConcern = isOrdinaryConcern(value.query) && !requiresChartReading(value.query, context.profile);
   if (ordinaryConcern) {
     context.prompt +=
-      "\nThis turn shares an everyday concern, not a request for astrology. Acknowledge only the user's stated concern in one short natural paragraph. No chart, planet, dasha, timing prediction, reading verdict or recap of past predictions. The companion stage handles a relevant follow-up.\n";
+      "\nThis turn shares an everyday concern, not a request for astrology. Acknowledge only the user's stated concern in one short natural paragraph. No chart, planet, dasha, timing prediction, reading verdict or recap of past predictions. If the user asks for no advice, offer gentle emotional acknowledgment without instructions, solutions, outcome promises or a forced question. Respect this preference over earlier reading-format instructions. The companion stage handles a relevant follow-up.\n";
   }
   const previousReading = previousSameQuestion(value);
   if (previousReading && !sourceFlow) {
