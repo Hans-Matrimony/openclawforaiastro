@@ -2,6 +2,7 @@ import { partialBirthCollectionReply } from "./birth-collection.mjs";
 import { invalidGunaScore } from "./birth-evidence.mjs";
 import { isBriefWhatsAppGreeting } from "./brief-greeting.mjs";
 import { chartClaimConflicts } from "./chart-claims.mjs";
+import { chartFactorEvidence } from "./chart-factor-evidence.mjs";
 import {
   chartGroundingConflicts,
   chartClarificationFallback,
@@ -693,16 +694,18 @@ export async function directAnswer(
   ) {
     semanticIntent = pilotTurn.decision.intent;
     activeQuestion = semanticSubject(value, semanticIntent);
-    const supported = [
-      "overview",
-      "marriage",
-      "relationship",
-      "career",
-      "money",
-      "education",
-      "abroad",
-      "property",
-    ].includes(semanticIntent.topic);
+    const supported =
+      [
+        "overview",
+        "marriage",
+        "relationship",
+        "career",
+        "money",
+        "education",
+        "abroad",
+        "property",
+      ].includes(semanticIntent.topic) ||
+      pilotTurn?.decision?.request_plan?.parts.some((part) => part.capability === "chart_factors");
     completenessPilot = supported;
     readingSubject = activeQuestion;
     readingOptions = supported ? { topic: semanticIntent.topic } : undefined;
@@ -745,7 +748,7 @@ export async function directAnswer(
     semanticIntent?.subject === "self" &&
     semanticIntent.scope === "natal" &&
     env.VEDASTRO_DIRECT_USE_LOCAL_ENGINE !== "0" &&
-    [
+    ([
       "overview",
       "career",
       "relationship",
@@ -754,7 +757,8 @@ export async function directAnswer(
       "education",
       "abroad",
       "property",
-    ].includes(semanticIntent.topic);
+    ].includes(semanticIntent.topic) ||
+      pilotTurn?.decision?.request_plan?.parts.some((part) => part.capability === "chart_factors"));
   const maxCalls = focusedPilot
     ? Math.min(readingMaxCalls, boundedSelfReading ? 5 : readingMaxCalls)
     : readingMaxCalls + pilotCalls;
@@ -1215,11 +1219,14 @@ export async function directAnswer(
       question: coherentSubject,
       focused: focusedPilot,
     });
-    if (!packet) {
+    const factorPlan = pilotTurn?.decision?.request_plan?.parts.some(
+      (part) => part.capability === "chart_factors",
+    );
+    if (!packet && !factorPlan) {
       return null;
     } // Specialist/conflicting evidence retains its own checks.
     const requestPlan = focusedPilot ? pilotTurn?.decision?.request_plan : null;
-    if (requestPlan?.parts.length > 1 && semanticIntent?.subject === "self") {
+    if ((requestPlan?.parts.length > 1 || factorPlan) && semanticIntent?.subject === "self") {
       const entries = await plannedEvidence(value, requestPlan, chartResults, {
         timingEnabled: env.ASTROFRIEND_PILOT_EVENT_TIMING_ENABLED === "1",
         now: now(),
@@ -1259,6 +1266,7 @@ export async function directAnswer(
         answer_routing: { source: "llm", ...semanticIntent },
       };
     }
+    if (!packet) return null;
     if (semanticIntent?.scope === "person_choice") {
       packet = { ...packet, scope: "person_choice", assessment: null, event_windows: [] };
       delete packet.timing_estimate;
@@ -1516,6 +1524,11 @@ export async function directAnswer(
     execute,
     signal,
     accepts: (content) =>
+      Boolean(
+        pilotTurn?.decision?.request_plan?.parts.some(
+          (part) => part.capability === "chart_factors",
+        ) && chartFactorEvidence([content]),
+      ) ||
       Boolean(
         coherentEvidencePacket([content], readingOptions.topic, {
           question: coherentSubject,
@@ -2532,12 +2545,10 @@ export async function directAnswer(
         topicGuide,
         ...(isTextChat(value) && canAskFollowup(checkedDraft, value, !clarification)
           ? {
-              followupContext: value.history
-                .slice(-6)
-                .map((turn) => ({
-                  role: turn.role,
-                  text: redactIdentity(turn.text, value.user_id),
-                })),
+              followupContext: value.history.slice(-6).map((turn) => ({
+                role: turn.role,
+                text: redactIdentity(turn.text, value.user_id),
+              })),
             }
           : {}),
         repairRemaining: topicExperiment && upstreamCalls <= maxCalls - 4 ? 1 : 0,

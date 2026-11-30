@@ -20,6 +20,7 @@ export function futureAsPast(reply,asOf=new Date()) {
     // a present assessment, not a completed future event. Retain past auxiliaries
     // and check the remaining prose so a real past claim is not masked.
     const eventProse=sentence
+      .replace(/\b(?:samay|daur|yog)\b[^.!?\n]{0,100}\bbana\s+hua\s+hai\b/giu,'present assessment')
       .replace(/\b(?:dikh|lag)\s+(?:rahi|raha|rahe)\b(?!\s+(?:tha|thi|the|thaa|thii)\b)/giu,'present assessment')
       .replace(/\b(?:rahi|raha|rahe)\s+(?:hai|hain|ho|hoga|hogi|honge)\b/giu,'progressive assessment');
     return /\b(?:rahi|raha|rahe|hua|hui|was|were|happened)\b/iu.test(eventProse);

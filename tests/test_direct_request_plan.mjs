@@ -1314,3 +1314,84 @@ test("daily request and its correction preserve current transit capability rathe
     assert.equal(parsed.request_plan.latest_message, query);
   }
 });
+
+void test("unlisted personal chart question uses calculated factors and shared coverage review without a topic forecast", async () => {
+  const input = { ...value, query: "Which sign is my Moon in?", history: value.history };
+  const plan = {
+    context_mode: "new_question",
+    response_mode: "answer_only",
+    parts: [
+      {
+        id: "q1",
+        question: input.query,
+        topic: "general",
+        subject: "self",
+        capability: "chart_factors",
+        event: "none",
+      },
+    ],
+  };
+  let calls = 0,
+    charts = 0;
+  const result = await directAnswer(input, {
+    env,
+    now: () => now,
+    makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+    makeTools: () => async () => {
+      charts++;
+      return raw;
+    },
+    fetchImpl: async (_, options) => {
+      calls++;
+      const request = JSON.parse(options.body);
+      if (calls === 1)
+        return respond({
+          route: "checked_reading",
+          reply: "",
+          intent: { ...intent, topic: "general", timing: false },
+          request_plan: plan,
+        });
+      const data = JSON.parse(request.messages.at(-1).content);
+      assert.equal(data.request_plan.latest_message, input.query);
+      assert.equal(data.parts[0].capability, "chart_factors");
+      assert.match(JSON.stringify(data.parts[0].checked_evidence.planets), /Moon: Virgo/);
+      assert.equal(data.parts[0].checked_evidence.event_windows, undefined);
+      assert.notEqual(data.continuation_policy.mode, "continue");
+      return respond(
+        calls === 2
+          ? { answers: [{ id: "q1", answer: "Your Moon is in Virgo.", reason: "" }], follow_up: "" }
+          : { evidence_ok: true, reason: "", presentation_issue: "", ...coverage(plan) },
+      );
+    },
+  });
+  assert.equal(result.reply, "Your Moon is in Virgo.");
+  assert.equal(result.answer_response_flow, "pilot_planned_reading");
+  assert.equal(charts, 1);
+  assert.equal(calls, 3);
+});
+
+void test("chart-factor evidence does not borrow another person's chart or conflicting calculations", async () => {
+  const plan = {
+    ...rawPlan,
+    parts: [
+      {
+        ...parts[0],
+        topic: "general",
+        capability: "chart_factors",
+        question: "My friend's Moon?",
+        subject: "other",
+      },
+    ],
+  };
+  const entries = await plannedEvidence(value, plan, [raw]);
+  assert.equal(entries[0].status, "unavailable");
+  const { chartFactorEvidence } =
+    await import("../extensions/reviewed-reading/direct/chart-factor-evidence.mjs");
+  const altered = JSON.parse(raw);
+  altered.birth_chart.ascendant.sign = "Aries";
+  assert.equal(chartFactorEvidence([raw, JSON.stringify(altered)]), null);
+  assert.equal(chartFactorEvidence(["{}", "not JSON"]), null);
+  const packet = chartFactorEvidence([raw]);
+  assert.equal(packet.instruction, undefined);
+  assert.equal(packet.location_used, undefined);
+});

@@ -539,7 +539,7 @@ export async function interpretTurn(
                 explanationInstruction
               : "") +
             (candidate.request_plan
-              ? "\nThe response schema requires status, issues, request_plan_ok and request_coverage together. Do not omit coverage even when rejecting. Only natal_outlook, event_timing, current_transits and matching parts call for checked_reading. An unavailable part needs an honest direct limitation in conversation, not an unsupported chart handoff. No available tool establishes love-versus-arranged marriage or a particular person's marriage decision; a concise clear limitation for that question is valid useful progress, without a forced follow-up.\n" +
+              ? "\nThe response schema requires status, issues, request_plan_ok and request_coverage together. Do not omit coverage even when rejecting. Only natal_outlook, chart_factors, event_timing, current_transits and matching parts call for checked_reading. An unavailable part needs an honest direct limitation in conversation, not an unsupported chart handoff. No available tool establishes love-versus-arranged marriage or a particular person's marriage decision; a concise clear limitation for that question is valid useful progress, without a forced follow-up.\n" +
                 requestCoverageInstruction
               : "") +
             responseLanguageInstruction(value) +

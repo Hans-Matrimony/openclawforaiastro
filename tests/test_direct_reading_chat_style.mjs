@@ -9,7 +9,7 @@ void test("short Hinglish reading keeps dates, opposing evidence and a separate 
       "Kundli mein shaadi ke yog dikhte hain, khaaskar November 2027 se February 2028 ke beech.",
     reason: "Guru aur Shukra ka sahara hai, lekin Shani aur Mangal se rukawat ke sanket bhi hain.",
     remedy: "",
-    follow_up: "Kya abhi ghar mein shaadi ki baat chal rahi hai?",
+    follow_up: "Kya aap abhi kisi rishte ko lekar baat kar rahe hain?",
   };
   const packet = {
     topic: "marriage",

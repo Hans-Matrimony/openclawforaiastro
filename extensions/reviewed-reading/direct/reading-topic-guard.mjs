@@ -90,6 +90,17 @@ export function unrelatedReadingTopic(reply, plan) {
           ["marriage", "relationship"].includes(topic);
         // The user explicitly combined marriage and a particular crush/type.
         // Those two requested aspects are not a carry-over from an old topic.
+        // A present-context question about an existing relationship is a
+        // relevant marriage follow-up. The independent reviewer still checks
+        // assumptions and repetition; a new dated prediction is not exempt.
+        if (
+          sharedRelationship &&
+          index === paragraphs.length - 1 &&
+          /[??]\s*$/u.test(paragraphs[index]) &&
+          !/20\d{2}|\b(?:when|kab|will|hoga|hogi|honge|return|wapas|guarantee)\b/iu.test(clause)
+        ) {
+          continue;
+        }
         if (sharedRelationship && plan.marriage_question) {
           continue;
         }

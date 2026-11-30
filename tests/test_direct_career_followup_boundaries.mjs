@@ -29,12 +29,14 @@ void test('captured future timing limitations without a present auxiliary are no
   '2027 mein naukri ke liye koi saaf daur nahi dikh rahi.',
   '2027 mein career ke liye samay achha lag raha.',
   'Job 2027 mein mil rahi hai.',
+  'Shaadi ke liye samay January 2027 se June 2027 tak bana hua hai.',
  ]){assert.equal(futureAsPast(text,now),false,text);}
  for(const text of [
   'Job 2027 tak stable rahi.',
   '2027 mein job ka achha samay dikh raha tha.',
   '2027 mein naukri ka samay achha lag raha tha.',
   'Your job was stable in 2027.',
+  'Shaadi 2027 mein hui, jab samay bana hua hai.',
   'Job 2027 mein hui, lekin ab saaf samay nahi dikh raha.',
  ]){assert.equal(futureAsPast(text,now),true,text);}
 });
@@ -98,4 +100,10 @@ void test('captured career drafts reach factual review without whole-reading ret
   assert.ok(!result.answer_validation.some(v=>v.includes('rejected')||v.includes('fallback')));
   assert.equal(requests.filter(r=>r.messages[0].content.startsWith('Review this astrology reply')).length,1);
  }
+});
+
+void test('marriage closing may ask about an existing relationship without opening another forecast',()=>{
+ assert.equal(unrelatedReadingTopic('Shaadi ke yog dikhte hain.\n\nKya aap kisi rishte ko lekar soch rahe hain?',{topic:'marriage'}),null);
+ assert.ok(unrelatedReadingTopic('Shaadi ke yog dikhte hain.\n\nWhen will your relationship return in 2028?',{topic:'marriage'}));
+ assert.ok(unrelatedReadingTopic('Shaadi ke yog dikhte hain.\n\nWhen will your career improve?',{topic:'marriage'}));
 });
