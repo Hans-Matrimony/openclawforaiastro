@@ -38,7 +38,7 @@ export function unrelatedReadingTopic(reply, plan) {
       // A chart's numbered/ordinal house is not a building. Keep the rest of
       // the clause so an actual purchase/sale claim still triggers the guard.
       const subjectClause = clause.replace(
-        /\b(?:house\s+(?:1[0-2]|[1-9])|(?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:1[0-2]|[1-9])(?:st|nd|rd|th|ve|va)?)\s+(?:house|ghar))\b/giu,
+        /\b(?:house\s+(?:1[0-2]|[1-9])|(?:first|second|third|fourth|chauth[aei]|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|(?:1[0-2]|[1-9])(?:st|nd|rd|th|ve|va)?)\s+(?:house|ghar))\b|चौथ[ाेी]\s+(?:घर|भाव)/giu,
         "chart sector",
       );
       const topics = readingTopics(subjectClause, { multilingual: true });

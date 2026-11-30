@@ -4,7 +4,7 @@
 // Property uses the fourth-house indicator only, not career/money verdicts.
 // Traditional subject mapping: https://vedastro.org/blog/How-to-Judge-Horoscope-Part-4-Fourth-House.html
 // This limited summary does not calculate purchase timing or a D4 assessment.
-const housesByTopic={education:[4,5,9],abroad:[9,12],property:[4]};
+const housesByTopic={education:[4,5,9],abroad:[9,12],property:[4],vehicle:[4]};
 
 export function focusedTopicSignal(chart,topic) {
   const houses=housesByTopic[topic];

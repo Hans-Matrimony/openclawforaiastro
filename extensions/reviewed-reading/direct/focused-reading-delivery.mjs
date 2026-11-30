@@ -390,6 +390,7 @@ function outcome(plan, lang) {
     money: ["financial improvement", "aarthik sudhar", "आर्थिक सुधार"],
     education: ["studies", "padhai", "पढ़ाई"],
     abroad: ["overseas travel", "videsh jaane", "विदेश जाने"],
+    vehicle: ["buying a vehicle", "gaadi kharidne", "गाड़ी खरीदने"],
     property: ["home ownership", "ghar kharidne", "घर खरीदने"],
   }[topic];
   if (!subject) {
@@ -594,6 +595,17 @@ export function focusedReadingFallback(plan, value, { requireCompleteReasons = f
     lang,
   );
   const property = plan.reasons.property_basis;
+  const vehicle = plan.reasons.vehicle_basis;
+  if (vehicle?.rasi_fourth_lord?.adverse_natal_condition) {
+    const lord = planet(vehicle.rasi_fourth_lord.lord, lang);
+    reasons.push(
+      lang === "english"
+        ? `The adverse natal condition of ${lord}, the fourth-house lord, indicates vehicle-related obstacles.`
+        : lang === "hindi"
+          ? `चौथे घर के स्वामी ${lord} की प्रतिकूल जन्मकालीन स्थिति वाहन से जुड़ी रुकावट के संकेत देती है।`
+          : `Chauthe ghar ke swami ${lord} ki pratikool sthiti gaadi ke mamle mein rukawat ke sanket deti hai.`,
+    );
+  }
   if (property?.rasi_fourth_lord?.adverse_natal_condition) {
     const lord = planet(property.rasi_fourth_lord.lord, lang);
     reasons.push(

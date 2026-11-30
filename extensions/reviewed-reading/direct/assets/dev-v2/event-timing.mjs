@@ -2,6 +2,7 @@ import sweph from 'sweph';
 import {DAY_MS,timingPeriods,monthHorizon} from '../../timing-periods.mjs';
 import {indiaToday} from '../../past-prediction.mjs';
 import {propertyDivisionalChart,propertyPeriodBasis} from './property-timing.mjs';
+import {vehicleDivisionalChart,vehiclePeriodBasis} from './vehicle-timing.mjs';
 
 export const EVENT_TIMING_METHOD='pilot-dasha-jupiter-transit-v1';
 const SIGNS=['Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
@@ -19,6 +20,7 @@ const TOPICS={
  career:{primary:[10],relevant:[6,10,11],karakas:['Saturn','Sun']},
  money:{primary:[2,11],relevant:[2,11],karakas:['Jupiter']},
  property:{primary:[4],relevant:[2,4,11],karakas:['Mars']},
+ vehicle:{primary:[4],relevant:[2,4,11],karakas:['Venus']},
 };
 const C=sweph.constants;
 const FLAGS=C.SEFLG_MOSEPH|C.SEFLG_SPEED|C.SEFLG_SIDEREAL;
@@ -74,14 +76,14 @@ function dailyTransit(date,natal,rule) {
  return {jupiter_house:jupiter,activated_houses:activated,saturn_house:saturn,saturn_pressure_houses:pressured};
 }
 
-export function calculateEventTiming(row,{topic,propertyEvent='purchase',asOf=new Date(),horizonMonths=60,transits=dailyTransit}={}) {
+export function calculateEventTiming(row,{topic,propertyEvent='purchase',vehicleEvent='purchase',asOf=new Date(),horizonMonths=60,transits=dailyTransit}={}) {
  const checked=new Date(asOf);
  const result={schema:'astrology-timing-estimate-v1',method:EVENT_TIMING_METHOD,topic,
   classification:'experimental_astrological_estimate',precision:'month',as_of:Number.isFinite(+checked)?indiaToday(checked):null,
   status:'unavailable',windows:[],limits:'Estimated astrological periods, not guaranteed event dates or calibrated probabilities.'};
  const rule=TOPICS[topic];
  if(!rule)return {...result,status:'unsupported_topic'};
- if(topic==='property'&&propertyEvent!=='purchase')return {...result,status:'unsupported_event'};
+ if((topic==='property'&&propertyEvent!=='purchase')||(topic==='vehicle'&&vehicleEvent!=='purchase'))return {...result,status:'unsupported_event'};
  try {
   if(!Number.isFinite(+checked))throw Error('Invalid timing clock');
   const natal=natalData(row,checked);
@@ -91,7 +93,7 @@ export function calculateEventTiming(row,{topic,propertyEvent='purchase',asOf=ne
   const moon=longitude(natal.birth,C.SE_MOON);
   if(Math.abs(((moon-natal.planets.get('Moon').longitude+540)%360)-180)>0.011)throw Error('Natal Moon conflicts with birth timestamp');
   const periods=timingPeriods(moon,natal.birth,new Date(start),new Date(end));
-  const propertyChart=topic==='property'?propertyDivisionalChart(natal,name=>{
+  const propertyChart=['property','vehicle'].includes(topic)?(topic==='vehicle'?vehicleDivisionalChart:propertyDivisionalChart)(natal,name=>{
    const ids={Sun:C.SE_SUN,Moon:C.SE_MOON,Mercury:C.SE_MERCURY,Venus:C.SE_VENUS,Mars:C.SE_MARS,Jupiter:C.SE_JUPITER,Saturn:C.SE_SATURN,Rahu:C.SE_TRUE_NODE};
    return name==='Ketu'?(longitude(natal.birth,C.SE_TRUE_NODE)+180)%360:longitude(natal.birth,ids[name]);
   }):null;
@@ -110,7 +112,7 @@ export function calculateEventTiming(row,{topic,propertyEvent='purchase',asOf=ne
    const period=periods.find(p=>p.start<=day+DAY_MS/2&&p.end>day+DAY_MS/2);
    const minor=period&&relevance(period.minor,natal,rule);
    const major=period&&relevance(period.major,natal,rule);
-   const property=propertyChart&&period?propertyPeriodBasis(natal,propertyChart,period.major,period.minor,relevance,rule):null;
+   const property=propertyChart&&period?(topic==='vehicle'?vehiclePeriodBasis:propertyPeriodBasis)(natal,propertyChart,period.major,period.minor,relevance,rule):null;
    // A pressure-only minor lord does not become favorable by starting. A
    // relevant major lord AND a calculated Jupiter activation are required
    // before treating that combination as a mixed opportunity window.
@@ -128,7 +130,7 @@ export function calculateEventTiming(row,{topic,propertyEvent='purchase',asOf=ne
   close();
   result.windows=windows.slice(0,3).map(window=>({
    topic,from:iso(window.start),to:iso(window.end-DAY_MS),precision:'month',estimated:true,
-   basis:{major:window.major,minor:window.minor,transit:window.transit,...(window.property?{property:window.property}:{})},
+   basis:{major:window.major,minor:window.minor,transit:window.transit,...(window.property?{[topic==='vehicle'?'vehicle':'property']:window.property}:{})},
    qualification:'An astrologically supportive opportunity period; the event and its exact date are not established.',
   }));
   result.status=result.windows.length?'estimated_windows':'no_qualifying_window';

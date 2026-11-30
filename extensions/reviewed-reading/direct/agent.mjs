@@ -436,7 +436,7 @@ export async function directAnswer(
       focusedPilot && isForeignTravelQuestion(subject) ? "abroad" : resolveTopic(subject)?.topic;
     return acceptsCompleteness(subject) &&
       (readingTopicArea(topic) ||
-        (focusedPilot && ["education", "abroad", "property"].includes(topic)))
+        (focusedPilot && ["education", "abroad", "property", "vehicle"].includes(topic)))
       ? topic
       : null;
   };
@@ -705,6 +705,7 @@ export async function directAnswer(
         "education",
         "abroad",
         "property",
+        "vehicle",
       ].includes(semanticIntent.topic) ||
       pilotTurn?.decision?.request_plan?.parts.some((part) => part.capability === "chart_factors");
     completenessPilot = supported;
@@ -758,6 +759,7 @@ export async function directAnswer(
       "education",
       "abroad",
       "property",
+      "vehicle",
     ].includes(semanticIntent.topic) ||
       pilotTurn?.decision?.request_plan?.parts.some((part) => part.capability === "chart_factors"));
   const maxCalls = focusedPilot

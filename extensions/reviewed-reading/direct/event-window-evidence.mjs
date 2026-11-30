@@ -13,6 +13,11 @@ export function projectedTiming(row,topic) {
  const windows=(timing.windows??[]).filter(window=>window.topic===topic&&window.estimated===true&&window.precision==='month'&&
   validDate(window.from)&&validDate(window.to)&&window.from>=timing.as_of&&window.to>=window.from&&window.to<=timing.horizon.to&&
   Array.isArray(window.basis?.transit?.activated_houses)&&window.basis.transit.activated_houses.length>0&&window.basis?.minor?.lord&&
+  (topic!=='vehicle'||(window.basis.transit.activated_houses.includes(4)&&window.basis.vehicle?.method==='rasi-fourth-d16-v1'&&
+   window.basis.vehicle.event==='vehicle_purchase'&&
+   (window.basis.vehicle.rasi_fourth_link?.major===true||window.basis.vehicle.rasi_fourth_link?.minor===true)&&
+   window.basis.vehicle.d16?.method==='parasara-shodasamsa-v1'&&
+   (window.basis.vehicle.d16.fourth_link?.major===true||window.basis.vehicle.d16.fourth_link?.minor===true)))&&
   (topic!=='property'||(window.basis.transit.activated_houses.includes(4)&&window.basis.property?.method==='rasi-fourth-d4-v1'&&
    window.basis.property.event==='property_purchase'&&
    (window.basis.property.rasi_fourth_link?.major===true||window.basis.property.rasi_fourth_link?.minor===true)&&

@@ -112,6 +112,7 @@ export async function plannedEvidence(
             row.event_timing = calculate(row, {
               topic: part.topic,
               propertyEvent: part.event,
+              vehicleEvent: part.event,
               asOf: now,
             });
           }

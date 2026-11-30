@@ -128,7 +128,7 @@ function presentationFactor(text) {
 export function coherentEvidencePacket(results, topic, { question = "", focused = false } = {}) {
   const area =
     readingTopicArea(topic) ??
-    (focused && ["education", "abroad", "property"].includes(topic) ? topic : null);
+    (focused && ["education", "abroad", "property", "vehicle"].includes(topic) ? topic : null);
   const overview = focused && topic === "overview";
   if (!area && !overview) {
     return null;
