@@ -21,7 +21,10 @@ void test("Docker's declared standalone reading files include their HTTP admissi
     }
     for (const source of parts.slice(1, -1)) {
       if (source === "extensions/reviewed-reading/") {
-        await cp(new URL("../" + source, import.meta.url), directory, { recursive: true });
+        await cp(new URL("../" + source, import.meta.url), directory, {
+          recursive: true,
+          filter: (path) => !path.split(/[\\/]/u).includes("node_modules"),
+        });
         continue;
       }
       await copyFile(new URL("../" + source, import.meta.url), join(directory, basename(source)));
