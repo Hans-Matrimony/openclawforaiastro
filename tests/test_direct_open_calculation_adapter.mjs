@@ -81,6 +81,10 @@ test("car argument errors are retryable and corrected purchase reaches the real 
           const evidence = JSON.parse(body.messages.at(-1).content);
           assert.equal(evidence.calculation_scope, "vehicle");
           assert.ok(evidence.event_timing);
+          if (!evidence.event_timing.selected) {
+            assert.equal(evidence.event_timing.horizon, undefined);
+            assert.match(evidence.event_timing.interpretation, /not a negative forecast/);
+          }
           assert.ok(
             !["unsupported_topic", "unsupported_event"].includes(evidence.event_timing.status),
           );

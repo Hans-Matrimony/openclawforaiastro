@@ -24,6 +24,10 @@ export function removeRedundantTimingDisclaimer(reply) {
       /(?:^|(?<=[.!?])\s+|\n+)(?:Yeh\s+sambhavit\s+avadhi\s+hai,\s*)?(?:pakki\s+(?:joining\s+)?date\s+nahi|guarantee\s+nahi)[.!]?\s*$/iu,
       "",
     )
+    .replace(
+      /[,;]\s*isliye\s+yeh\s+(?:naukri\s+milne\s+ki\s+)?pakki\s+avadhi\s+nahi,\s*balki\s+behtar\s+avsar\s+ka\s+samay\s+hai[.!]?\s*$/iu,
+      ".",
+    )
     .trim();
 }
 export const openCalculationTools = SOURCE_TOOLS.filter((t) =>

@@ -14,6 +14,13 @@ test("redundant timing suffix is removed without changing uncertainty or specifi
     base,
   );
   assert.equal(removeRedundantTimingDisclaimer(base + "\n\nGuarantee nahi."), base);
+  assert.equal(
+    removeRedundantTimingDisclaimer(
+      base +
+        "\n\nRahu ki pratikool sthiti bhi saath hai, isliye yeh naukri milne ki pakki avadhi nahi, balki behtar avsar ka samay hai.",
+    ),
+    base + "\n\nRahu ki pratikool sthiti bhi saath hai.",
+  );
   const specific = base + " Yeh aapki girlfriend ke lautne ki timing nahi batati.";
   assert.equal(removeRedundantTimingDisclaimer(specific), specific);
   assert.equal(

@@ -175,11 +175,19 @@ export async function openCalculationAnswer(
       vehicleEvent: args.event,
       asOf: now(),
     });
+    const eventTiming = projectedTiming({ event_timing: timing }, args.topic) ?? {
+      status: timing.status,
+      limits: timing.limits,
+    };
+    // A search boundary is not an event date or a waiting period. When there
+    // is no selected window, avoid handing the writer an unrelated end date.
+    if (!eventTiming.selected) {
+      delete eventTiming.horizon;
+      eventTiming.interpretation =
+        "No qualifying event window was calculated. This is not a negative forecast or a delay until the search end. Briefly state that timing is unclear; do not invent a date or infer that the current period is adverse from an empty result.";
+    }
     return {
-      event_timing: projectedTiming({ event_timing: timing }, args.topic) ?? {
-        status: timing.status,
-        limits: timing.limits,
-      },
+      event_timing: eventTiming,
       subject,
       calculation_scope: args.topic,
       requested_event: args.event,
