@@ -1,3 +1,4 @@
+import { isTextChat } from "./text-surface.mjs";
 import { partialBirthCollectionReply } from "./birth-collection.mjs";
 import { invalidGunaScore } from "./birth-evidence.mjs";
 import { isBriefWhatsAppGreeting } from "./brief-greeting.mjs";
@@ -360,7 +361,7 @@ export async function directAnswer(
   const conversationV2Pilot =
     progressPilot &&
     sourceFlow &&
-    value.reply_surface === "whatsapp" &&
+    isTextChat(value) &&
     env.ASTROFRIEND_CONVERSATION_PROGRESS_V2_ENABLED === "1";
   const topicGuidesEnabled = Boolean(pilotTopicPrompt(env, value, true));
   const coherentPilot = coherentReadingEnabled(env, value);
@@ -535,7 +536,7 @@ export async function directAnswer(
   if (
     progressPilot &&
     sourceFlow &&
-    value.reply_surface === "whatsapp" &&
+    isTextChat(value) &&
     env.ASTROFRIEND_CONVERSATION_PROGRESS_V2_ENABLED === "1" &&
     (semanticRouting ||
       ((capabilityBoundary || !isPersonalChartQuestion(value.query)) &&
@@ -2361,7 +2362,7 @@ export async function directAnswer(
       // This writer owns the complete emotional reply, including any welcomed
       // practical suggestion. A second companion would repeat the comfort.
       finalReply = formatted;
-    } else if (value.reply_surface === "whatsapp" || voiceReply) {
+    } else if (isTextChat(value) || voiceReply) {
       // Attach the WhatsApp companion after final evidence fallbacks below.
     } else if (env.VEDASTRO_DIRECT_CONTEXTUAL_CLOSING === "1") {
       // Companionship follows ordinary replies too; it is not chart-tool evidence.
@@ -2370,7 +2371,7 @@ export async function directAnswer(
         // A new chart request is not permission to revisit a prior breakup or
         // career conversation. Keep reading evidence and calculations intact.
         const closingValue =
-          (readingRequired || readingTools.size > 0) && value.reply_surface !== "whatsapp"
+          (readingRequired || readingTools.size > 0) && !isTextChat(value)
             ? { ...value, history: [], readingOnlyClosing: true }
             : value;
         finalReply = await contextualClosing(formatted, closingValue, {
@@ -2548,7 +2549,7 @@ export async function directAnswer(
     if (
       !finalReadingVerified &&
       !(topicExperiment && readingTools.size > 0) &&
-      value.reply_surface === "whatsapp" &&
+      isTextChat(value) &&
       !isBriefWhatsAppGreeting(value) &&
       !matchingLimitations &&
       !listeningTurn &&

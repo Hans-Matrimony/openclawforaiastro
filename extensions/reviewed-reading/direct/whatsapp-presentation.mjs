@@ -1,3 +1,4 @@
+import { isTextChat } from "./text-surface.mjs";
 // WhatsApp presentation only. Prior answers establish what we said, never
 // whether a prediction is true. Calculation and evidence checks stay upstream.
 import {isBriefWhatsAppGreeting, boundWhatsAppGreeting} from './brief-greeting.mjs';
@@ -29,7 +30,7 @@ function years(text) {
 }
 
 export function needsWhatsAppCorrection(reply, value) {
-  if (value.reply_surface !== 'whatsapp' || !prose(reply) || value.profile_update_status === 'saved') return false;
+  if (!isTextChat(value) || !prose(reply) || value.profile_update_status === 'saved') return false;
   if (otherPerson.test(value.query)) return false;
   const topic = scope(value);
   if (!topic) return false;
@@ -51,7 +52,7 @@ export function needsWhatsAppCorrection(reply, value) {
 }
 
 export function whatsappStyleInstruction(value, { pilotReading = false } = {}) {
-  if (value.reply_surface !== 'whatsapp') return '';
+  if (!isTextChat(value)) return '';
   if (isBriefWhatsAppGreeting(value)) return '\n# WhatsApp final wording\nThis turn is only a social greeting. Reply warmly in 1-2 short sentences, at most 20 words TOTAL in one bubble, including the name and any question. Use the requested language and respectful aap wording in Hindi/Hinglish. You may ask how they are, respecting no-question preferences. Do not recap earlier readings, predict anything, ask for birth details, offer a service menu, advice or an app link. Use a saved name only when allowed by their preferences and not just used.\n';
   return '\n# WhatsApp final wording\nUse the same PWA calculation and conversation rules. ' +
     (detail.test(value.query) ? 'The user requested detail; preserve the requested explanation. ' :
@@ -61,7 +62,7 @@ export function whatsappStyleInstruction(value, { pilotReading = false } = {}) {
 }
 
 export function whatsappWordingIssue(reply, value, { pilotReading = false } = {}) {
-  if (value.reply_surface !== 'whatsapp' || !prose(reply)) return null;
+  if (!isTextChat(value) || !prose(reply)) return null;
   if (/\b(?:tool[ -]based|chart tool|tool call|model draft|upstream provider)\b/iu.test(reply)) {
     return 'Remove internal tool/provider wording. Give the requested answer from the checked evidence in everyday language. A missing calculation is not a negative prediction: if verification failed, say you could not check the answer, never that the career has no support. Do not replace the answer with a question.';
   }
@@ -82,7 +83,7 @@ export function whatsappWordingIssue(reply, value, { pilotReading = false } = {}
 // Preserve every word and date when a short answer only needs paragraph
 // boundaries. Overlong sentences still go through the existing wording edit.
 export function fitWhatsAppReadingParagraphs(reply,value){
-  if(value.reply_surface!=='whatsapp'||detail.test(value.query)||!prose(reply)||reply.trim().split(/\s+/u).length>50)return reply;
+  if(!isTextChat(value)||detail.test(value.query)||!prose(reply)||reply.trim().split(/\s+/u).length>50)return reply;
   if(!reply.trim().split(/\n\s*\n/u).some(part=>part.trim().split(/\s+/u).length>35))return reply;
   const sentences=reply.trim().split(/\n\s*\n|(?<=[.!?।])\s+/u),groups=[];
   for(const sentence of sentences){
@@ -95,7 +96,7 @@ export function fitWhatsAppReadingParagraphs(reply,value){
 }
 
 export function finishWhatsAppReply(reply, value, {facts = []} = {}) {
-  if (value.reply_surface !== 'whatsapp' || !prose(reply)) return reply;
+  if (!isTextChat(value) || !prose(reply)) return reply;
   reply = boundWhatsAppGreeting(reply, value);
   const language = /\b(?:reply|answer|respond) in (english|hindi)\b/iu.exec(value.query)?.[1]?.toLowerCase() ?? value.language;
   const note = /^(en|english|hi|hindi|hinglish)$/iu.test(language) && needsWhatsAppCorrection(reply, value)

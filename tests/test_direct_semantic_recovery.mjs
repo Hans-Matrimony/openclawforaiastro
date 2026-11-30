@@ -214,3 +214,50 @@ void test("valid strict interpretations keep the existing two-call path", async 
   assert.equal(result.reply, valid.reply);
   assert.equal(calls, 2);
 });
+
+for (const surface of ["app", "web"]) {
+  void test(`${surface} receives selected profile, ordered history and account memory without writes`, async () => {
+    let calls = 0;
+    let reads = 0;
+    const result = await directAnswer(
+      { ...value, reply_surface: surface },
+      {
+        env: { ...env, ASTROFRIEND_CONVERSATION_MEMORY_ENABLED: "1" },
+        makeMemory: (userId) => {
+          assert.equal(userId, value.user_id);
+          return {
+            read: async () => {
+              reads++;
+              return ["User prefers concise explanations."];
+            },
+            write: async () => assert.fail("Ordinary replies must not change memory"),
+          };
+        },
+        makeTools: () => async () => assert.fail("Explanation must reuse context"),
+        fetchImpl: async (_url, options) => {
+          calls++;
+          const body = JSON.parse(options.body);
+          if (calls === 1) {
+            const context = body.messages.map((row) => row.content).join("\n");
+            assert.ok(context.includes("User prefers concise explanations."));
+            assert.ok(context.includes(value.birth.date));
+            assert.ok(context.includes(value.history[1].text));
+          }
+          return response(
+            calls === 1
+              ? valid
+              : {
+                  status: "accept",
+                  issues: [],
+                  request_plan_ok: true,
+                  request_coverage: [{ id: "q1", addressed: true }],
+                },
+          );
+        },
+      },
+    );
+    assert.equal(result.reply, valid.reply);
+    assert.equal(reads, 1);
+    assert.equal(calls, 2);
+  });
+}

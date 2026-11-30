@@ -70,7 +70,7 @@ export function validateDirectInput(value) {
     ) ||
     (value.user_gender !== undefined &&
       !["male", "female", "unknown"].includes(value.user_gender)) ||
-    (value.reply_surface !== undefined && !["whatsapp", "voice"].includes(value.reply_surface)) ||
+    (value.reply_surface !== undefined && !["whatsapp", "app", "web", "voice"].includes(value.reply_surface)) ||
     (value.user_name !== undefined &&
       (typeof value.user_name !== "string" ||
         value.user_name.length > 80 ||

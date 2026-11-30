@@ -1,3 +1,4 @@
+import { isTextChat } from "./text-surface.mjs";
 import { conversationProgressEnabled } from "./conversation-progress.mjs";
 import {correctedReadingSubject} from './personal-query.mjs';
 import {resolveReadingTopic} from './topic-period-context.mjs';
@@ -126,7 +127,7 @@ export function selectedTopicGuides(subject,topic) {
 
 export function pilotTopicPrompt(env, value, readingRequired, {subject=value.query,topic}={}) {
   if (env.ASTROFRIEND_PILOT_TOPIC_PROMPTS !== "1" ||
-      env.VEDASTRO_DIRECT_FLOW !== "source" || value.reply_surface !== "whatsapp" ||
+      env.VEDASTRO_DIRECT_FLOW !== "source" || !isTextChat(value) ||
       !readingRequired || !conversationProgressEnabled(env, value.user_id)) return "";
   const focused=env.ASTROFRIEND_PILOT_FOCUSED_READING_ENABLED==='1'&&env.ASTROFRIEND_PILOT_COHERENT_REPLIES==='1'&&env.ASTROFRIEND_CONVERSATION_PROGRESS_V2_ENABLED==='1';
   const guides=focused?selectedTopicGuides(subject,topic).map(key=>TOPIC_PROMPTS[key]):Object.values(TOPIC_PROMPTS);

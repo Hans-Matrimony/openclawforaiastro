@@ -1,7 +1,8 @@
+import { isTextChat } from "./text-surface.mjs";
 // Whole-turn social greetings only: short factual follow-ups and mixed bursts
 // must keep the normal PWA evidence, clarification and conversation flow.
 export function isBriefWhatsAppGreeting(value) {
-  if (value.reply_surface !== 'whatsapp' || value.reply_to || value.profile_update_status === 'saved' ||
+  if (!isTextChat(value) || value.reply_to || value.profile_update_status === 'saved' ||
       typeof value.query !== 'string' || value.query.length > 160) return false;
   const text = value.query.normalize('NFKC').toLowerCase()
     .replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, ' ')

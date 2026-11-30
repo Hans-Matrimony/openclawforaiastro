@@ -1,3 +1,4 @@
+import { isTextChat } from "./text-surface.mjs";
 import { isPersonalChartQuestion, asksForTiming, isPracticalFollowup } from "./reading-intent.mjs";
 import { explanationIssue, asksBirthDetailQuestion } from "./reply-explanation.mjs";
 import { userEventDate } from "./user-event-date.mjs";
@@ -61,7 +62,7 @@ function forecastAssertions(reply) {
 // These are acknowledgements of existing context, not readings. A model cannot
 // improve their factual content and must not replace them with another forecast.
 export function groundedConversationReply(value, profile, options = {}) {
-  if (value.reply_surface !== "whatsapp" || value.reply_to || !conversationalTurn(value, options)) {
+  if (!isTextChat(value) || value.reply_to || !conversationalTurn(value, options)) {
     return null;
   }
   if (palmReminder(value) && profile.status === "READY") {

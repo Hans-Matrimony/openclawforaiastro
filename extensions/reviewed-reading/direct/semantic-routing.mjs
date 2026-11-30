@@ -166,6 +166,16 @@ export function parseSemanticDecision(
   }
   const dialogue = (value.history ?? []).slice(-20);
   let historyIndex = i.history_index;
+  // A listening correction can refer to the assistant's mistaken assumption,
+  // without borrowing a user antecedent or chart evidence from that turn.
+  if (
+    result.route === "conversation" &&
+    ["listening", "sharing"].includes(i.scope) &&
+    !i.timing &&
+    dialogue[historyIndex]?.role === "assistant"
+  ) {
+    historyIndex = -1;
+  }
   // Explanations refer to the separately resolved assistant statement. A model
   // pointing to that exact statement needs no second inference to choose a USER
   // antecedent. Other assistant turns and all reading handoffs remain invalid.
@@ -252,7 +262,7 @@ export function parseSemanticDecision(
       (marriageRequest.specific_person && i.scope !== "person_choice") ||
       (marriageRequest.pathway && i.scope === "explain_previous" && !marriageExplanation) ||
       marriageQuestionIssue(result.reply ?? "", marriageRequest, {
-        language: value.language,
+        language: i.response_language ?? value.language,
         explanation: marriageExplanation,
       }))
   ) {

@@ -1,3 +1,4 @@
+import { isTextChat } from "./text-surface.mjs";
 const lossSubject=/\b(?:wife|husband|spouse|mother|father|sister|brother|partner|papa|mummy|maa|pati|patni)\b|पत्नी|पति|माँ|माता|पिता/iu;
 const completedLoss=/\b(?:passed\s+away|died)\b|\bdeath\b[^.!?\n]{0,75}\b(?:ho\s+ga[yi]+[ae]?|hui|hua)\b|(?:निधन|मृत्यु|देहांत)[^.!?\n]{0,50}(?:हो\s*ग[यई]|हुई|हुआ)/iu;
 const negatedLoss=/\b(?:not|never|hasn.t|didn.t)\s+(?:died|passed\s+away)|\bdeath\b[^.!?\n]{0,30}\b(?:nahi|nahin)\b|(?:निधन|मृत्यु|देहांत)[^.!?\n]{0,20}नहीं/iu;
@@ -17,7 +18,7 @@ export function lifeEventContextInstruction(value) {
 // Applied only by the focused pilot before any model/tool call. A chart result
 // cannot authorize a medical recovery date or override a reported death.
 export function lifeEventBoundary(value) {
-  if(value.reply_surface!=='whatsapp')return null;
+  if(!isTextChat(value))return null;
   const q=value.query.trim();
   if(/^nfm_reply$/iu.test(q))return {kind:'form_control_reply',reply:value.language==='english'
     ?'You can write your question here.' : value.language==='hindi'?'आप अपना सवाल यहीं लिख सकते हैं।':'Aap apna sawaal yahin likh sakte hain.'};
