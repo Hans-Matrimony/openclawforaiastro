@@ -248,7 +248,8 @@ export async function interpretTurn(
   async function request(
     parser = (content) => {
       const parsed = parseTurnDecision(content, value, { allowRepeatedClarification: true });
-      return semanticRouting
+      if (!parsed) rejectedInterpretationIssue = "turn_shape";
+      return semanticRouting && parsed
         ? parseSemanticDecision(parsed, value, {
             requirePlan: env.ASTROFRIEND_PILOT_REQUEST_PLAN_REQUIRED === "1",
             onInvalid: (issue) => {
@@ -320,6 +321,9 @@ export async function interpretTurn(
           ? parser(choice.message?.content)
           : null;
       valid = Boolean(parsed);
+      if (!valid && !review && !rejectedInterpretationIssue) {
+        rejectedInterpretationIssue = choice?.finish_reason === "length" ? "output_truncated" : "invalid_model_output";
+      }
       if (semanticRouting && !review) {
         rejectedInterpretation =
           !parsed &&
@@ -469,6 +473,7 @@ export async function interpretTurn(
           explanationIntent: candidate.intent,
         });
       if (groundingIssue) {
+        try { onDiagnostic({stage:"local_review_rejected", check:"grounding", reason:groundingIssue}); } catch {}
         return { status: "reject", issues: [groundingIssue] };
       }
       const candidateValue = {
@@ -478,6 +483,7 @@ export async function interpretTurn(
       const boundaryIssue =
         naturalListening && companionBoundaryIssue(candidate.reply, candidateValue);
       if (boundaryIssue) {
+        try { onDiagnostic({stage:"local_review_rejected", check:"companion_boundary"}); } catch {}
         return { status: "reject", issues: [boundaryIssue] };
       }
       if (

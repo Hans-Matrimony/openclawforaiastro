@@ -113,6 +113,7 @@ export function parseSemanticDecision(
   value,
   { requirePlan = false, onInvalid = () => {} } = {},
 ) {
+  const invalid = (code) => { onInvalid(code); return null; };
   const i = result?.intent;
   if (
     !i ||
@@ -130,7 +131,7 @@ export function parseSemanticDecision(
     new Set(i.profile_fields).size !== i.profile_fields.length ||
     i.profile_fields.some((field) => !profileFields.includes(field))
   ) {
-    return null;
+    return invalid("intent_shape");
   }
   if (i.scope === "profile_recall") {
     // Language is inferred by the router, never by parsing profile values.
@@ -141,28 +142,28 @@ export function parseSemanticDecision(
       i.timing ||
       !i.profile_fields.length
     ) {
-      return null;
+      return invalid("profile_recall_contract");
     }
   } else if (i.profile_fields.length) {
-    return null;
+    return invalid("unexpected_profile_fields");
   }
   // Older recorded decisions have no language field. New provider schemas
   // require it; reject an unknown code rather than guessing from keywords.
   if (i.response_language !== undefined && !profileLanguages.includes(i.response_language)) {
-    return null;
+    return invalid("response_language");
   }
   if (
     i.scope === "profile_collection" &&
     (result.route !== "conversation" || i.topic !== "general" || i.subject !== "self" || i.timing)
   ) {
-    return null;
+    return invalid("profile_collection_contract");
   }
   if (i.scope === "explain_previous") {
     const prior = value.reply_to
       ? value.reply_to.role === "assistant" && value.reply_to.text
       : [...(value.history ?? [])].toReversed().find((turn) => turn.role === "assistant")?.text;
     if (result.route !== "conversation" || i.timing || !prior) {
-      return null;
+      return invalid("explanation_referent");
     }
   }
   const dialogue = (value.history ?? []).slice(-20);
@@ -185,23 +186,23 @@ export function parseSemanticDecision(
       ? value.reply_to.role === "assistant" && value.reply_to.text
       : dialogue.toReversed().find((turn) => turn.role === "assistant")?.text;
     if (dialogue[historyIndex].text !== prior) {
-      return null;
+      return invalid("explanation_history_referent");
     }
     historyIndex = -1;
   }
   if (historyIndex >= 0 && dialogue[historyIndex]?.role !== "user") {
-    return null;
+    return invalid("history_reference");
   }
   const intent = { ...i, history_index: historyIndex };
   if (requirePlan && result.request_plan === undefined) {
-    return null;
+    return invalid("missing_request_plan");
   }
   const plan =
     result.request_plan === undefined
       ? undefined
       : parseRequestPlan(result.request_plan, value, intent);
   if (plan === null || (plan && requestPlanRouteIssue(plan, { ...result, intent }))) {
-    return null;
+    return invalid("request_plan_contract");
   }
   if (
     i.scope === "profile_collection" &&
@@ -210,14 +211,14 @@ export function parseSemanticDecision(
       plan.parts[0].capability !== "conversation" ||
       plan.parts[0].subject !== "self")
   ) {
-    return null;
+    return invalid("profile_collection_plan");
   }
   if (i.topic !== "property" && i.property_event !== "none") {
     // A multi-part answer can correctly identify a later property event while
     // also copying it into the legacy primary-topic field. Keep the validated
     // per-part event and clear only that duplicate; never guess a new event.
     if (!plan?.parts.some((part) => part.topic === "property" && part.event === i.property_event)) {
-      return null;
+      return invalid("property_event_contract");
     }
     intent.property_event = "none";
   }
@@ -225,7 +226,7 @@ export function parseSemanticDecision(
     const reading = result.route === "checked_reading" && i.scope === "natal";
     const explanation = result.route === "conversation" && i.scope === "explain_previous";
     if (!reading && !explanation) {
-      return null;
+      return invalid("overview_scope");
     }
   }
   if (
@@ -242,7 +243,7 @@ export function parseSemanticDecision(
       "ordinary",
     ].includes(i.scope)
   ) {
-    return null;
+    return invalid("reading_scope");
   }
   if (
     result.route === "checked_reading" &&
@@ -250,7 +251,7 @@ export function parseSemanticDecision(
     i.timing &&
     i.property_event !== "purchase"
   ) {
-    return null;
+    return invalid("property_timing_contract");
   }
   const marriageRequest = marriageQuestion(value.query, i.topic);
   const marriageExplanation = marriageExplanationRequested(value);
