@@ -530,7 +530,7 @@ test('fallback groups period and transit support while preserving dates and pres
   assert.equal(focusedReplyIssue(reply,plan),null);
   if(lang==='hinglish') {
    assert.match(reply,/September 2027 se November 2027/);
-   assert.match(reply,/Shukra ki mahadasha, Mangal ki antardasha aur Guru ka gochar/);
+   assert.match(reply,/Shukra ki mahadasha, Mangal ki antardasha aur Guru ke gochar/);
    assert.equal((reply.match(/sahara/gu)??[]).length,1);
    assert.match(reply,/Vakri Shani rukawat/);
   } else if(lang==='english')assert.match(reply,/Venus's major period, Mars's sub-period and Jupiter's transit/);

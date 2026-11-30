@@ -87,7 +87,7 @@ test('WHY fallback explains checked period/transit support even when no new date
  assert.equal(plan.timing.status,'not_requested');
  const reply=focusedReadingFallback(plan,value);
  assert.match(reply,/Shukra ki mahadasha/);assert.match(reply,/Mangal ki antardasha/);
- assert.match(reply,/Guru ka gochar/);assert.match(reply,/Shani ka dabav/);assert.doesNotMatch(reply,/20\d\d/);
+ assert.match(reply,/Guru ke gochar/);assert.match(reply,/Shani ka dabav/);assert.doesNotMatch(reply,/20\d\d/);
  assert.match(focusedReplyIssue('Your chart shows career opportunities, as a chart-based opportunity window rather than a confirmed event.',plan),/repeated/);
  assert.equal(focusedReplyIssue(reply,plan),null);
 });
