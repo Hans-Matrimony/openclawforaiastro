@@ -206,6 +206,14 @@ export function parseSemanticDecision(
   if (plan === null || (plan && requestPlanRouteIssue(plan, { ...result, intent }))) {
     return invalid("request_plan_contract");
   }
+  // A user's timing question does not make natal-factor evidence an event
+  // calculator. Derive this execution flag from the validated capability.
+  if (
+    plan?.parts.some((part) => part.capability === "chart_factors") &&
+    !plan.parts.some((part) => part.capability === "event_timing")
+  ) {
+    intent.timing = false;
+  }
   if (
     i.scope === "profile_collection" &&
     plan &&

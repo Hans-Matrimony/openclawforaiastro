@@ -5,7 +5,6 @@ import { continuationPolicy, continuationIssue } from "./conversation-continuati
 import { eventWindowReplyIssue } from "./event-window-evidence.mjs";
 import {
   focusedReadingFallback,
-  focusedReplyIssue,
   normalizeFocusedReadingLanguage,
 } from "./focused-reading-delivery.mjs";
 import { houseLordConflicts } from "./house-evidence.mjs";
@@ -81,6 +80,11 @@ export async function plannedEvidence(
             ...entry,
             status: "checked",
             checked_evidence: packet,
+            interpretation_limits: [
+              "Calculated natal factors and active period labels support qualified traditional interpretation only.",
+              "No event timing, legal outcome, medical outcome, consent or another person's decision is established by these fields.",
+              "Keep the original question; explain relevant supplied factors and limit only its unsupported conclusion. Do not replace it with a broad overview.",
+            ],
             source_results: chartResults,
           }
         : {
@@ -147,7 +151,7 @@ export async function plannedEvidence(
   });
 }
 
-const sharedPlanPolicy = `For chart_factors, answer the exact question from the returned calculated fields even when it is outside familiar topic templates. Explain traditional meanings as interpretations, not established personal traits or events. Never invent missing aspects, divisional charts, yoga calculations, dates or outcomes. A period schedule establishes its dates and lords only, not an event forecast. Do not replace a specific factor question with a general career/marriage/money reading. If part of the requested detail is absent, state only that specific limitation and still explain the available fields. No reading_plan is required for this capability.
+const sharedPlanPolicy = `For chart_factors, answer the exact question from the returned calculated fields even when it is outside familiar topic templates. Explain traditional meanings as interpretations, not established personal traits or events. Never invent missing aspects, divisional charts, yoga calculations, dates or outcomes. A period schedule establishes its dates and lords only, not an event forecast. Do not replace a specific factor question with a general career/marriage/money reading. If part of the requested detail is absent, state only that specific limitation and still explain the available fields. No reading_plan is required for this capability. Observe interpretation_limits. For a partially answerable personal astrology question, give a concise interpretation of relevant supplied fields and state the specific unsupported conclusion once. Do not stop at a generic limitation, recite the whole chart, infer an event from period dates, or present the interpretation as proof of real-world circumstances. If no supplied factor is relevant, say so instead of inventing a connection. Practical, listening and non-astrology parts remain conversational.
 For each other part, reading_plan is authoritative for the interpretation as well as its checked_evidence. reasons.supporting supplies favorable factors, reasons.opposing supplies actual obstacles, and reasons.neutral is neither support nor an obstacle. Mention a neutral house only as a mixed indication (mile-jule sanket); do not explain the internal neutral category, list what it is not, or add consequences from it. A mixed or neutral house-strength indicator does not imply difficulty, adjustment problems, delay, or a real-life circumstance. Do not turn it into either a negative claim or a claim that there are no obstacles. Retain actual opposing factors when supplied.
 Answer each distinct goal once in ordinary chat language, usually 25-45 words for a reading and one short sentence for a limitation; there is no minimum. An attributed chart possibility already expresses uncertainty: do not stack a guarantee/admission disclaimer onto it. A part whose timing is not requested needs no date or timing disclaimer merely because another part asks when. Give any requested supplied month/year window with both boundaries; otherwise explain the missing timing once for that specific goal. An unsupported visa, bank or other person's decision must not acquire a forecast from the adjacent reading.
 Keep internal terms such as checked calculation, checked window, evidence, capability, packet, classification and status out of the reply. In Hinglish prefer natural phrases such as "padhai ke yog dikhte hain", "samay saaf nahi hai" and "visa ki tareekh kundli se nahi bata sakti" when those meanings are supported. Do not follow that clear limitation with another sentence about calculation availability. Use one plain phrase for a concept, rather than stacking synonyms such as padhai, higher education and learning. Explain chart reasons together in ordinary Hindi; use numbered houses or technical terms only when they clarify the answer. These examples are wording guidance, not additional facts. Preserve dates, actors, negation, the degree of certainty and all material opposing evidence. Review these same constraints without demanding extra caveats or a compulsory closing question.`;
@@ -281,18 +285,12 @@ export async function writePlannedReading({
           throw Error("Keep the answer concise and preserve the correct event tense.");
         }
         if (entry.status === "checked") {
-          const issue =
-            // This path always performs an independent semantic evidence and
-            // coverage review below. Let that review resolve neutral-factor
-            // negation rather than a keyword rule blocking a valid correction.
-            (entry.reading_plan &&
-              focusedReplyIssue(text, entry.reading_plan, {
-                deferNeutralMeaningToReview: true,
-                language: value.language,
-              })) ||
-            eventWindowReplyIssue(text, entry.checked_evidence.timing_estimate, {
-              requested: entry.capability === "event_timing",
-            });
+          // The mandatory evidence/coverage review judges meaning and relevance.
+          // Keep deterministic date and chart checks; do not pre-reject normal
+          // language with the separate single-topic wording heuristics.
+          const issue = eventWindowReplyIssue(text, entry.checked_evidence.timing_estimate, {
+            requested: entry.capability === "event_timing",
+          });
           if (
             issue ||
             chartClaimConflicts(text, entry.source_results).length ||

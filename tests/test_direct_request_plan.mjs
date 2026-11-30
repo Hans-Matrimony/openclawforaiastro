@@ -1371,6 +1371,118 @@ void test("unlisted personal chart question uses calculated factors and shared c
   assert.equal(calls, 3);
 });
 
+void test("partially answerable unfamiliar questions retain their goal and bounded chart evidence on every surface", async () => {
+  for (const [reply_surface, query] of [
+    ["app", "What does my kundli say about separation, and when will my divorce finish?"],
+    [
+      "web",
+      "What in my chart is relevant to starting a small creative venture? Is success certain?",
+    ],
+    [
+      "whatsapp",
+      "Kundli mein mere research ke interest ko kya support milta hai, admission pakka hai?",
+    ],
+  ]) {
+    const input = { ...value, reply_surface, query };
+    const topic = reply_surface === "app" ? "relationship" : "general";
+    const plan = {
+      context_mode: "new_question",
+      response_mode: "answer_only",
+      parts: [
+        {
+          id: "q1",
+          question: query,
+          topic,
+          subject: "self",
+          capability: "chart_factors",
+          event: "none",
+        },
+      ],
+    };
+    let calls = 0,
+      charts = 0;
+    const reply =
+      "Your Moon is in Virgo. That placement alone cannot establish the outcome you asked about.";
+    const result = await directAnswer(input, {
+      env,
+      now: () => now,
+      makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+      makeTools: () => async () => {
+        charts++;
+        return raw;
+      },
+      fetchImpl: async (_, options) => {
+        calls++;
+        const request = JSON.parse(options.body);
+        if (calls === 1)
+          return respond({
+            route: "checked_reading",
+            reply: "",
+            intent: { ...intent, topic, timing: true },
+            request_plan: plan,
+          });
+        const data = JSON.parse(request.messages.at(-1).content);
+        assert.equal(data.request_plan.latest_message, query);
+        assert.equal(data.parts[0].question, query);
+        assert.equal(data.parts[0].status, "checked");
+        assert.ok(data.parts[0].interpretation_limits.length);
+        assert.equal(data.parts[0].checked_evidence.event_windows, undefined);
+        assert.equal(data.parts[0].checked_evidence.event_timing, undefined);
+        assert.equal(data.parts[0].reading_plan, undefined);
+        return respond(
+          calls === 2
+            ? { answers: [{ id: "q1", answer: reply, reason: "" }], follow_up: "" }
+            : { evidence_ok: true, reason: "", presentation_issue: "", ...coverage(plan) },
+        );
+      },
+    });
+    assert.equal(result.reply, reply);
+    assert.equal(charts, 1);
+    assert.equal(calls, 3);
+  }
+});
+
+void test("cross-domain wording reaches independent coverage review without a keyword rejection", async () => {
+  const input = {
+    ...value,
+    query: "Does my chart support foreign university studies?",
+    language: "english",
+  };
+  const plan = {
+    context_mode: "new_question",
+    response_mode: "answer_only",
+    parts: [{ ...parts[0], topic: "abroad", capability: "natal_outlook", question: input.query }],
+  };
+  const entries = await plannedEvidence(input, plan, [raw], { now });
+  let writes = 0,
+    reviews = 0;
+  const answer =
+    "The strong ninth house supports higher studies and foreign opportunities in this interpretation. The twelfth house gives mixed indications. Admission is not guaranteed.";
+  const result = await writePlannedReading({
+    value: input,
+    requestPlan: plan,
+    entries,
+    now,
+    generate: async (_prompt, data, stage) => {
+      if (stage === "write") {
+        writes++;
+        return JSON.stringify({ answers: [{ id: "q1", answer, reason: "" }], follow_up: "" });
+      }
+      reviews++;
+      assert.equal(JSON.parse(data).proposed, answer);
+      return JSON.stringify({
+        evidence_ok: true,
+        reason: "",
+        presentation_issue: "",
+        ...coverage(plan),
+      });
+    },
+  });
+  assert.equal(result, answer);
+  assert.equal(writes, 1);
+  assert.equal(reviews, 1);
+});
+
 void test("chart-factor evidence does not borrow another person's chart or conflicting calculations", async () => {
   const plan = {
     ...rawPlan,
