@@ -17,6 +17,13 @@ test("redundant timing suffix is removed without changing uncertainty or specifi
   assert.equal(
     removeRedundantTimingDisclaimer(
       base +
+        " Is dauran mauke ubhar sakte hain, halanki yeh kundli-aadharit anuman hai—exact joining date nahi.",
+    ),
+    base + " Is dauran mauke ubhar sakte hain.",
+  );
+  assert.equal(
+    removeRedundantTimingDisclaimer(
+      base +
         "\n\nRahu ki pratikool sthiti bhi saath hai, isliye yeh naukri milne ki pakki avadhi nahi, balki behtar avsar ka samay hai.",
     ),
     base + "\n\nRahu ki pratikool sthiti bhi saath hai.",
