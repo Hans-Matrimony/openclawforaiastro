@@ -83,7 +83,7 @@ export function whatsappWordingIssue(reply, value, { pilotReading = false } = {}
 // Preserve every word and date when a short answer only needs paragraph
 // boundaries. Overlong sentences still go through the existing wording edit.
 export function fitWhatsAppReadingParagraphs(reply,value){
-  if(!isTextChat(value)||detail.test(value.query)||!prose(reply)||reply.trim().split(/\s+/u).length>50)return reply;
+  if(!isTextChat(value)||detail.test(value.query)||!prose(reply))return reply;
   if(!reply.trim().split(/\n\s*\n/u).some(part=>part.trim().split(/\s+/u).length>35))return reply;
   const sentences=reply.trim().split(/\n\s*\n|(?<=[.!?।])\s+/u),groups=[];
   for(const sentence of sentences){

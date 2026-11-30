@@ -79,6 +79,15 @@ test('short readings get lossless complete-sentence paragraph boundaries without
  const long='word '.repeat(55);assert.equal(fitWhatsAppReadingParagraphs(long,value),long);
  const sentence='word '.repeat(40).trim()+'.';assert.equal(fitWhatsAppReadingParagraphs(sentence,value),sentence);
 });
+test('long app and web readings split at sentence boundaries without losing evidence',()=>{
+ const sentence='This is a carefully qualified explanation of the available evidence and its limitations without making any promise about an outcome.';
+ const reply=Array(3).fill(sentence).join(' ');
+ for(const reply_surface of ['app','web','whatsapp']){
+  const fitted=fitWhatsAppReadingParagraphs(reply,{...value,reply_surface});
+  assert.equal(fitted.replace(/\s+/gu,' '),reply);
+  assert.equal(fitted.split('\n\n').length,3);
+ }
+});
 test('the real agent corrects a captured wrong dignity without recalculating or replacing the abroad answer',async()=>{
  let calls=0,charts=0;
  const reply=await directAnswer(value,{
