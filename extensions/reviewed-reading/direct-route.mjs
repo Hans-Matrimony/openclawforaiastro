@@ -9,6 +9,7 @@ export const directEnabled = directReleaseEnabled;
 // Fixed internal categories only. Never log arbitrary exception text, tool
 // arguments, provider bodies, request contents or personal identifiers.
 export function directFailureCategory(error) {
+  if (error?.code === "open_calculation_failed") return "open_calculation_failed";
   if (error?.code === "reading_review_failed") return "reading_review_failed";
   if (error?.code === "conversation_review_failed") {
     return "conversation_review_failed";
@@ -116,6 +117,7 @@ export function createDirectHandler(
     async (value, requestOptions) => {
       try {
         const result = await calculate(value, { env, signal: requestOptions?.signal });
+        if (result?.answer_response_flow === "open_calculation") return result;
         // Focused replies are reviewed in their final display form. The legacy
         // formatter removes evidence words (e.g. retrograde) and punctuation, so
         // running it after review can change both meaning and grammar.

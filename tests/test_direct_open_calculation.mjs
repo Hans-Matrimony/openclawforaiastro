@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { openCalculationFlow } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
+const value = {
+  query: "Could moving my workshop closer to home affect my plans?",
+  history: [],
+  language: "english",
+  user_gender: "male",
+};
+const reply = (text) => ({ finish_reason: "stop", message: { content: text } });
+const tool = (id, name, args) => ({
+  id,
+  type: "function",
+  function: { name, arguments: JSON.stringify(args) },
+});
+
+test("unlisted practical questions need no category or chart", async () => {
+  let calls = 0;
+  const result = await openCalculationFlow(value, {
+    execute: () => assert.fail("No calculation needed"),
+    generate: async (body) => {
+      calls++;
+      assert.equal(
+        body.messages.some((m) => m.content?.includes("intent.topic:")),
+        false,
+      );
+      return body.review
+        ? reply('{"ok":true,"issues":[]}')
+        : reply(
+            "A shorter commute could leave more time for work. Compare rent, customer access and transport costs first.",
+          );
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.tools.length, 0);
+});
+
+test("model can inspect chart then request an additional calculation before answering", async () => {
+  let turn = 0;
+  const executed = [];
+  const result = await openCalculationFlow(
+    { ...value, query: "Vehicle timing, and why?" },
+    {
+      execute: async (name, args) => {
+        executed.push(name);
+        return { status: "checked", args };
+      },
+      generate: async (body) => {
+        if (body.review) {
+          assert.ok(body.messages[1].content.includes("calculate_event_timing"));
+          return reply('{"ok":true,"issues":[]}');
+        }
+        turn++;
+        if (turn === 1)
+          return {
+            finish_reason: "tool_calls",
+            message: {
+              tool_calls: [
+                tool("a", "mcp__VedAstro__get_horoscope_predictions", { subject: "self" }),
+              ],
+            },
+          };
+        if (turn === 2) {
+          assert.equal(body.messages.at(-1).role, "tool");
+          return {
+            finish_reason: "tool_calls",
+            message: {
+              tool_calls: [
+                tool("b", "calculate_event_timing", {
+                  subject: "self",
+                  topic: "vehicle",
+                  event: "purchase",
+                }),
+              ],
+            },
+          };
+        }
+        return reply("The calculation did not identify a purchase period.");
+      },
+    },
+  );
+  assert.deepEqual(executed, [
+    "mcp__VedAstro__get_horoscope_predictions",
+    "calculate_event_timing",
+  ]);
+  assert.equal(result.modelCalls, 4);
+});
+
+test("unknown tools never execute and corrected factual answers receive review", async () => {
+  let turn = 0,
+    review = 0;
+  const result = await openCalculationFlow(value, {
+    execute: () => assert.fail("Unknown tool"),
+    generate: async (body) => {
+      if (body.review)
+        return reply(
+          JSON.stringify(
+            ++review === 1 ? { ok: false, issues: ["Invented date"] } : { ok: true, issues: [] },
+          ),
+        );
+      if (++turn === 1)
+        return {
+          finish_reason: "tool_calls",
+          message: { tool_calls: [tool("x", "delete_history", {})] },
+        };
+      return reply(turn === 2 ? "An invented date." : "No calculation established a date.");
+    },
+  });
+  assert.equal(result.reply, "No calculation established a date.");
+  assert.equal(result.modelCalls, 5);
+});
+
+test("repeated tool calls reuse results and model loops are bounded", async () => {
+  let executed = 0;
+  await assert.rejects(
+    openCalculationFlow(value, {
+      execute: async () => {
+        executed++;
+        return {};
+      },
+      generate: async () => ({
+        finish_reason: "tool_calls",
+        message: {
+          tool_calls: [
+            tool("x", "calculate_event_timing", {
+              subject: "self",
+              topic: "career",
+              event: "none",
+            }),
+          ],
+        },
+      }),
+    }),
+    /budget/,
+  );
+  assert.equal(executed, 1);
+});
+
+test("truncated final replies cannot bypass review", async () => {
+  await assert.rejects(
+    openCalculationFlow(value, {
+      generate: async () => ({ finish_reason: "length", message: { content: "Partial" } }),
+    }),
+    /Incomplete/,
+  );
+});
+
+test("three calculation rounds leave room for a complete factual correction and review", async () => {
+  let turns = 0,
+    reviews = 0;
+  const result = await openCalculationFlow(value, {
+    execute: async () => ({ verified: true }),
+    generate: async (body) => {
+      if (body.review)
+        return reply(
+          JSON.stringify(
+            ++reviews === 1
+              ? { ok: false, issues: ["Clarify general relationship scope"] }
+              : { ok: true, issues: [] },
+          ),
+        );
+      if (++turns <= 3)
+        return {
+          finish_reason: "tool_calls",
+          message: {
+            tool_calls: [
+              tool(String(turns), "calculate_event_timing", {
+                subject: "self",
+                topic: "relationship",
+                event: "general",
+              }),
+            ],
+          },
+        };
+      if (turns === 5) assert.match(body.messages.at(-1).content, /unseen draft/);
+      return reply(turns === 4 ? "Draft requiring correction." : "A complete corrected answer.");
+    },
+  });
+  assert.equal(result.reply, "A complete corrected answer.");
+  assert.equal(result.modelCalls, 7);
+});
+
+test("a relatives missing birth details produce a clarification instead of account-owner predictions", async () => {
+  const result = await openCalculationFlow(
+    {
+      ...value,
+      query: "When will my son marry?",
+      birth: { date: "1998-10-18", time: "06:35", location_name: "Jaipur, India" },
+    },
+    {
+      execute: () => assert.fail("Do not calculate the parents chart"),
+      generate: async (body) => {
+        if (body.review) return reply('{"ok":true,"issues":[]}');
+        assert.match(body.messages[0].content, /never use the parent/);
+        return reply("Please share your son?s birth date, time and birthplace.");
+      },
+    },
+  );
+  assert.equal(result.tools.length, 0);
+  assert.match(result.reply, /son/);
+});

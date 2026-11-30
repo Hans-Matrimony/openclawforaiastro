@@ -26,6 +26,35 @@ function exchange(body, method = "POST") {
   return { request, response };
 }
 
+for (const surface of ["app", "web", "whatsapp"]) {
+  test(`open calculation HTTP preserves reviewed words and bubbles on ${surface}`, async () => {
+    const { createDirectHandler } = await import("../extensions/reviewed-reading/direct-route.mjs");
+    const reply =
+      "January 2027 to June 2027 is an estimated opportunity.\n\nSaturn is retrograde; this is not a guarantee.\n\nHow are you feeling about the search?";
+    const handler = createDirectHandler(
+      async () => ({ reply, answer_response_flow: "open_calculation" }),
+      {
+        env: {
+          ASTROFRIEND_DIRECT_MODE: "production",
+          ASTROFRIEND_DIRECT_ENVIRONMENT: "production",
+        },
+      },
+    );
+    const { request, response } = exchange(
+      JSON.stringify({
+        user_id: "synthetic-a",
+        query: "When?",
+        history: [],
+        language: "english",
+        reply_surface: surface,
+      }),
+    );
+    await handler(request, response);
+    assert.equal(response.status, 200);
+    assert.equal(response.body.reply, reply);
+  });
+}
+
 void test("HTTP delivery preserves a reviewed multipart Hindi reply exactly", async () => {
   const { createDirectHandler } = await import("../extensions/reviewed-reading/direct-route.mjs");
   const reply =

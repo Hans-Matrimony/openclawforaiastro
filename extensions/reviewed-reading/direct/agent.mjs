@@ -1,3 +1,4 @@
+import { openCalculationWithMemory } from "./open-calculation-adapter.mjs";
 import { partialBirthCollectionReply } from "./birth-collection.mjs";
 import { invalidGunaScore } from "./birth-evidence.mjs";
 import { isBriefWhatsAppGreeting } from "./brief-greeting.mjs";
@@ -365,6 +366,20 @@ export async function directAnswer(
     sourceFlow &&
     isTextChat(value) &&
     env.ASTROFRIEND_CONVERSATION_PROGRESS_V2_ENABLED === "1";
+  // Text surfaces enter the tool loop before legacy topic classification.
+  if (env.ASTROFRIEND_OPEN_CALCULATION_FLOW === "1" && sourceFlow && isTextChat(value)) {
+    if (!release && env.VEDASTRO_DIRECT_ENVIRONMENT !== "development") {
+      throw new Error("Source flow requires development or an authorized release pilot");
+    }
+    const signal = requestSignal
+      ? AbortSignal.any([requestSignal, AbortSignal.timeout(120000)])
+      : AbortSignal.timeout(120000);
+    signal.throwIfAborted();
+    return openCalculationWithMemory(value, {
+      env, fetchImpl, makeTools, makeMemory, now, signal,
+      redact: (text) => redactIdentity(text, value.user_id),
+    });
+  }
   const topicGuidesEnabled = Boolean(pilotTopicPrompt(env, value, true));
   const coherentPilot = coherentReadingEnabled(env, value);
   const focusedPilot = focusedReadingEnabled(env, value);

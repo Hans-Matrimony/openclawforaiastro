@@ -1,0 +1,256 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
+import { openCalculationAnswer } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
+import { sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
+import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
+
+const env = {
+  OPENROUTER_API_KEY: "test",
+  ASTROFRIEND_DIRECT_MODE: "production",
+  ASTROFRIEND_DIRECT_ENVIRONMENT: "production",
+  VEDASTRO_DIRECT_FLOW: "source",
+  ASTROFRIEND_OPEN_CALCULATION_FLOW: "1",
+  ASTROFRIEND_CONVERSATION_MEMORY_ENABLED: "1",
+  ASTROFRIEND_READING_WRITER_MODEL: "openai/gpt-6-luna",
+};
+const birth = { date: "1998-10-18", time: "06:35", location_name: "Jaipur, India" };
+const value = {
+  user_id: "919000009997",
+  user_gender: "male",
+  query: "How should I plan the workshop?",
+  language: "english",
+  birth,
+  history: [],
+  reply_surface: "app",
+};
+const choice = (content) => ({ finish_reason: "stop", message: { content } });
+const selected = (subject, extra = {}) => ({
+  finish_reason: "tool_calls",
+  message: {
+    tool_calls: [
+      {
+        id: "c1",
+        type: "function",
+        function: {
+          name: "mcp__VedAstro__get_horoscope_predictions",
+          arguments: JSON.stringify({ subject, ...extra }),
+        },
+      },
+    ],
+  },
+});
+const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
+
+for (const surface of ["app", "web", "whatsapp"])
+  test(`${surface} bypasses legacy routing, preserves history, quotes and memory without writing`, async () => {
+    let count = 0;
+    const result = await directAnswer(
+      {
+        ...value,
+        reply_surface: surface,
+        reply_to: "A quoted earlier question",
+        history: [{ role: "user", text: "I prefer short answers" }],
+      },
+      {
+        env,
+        makeMemory: () => ({
+          read: async () => ["[preference] quiet work environment"],
+          write: () => assert.fail("No write requested"),
+        }),
+        fetchImpl: async (url, options) => {
+          const body = JSON.parse(options.body);
+          assert.equal(body.temperature, undefined);
+          if (count++ === 0) {
+            assert.ok(body.tools);
+            const context = JSON.parse(body.messages[1].content);
+            assert.equal(context.history[0].text, "I prefer short answers");
+            assert.equal(context.quoted_message, "A quoted earlier question");
+            assert.match(context.saved_context[0], /quiet/);
+            return response(
+              choice("Keep one quiet workspace and start with your most important task."),
+            );
+          }
+          return response(choice('{"ok":true,"issues":[]}'));
+        },
+      },
+    );
+    assert.equal(count, 2);
+    assert.equal(result.answer_response_flow, "open_calculation");
+  });
+
+test("self calculations pin authenticated birth instead of model supplied replacements", async () => {
+  let calls = 0,
+    readings = 0;
+  await openCalculationAnswer(value, {
+    env,
+    makeTools: (options) =>
+      createTools({
+        ...options,
+        reading: async (name, args) => {
+          readings++;
+          assert.equal(args.birth_date, birth.date);
+          assert.equal(args.birth_time, birth.time);
+          assert.equal(args.location_name, birth.location_name);
+          return sourceReading(name, args, null, { rawSource: true });
+        },
+      }),
+    fetchImpl: async (url, options) => {
+      const body = JSON.parse(options.body);
+      if (++calls === 1)
+        return response(
+          selected("self", {
+            birth_date: "2000-01-01",
+            birth_time: "12:00",
+            location_name: "Delhi, India",
+          }),
+        );
+      if (!body.response_format) {
+        assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+        assert.ok(!body.messages.at(-1).content.includes("Do not generate the companion"));
+      }
+      return response(
+        choice(
+          body.response_format ? '{"ok":true,"issues":[]}' : "Here is the chart interpretation.",
+        ),
+      );
+    },
+  });
+  assert.equal(readings, 1);
+});
+
+test("another person can use their user-authored earlier birth form without borrowing self", async () => {
+  let calls = 0,
+    readings = 0;
+  const text = "My son\nBirth date: 2001-02-03\nBirth time: 08:15\nPlace: Delhi, India";
+  await openCalculationAnswer(
+    { ...value, query: "When will my son marry?", history: [{ role: "user", text }] },
+    {
+      env,
+      makeTools: (options) =>
+        createTools({
+          ...options,
+          reading: async (name, args) => {
+            readings++;
+            assert.equal(args.birth_date, "2001-02-03");
+            assert.equal(args.birth_time, "08:15");
+            assert.equal(args.location_name, "Delhi, India");
+            return sourceReading(name, args, null, { rawSource: true });
+          },
+        }),
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        if (++calls === 1) return response(selected("other", { birth_message_index: 0 }));
+        return response(
+          choice(body.response_format ? '{"ok":true,"issues":[]}' : "Your son has his own chart."),
+        );
+      },
+    },
+  );
+  assert.equal(readings, 1);
+});
+
+for (const subject of ["self", "other"])
+  test(`missing ${subject} details cannot execute invented birth arguments`, async () => {
+    let calls = 0;
+    await openCalculationAnswer(
+      { ...value, birth: null },
+      {
+        env,
+        makeTools: () => assert.fail("Unconfirmed details must not reach calculator"),
+        fetchImpl: async (url, options) => {
+          const body = JSON.parse(options.body);
+          if (++calls === 1)
+            return response(
+              selected(subject, {
+                birth_date: "2000-01-01",
+                birth_time: "12:00",
+                location_name: "Delhi, India",
+              }),
+            );
+          if (!body.response_format) assert.match(body.messages.at(-1).content, /missing/);
+          return response(
+            choice(
+              body.response_format
+                ? '{"ok":true,"issues":[]}'
+                : "Please share the birth date, time and birthplace.",
+            ),
+          );
+        },
+      },
+    );
+  });
+
+test("assistant supplied birth data cannot become another persons confirmed profile", async () => {
+  let calls = 0;
+  await openCalculationAnswer(
+    {
+      ...value,
+      history: [
+        {
+          role: "assistant",
+          text: "Birth date: 2001-02-03\nBirth time: 08:15\nPlace: Delhi, India",
+        },
+      ],
+    },
+    {
+      env,
+      makeTools: () => assert.fail("Assistant facts are not confirmation"),
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        if (++calls === 1) return response(selected("other", { birth_message_index: 0 }));
+        return response(
+          choice(
+            body.response_format
+              ? '{"ok":true,"issues":[]}'
+              : "Please confirm their birth details.",
+          ),
+        );
+      },
+    },
+  );
+});
+
+test("memory outage keeps the conversation available and never claims a successful save", async () => {
+  let calls = 0;
+  await directAnswer(
+    { ...value, query: "Please remember I prefer short answers" },
+    {
+      env,
+      makeMemory: () => ({
+        read: async () => {
+          throw Error("offline");
+        },
+        write: async () => {
+          throw Error("offline");
+        },
+      }),
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        if (calls++ === 0) {
+          assert.equal(JSON.parse(body.messages[1].content).memory_update_status, "unavailable");
+          return response(
+            choice("I can keep this reply short, but could not save that preference."),
+          );
+        }
+        return response(choice('{"ok":true,"issues":[]}'));
+      },
+    },
+  );
+});
+
+test("provider errors do not enter the legacy unreviewed path", async () => {
+  let calls = 0;
+  await assert.rejects(
+    directAnswer(value, {
+      env,
+      makeMemory: () => ({ read: async () => [] }),
+      fetchImpl: async () => {
+        calls++;
+        return new Response(JSON.stringify({ error: { message: "unavailable" } }), { status: 503 });
+      },
+    }),
+    { code: "open_calculation_failed" },
+  );
+  assert.equal(calls, 1);
+});
