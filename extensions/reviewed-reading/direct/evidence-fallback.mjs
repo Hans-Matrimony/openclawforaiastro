@@ -3,6 +3,7 @@ import { fallbackFactor } from "./fallback-factors.mjs";
 // A failed bounded correction must not become a transport failure or publish
 // the rejected prediction. This fallback uses only returned period facts.
 export function evidenceFallback(results, language, query = "") {
+  const english = language === "english";
   const area = /career|job|work|naukri|fields?/i.test(query)
     ? "career"
     : /financ|money|pais|income/i.test(query)
@@ -24,7 +25,6 @@ export function evidenceFallback(results, language, query = "") {
     ? signals[0]
     : null;
   if (signal && ["POSITIVE", "NEGATIVE", "MIXED"].includes(signal.trend)) {
-    const english = language === "english";
     const label = { career: "Career", money: "Finance", marriage: "Relationship" }[area];
     const trend = { POSITIVE: "supportive", NEGATIVE: "challenging", MIXED: "mixed" }[signal.trend];
     const timing = /\b(?:when|kab|year|saal|date|timing)\b/i.test(query);
@@ -68,14 +68,13 @@ export function evidenceFallback(results, language, query = "") {
             }[signal.trend]
           }.`) +
       (factors ? " " + factors + "." : "") +
-      "\n\n" +
-      (timing ? timingLine : english
-          ? area === "career"
+      (timing
+        ? "\n\n" + timingLine
+        : area === "career" && /\b(?:fields?|which career|kaun\s*sa career)\b/i.test(query)
+          ? "\n\n" + (english
             ? "This reading does not identify one career field as better than the others."
-            : `The ${label.toLowerCase()} reading has ${trend} indications.`
-          : area === "career"
-            ? "Is reading mein kisi ek career field ko baaki se behtar batane ka aadhar nahi mila."
-            : `${label} ki reading mein ${trend} sanket hain.`)
+            : "Is reading mein kisi ek career field ko baaki se behtar batane ka aadhar nahi mila.")
+          : "")
     );
   }
   const schedules = results.flatMap((raw) => {

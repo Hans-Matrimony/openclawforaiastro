@@ -6,6 +6,27 @@ import { formatDisplayReply } from "../extensions/reviewed-reading/direct/format
 import { contextualClosing } from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
 import { fallbackFactor } from "../extensions/reviewed-reading/direct/fallback-factors.mjs";
 
+void test("general career questions do not receive an unrelated field comparison", () => {
+  const row = JSON.stringify({engine: "local-sweph-v2", verdict_signals: [
+    {area: "career", trend: "MIXED", positive: [], negative: []},
+  ]});
+  const reply = evidenceFallback([row], "hinglish", "Meri naukri ke liye aane wala samay kaisa hai?");
+  assert.match(reply, /sahyog bhi hai aur rukawatein bhi/);
+  assert.doesNotMatch(reply, /field|baaki|reading mein mixed/);
+});
+
+void test("unclassified question with upcoming periods does not throw a language scope error", () => {
+  const row = JSON.stringify({engine: "local-sweph-v2", dasha: {
+    current_antardasha: {lord: "Moon", to: "2027-09-15"},
+    upcoming_antardashas: [{lord: "Mars", from: "2027-09-15", to: "2028-11-14"}],
+  }});
+  for (const language of ["english", "hinglish"]) {
+    const reply = evidenceFallback([row], language, "Tell me about my next chapter");
+    assert.match(reply, /Mars.*2027-09-15.*2028-11-14/);
+    assert.doesNotMatch(reply, /will improve|will marry/);
+  }
+});
+
 void test("observed source factors become complete sentences without scores or raw labels", () => {
   const row = {
     engine: "local-sweph-v2",
