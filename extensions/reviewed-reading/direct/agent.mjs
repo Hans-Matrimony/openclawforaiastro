@@ -1,4 +1,7 @@
 import { createMemory } from "./memory.mjs";
+import { interpretationBubbles } from "./interpretation-bubbles.mjs";
+import { knowledgeConfig } from "./interpretation-knowledge.mjs";
+import { INTERPRETATION_INSTRUCTION, reviewInterpretation } from "./interpretation-review.mjs";
 import { createTools, TOOLS } from "./tools.mjs";
 import { SOURCE_CONFIG } from "./source-contract.mjs";
 import { generationSettings } from "./generation.mjs";
@@ -10,7 +13,12 @@ import { evidenceFallback } from "./evidence-fallback.mjs";
 import { chartClaimConflicts } from "./chart-claims.mjs";
 import { houseLordConflicts } from "./house-evidence.mjs";
 import { ordinaryReply } from "./ordinary-reply.mjs";
-import { formatDisplayReply, formatReadingReply, sanitizeBindus } from "./format-reply.mjs";
+import {
+  formatDisplayReply,
+  formatReadingReply,
+  sanitizeBindus,
+  removeReplyDashes,
+} from "./format-reply.mjs";
 import { deathTimingReply, isDeathTimingQuestion } from "./sensitive-reply.mjs";
 import { readingContext } from "./context.mjs";
 import {
@@ -81,6 +89,10 @@ export async function directAnswer(
     now(),
     { separateCompanion: env.VEDASTRO_DIRECT_CONTEXTUAL_CLOSING === "1", sourceFlow },
   );
+  const interpretationRag = Boolean(knowledgeConfig(env));
+  if (interpretationRag) {
+    context.prompt += "\n\n" + INTERPRETATION_INSTRUCTION;
+  }
   const execute = makeTools({ memory, birth: value.birth, env, fetchImpl, signal, now });
   const scopeInstruction = questionScopeInstruction(value.query);
   if (scopeInstruction && !sourceFlow) {
@@ -401,8 +413,24 @@ export async function directAnswer(
     if (ordinaryConcern) {
       reply = ordinaryReply(reply, value);
     }
+    if (interpretationRag && chartResults.length) {
+      if (upstreamCalls >= maxCalls) {
+        throw new Error("Interpretation review call budget exhausted");
+      }
+      upstreamCalls++;
+      const reviewed = await reviewInterpretation(reply, value, chartResults, {
+        env,
+        fetchImpl,
+        signal,
+        generation,
+      });
+      reply = reviewed.reply;
+      answerUsage.push(reviewed.usage);
+    }
     const formatted = formatReadingReply(
-      sanitizeBindus(deathTimingReply(value.query, reply, value.language)),
+      interpretationRag
+        ? deathTimingReply(value.query, reply, value.language)
+        : sanitizeBindus(deathTimingReply(value.query, reply, value.language)),
       readingTools.size > 0 && !isDeathTimingQuestion(value.query),
       { friendlyClosing: true, separateCompanion: env.VEDASTRO_DIRECT_CONTEXTUAL_CLOSING === "1" },
     );
@@ -475,7 +503,9 @@ export async function directAnswer(
     }
     return {
       schema: "vedastro-direct-reply-v1",
-      reply: limitResponseLength(formatDisplayReply(finalReply)),
+      reply: interpretationRag
+        ? interpretationBubbles(removeReplyDashes(finalReply))
+        : limitResponseLength(formatDisplayReply(finalReply)),
       answer_model_calls: upstreamCalls,
       answer_cache_hits: cacheHits,
       answer_reading_tools: [...readingTools],

@@ -87,6 +87,8 @@ COPY skills/horoscope/calculate.py skills/horoscope/scheduler.py skills/horoscop
     skills/horoscope/daily_provider.py skills/horoscope/daily_wording.py skills/horoscope/vedha_geometry.py \
     skills/horoscope/SKILL.md /app/bootstrap/skills/horoscope/
 COPY skills/qdrant/qdrant_client.py /app/bootstrap/skills/qdrant/qdrant_client.py
+COPY skills/qdrant/interpretation-examples.json /app/skills/qdrant/interpretation-examples.json
+COPY scripts/seed-dev-interpretation-knowledge.mjs /app/scripts/seed-dev-interpretation-knowledge.mjs
 COPY skills/mongo_logger/logger_client.py skills/mongo_logger/fetch_history.py \
     skills/mongo_logger/service_auth.py /app/bootstrap/skills/mongo_logger/
 COPY app/whatsapp-support/workspace-astrologer/KUNDLI_RESPONSE.md \

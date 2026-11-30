@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { sourceReading } from "./source-engine.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
+import { enrichCalculatedReading } from "./interpretation-knowledge.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "assets");
 const PREFIX = "mcp__VedAstro__";
@@ -125,9 +126,10 @@ export function createTools({
     }
     // Dev v2 uses its local Swiss Ephemeris tools by default, without an MCP round trip.
     if (env.VEDASTRO_DIRECT_USE_LOCAL_ENGINE !== "0") {
-      const result = await reading(name, args, store.birth, {
+      const calculated = await reading(name, args, store.birth, {
         rawSource: env.VEDASTRO_DIRECT_FLOW === "source",
       });
+      const result = await enrichCalculatedReading(calculated, { env, fetchImpl, signal });
       if (result?.isError) {
         throw new Error("Local reading unavailable");
       }
