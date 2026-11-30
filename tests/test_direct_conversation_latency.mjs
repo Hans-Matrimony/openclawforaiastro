@@ -86,7 +86,6 @@ void test("an exact assistant explanation reference is normalized without allowi
   assert.equal(parsed.intent.history_index, -1);
   assert.equal(candidate.intent.history_index, 1, "Do not mutate the captured model output");
   for (const intent of [
-    { ...candidate.intent, history_index: 99 },
     { ...candidate.intent, scope: "natal" },
     { ...candidate.intent, timing: true },
   ]) {
@@ -96,15 +95,15 @@ void test("an exact assistant explanation reference is normalized without allowi
     parseSemanticDecision(candidate, {
       ...value,
       reply_to: { role: "assistant", text: "A different quoted answer." },
-    }),
-    null,
+    }).intent.history_index,
+    -1,
   );
   assert.equal(
     parseSemanticDecision(candidate, {
       ...value,
       history: [...value.history, { role: "assistant", text: "An unrelated later reply." }],
-    }),
-    null,
+    }).intent.history_index,
+    -1,
   );
 });
 
@@ -221,4 +220,65 @@ void test("the source model does not inherit reasoning parameters from an absent
   assert.equal(result.decision.reply, candidate.reply);
   assert.equal(requests.length, 2);
   assert.ok(requests.every((body) => body.reasoning === undefined));
+});
+
+void test("a reviewed request keeps its interpretation while only reply wording is repaired", async () => {
+  const plan = {
+    context_mode: "follow_up",
+    response_mode: "answer_only",
+    parts: [
+      {
+        id: "q1",
+        question: "Explain the previous answer",
+        topic: "relationship",
+        subject: "self",
+        capability: "previous_reply",
+        event: "none",
+      },
+    ],
+  };
+  const replies = [
+    { ...candidate, request_plan: plan },
+    {
+      status: "reject",
+      issues: ["Explain more plainly."],
+      request_plan_ok: true,
+      request_coverage: [{ id: "q1", addressed: true }],
+    },
+    {
+      reply: "I meant that the earlier reading suggested a relationship may take time to develop.",
+    },
+    {
+      status: "accept",
+      issues: [],
+      request_plan_ok: true,
+      request_coverage: [{ id: "q1", addressed: true }],
+    },
+  ];
+  const requests = [];
+  const result = await interpretTurn(value, {
+    env,
+    signal: new AbortController().signal,
+    redact: (text) => text,
+    now: () => new Date("2026-11-29T05:00:00Z"),
+    semanticRouting: true,
+    fetchImpl: async (_, options) => {
+      const body = JSON.parse(options.body);
+      requests.push(body);
+      return Response.json({
+        choices: [
+          {
+            finish_reason: "stop",
+            message: { content: JSON.stringify(replies[requests.length - 1]) },
+          },
+        ],
+      });
+    },
+  });
+  assert.equal(requests.length, 4);
+  assert.deepEqual(requests[2].response_format.json_schema.schema.required, ["reply"]);
+  assert.equal(result.decision.route, "conversation");
+  assert.equal(result.decision.intent.scope, "explain_previous");
+  assert.equal(result.decision.request_plan.parts[0].capability, "previous_reply");
+  assert.equal(result.decision.reply, replies[2].reply);
 });

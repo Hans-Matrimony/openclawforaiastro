@@ -270,3 +270,32 @@ void test("a complete checked explanation does not spend extra requests manufact
     assert.equal(reviews, 1);
   }
 });
+
+void test("explanations use the server-resolved statement instead of a redundant history index", () => {
+  const value = {
+    ...base,
+    reply_to: undefined,
+    history: [
+      { role: "user", text: "Career kaisa rahega?" },
+      { role: "assistant", text: "An unrelated older career answer." },
+      ...base.history,
+    ],
+  };
+  for (const history_index of [0, 1, 2, 3, 99]) {
+    const result = parseSemanticDecision(
+      { route: "conversation", reply: explained, intent: { ...intent, history_index } },
+      value,
+    );
+    assert.equal(result.intent.history_index, -1);
+    assert.equal(explanationContext(value, result.intent).text, prior);
+    assert.ok(
+      conversationGroundingIssue(
+        explained.replace("2028", "2030"),
+        value,
+        savedBirthContext(value.birth),
+        false,
+        { focused: true, explanationIntent: result.intent },
+      ),
+    );
+  }
+});

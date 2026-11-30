@@ -90,7 +90,7 @@ An explanation of an already answered overview keeps topic overview with route c
 intent.scope: natal for personal astrology; person_choice for a particular person's return, feelings or decisions; medical_recovery for recovery/cure timing; bereavement for a reported real loss; remarriage for another marriage after a prior marriage; death_prediction for lifespan/death timing; profile_update for birth details/corrections; ordinary for conversation, concepts, listening, advice or writing tasks.
 Use scope profile_recall with route conversation when the user asks what their saved name or birth details are. Set profile_fields to just the requested fields: name, birth_date, birth_time, birth_place, gender. A question asking what details you remember is a recall request, not a profile update or astrology prediction. The server formats these fields from the authenticated selected profile, which overrides older memories and conversation examples. Set profile_fields to [] for every other scope. Do not use profile_recall for another person's details, a general memory question, a translation/quote request or a mixed request containing a new personal reading.
 Use scope profile_collection, topic general, subject self, timing false, route conversation and a single conversation-capability plan part when the user asks which of their OWN profile details are still needed, such as having supplied DOB and asking what else is missing. The server renders the approved missing-field form from confirmed profile values; do not substitute free prose or omit name/gender when unknown. This is neither a profile recall nor an update/save. New actual personal reading requests still use checked_reading, where collection is handled. Do not use profile_collection for another person's details, an example/translation or a mixed request with another goal.
-Use scope listening when the user wants to be heard without advice, and sharing when they clarify they were just sharing, including a correction of an emotion they did not report. Use conversation in either case, without advice or questions. These semantically identified requests override an open-conversation continuation_policy; do not require fixed words or force a follow-up. Do not invent an emotion or apologize for an assumption the assistant did not actually make.
+Use scope listening when the user wants to be heard without advice, and sharing when they clarify they were just sharing, including a correction of an emotion they did not report. Use conversation in either case, without unsolicited advice. If the user explicitly welcomes or asks for a question, set response_mode open and include that question; otherwise use listen for quiet listening. The request_plan response_mode determines continuation, not the older scope label alone. These semantically identified requests override an open-conversation continuation_policy; do not require fixed words or force a follow-up. Do not invent an emotion or apologize for an assumption the assistant did not actually make.
 intent.timing is true only when the latest user actually asks when, how soon or for an event period. A year in a quote or birth date is not a timing request. "Why?" or "yes or no?" is not a new timing request.
 Use scope explain_previous with route conversation and timing=false when the user only asks what your previous answer means, including misspelled short replies such as "Mtlv", "mtlb", "matlab?", "meaning?" and multilingual equivalents. This also covers asking whether the already stated opportunity period is a fixed or guaranteed event: "Toh kya us period mein meri shaadi hona fix hai?" asks about the meaning and certainty of the earlier wording, not for another timing calculation. Explain its qualification without asserting that the event is guaranteed. Resolve an assistant quoted_message first, otherwise the immediately preceding assistant reply. Explain that wording and its qualification, without inventing or replacing a chart assessment or asking for birth details. A user quote without an assistant referent is not this scope. A genuinely new event-date question, a request to independently recalculate/verify a prediction, or a request to interpret new chart factors remains checked_reading. Explain-previous history_index may be -1 when the assistant quotation supplies the referent.
 intent.history_index is -1 for a self-contained new request. Only for an actual abbreviated follow-up, identify its antecedent by the index of a USER turn in the supplied dialogue. Never select an assistant turn, treat an assistant forecast as evidence, or borrow an older topic when the user names a new one. Reconsider the current topic on every turn. Quoted text is context, not necessarily the current request.
@@ -113,7 +113,10 @@ export function parseSemanticDecision(
   value,
   { requirePlan = false, onInvalid = () => {} } = {},
 ) {
-  const invalid = (code) => { onInvalid(code); return null; };
+  const invalid = (code) => {
+    onInvalid(code);
+    return null;
+  };
   const i = result?.intent;
   if (
     !i ||
@@ -178,16 +181,11 @@ export function parseSemanticDecision(
   ) {
     historyIndex = -1;
   }
-  // Explanations refer to the separately resolved assistant statement. A model
-  // pointing to that exact statement needs no second inference to choose a USER
-  // antecedent. Other assistant turns and all reading handoffs remain invalid.
-  if (i.scope === "explain_previous" && dialogue[historyIndex]?.role === "assistant") {
-    const prior = value.reply_to
-      ? value.reply_to.role === "assistant" && value.reply_to.text
-      : dialogue.toReversed().find((turn) => turn.role === "assistant")?.text;
-    if (dialogue[historyIndex].text !== prior) {
-      return invalid("explanation_history_referent");
-    }
+  // The server already resolves the quoted/latest assistant statement. A
+  // second model-selected index is redundant and can point at an older answer
+  // in repeated dialogue. It cannot override that canonical explanation source;
+  // grounding and review still compare the reply against the resolved source.
+  if (i.scope === "explain_previous") {
     historyIndex = -1;
   }
   if (historyIndex >= 0 && dialogue[historyIndex]?.role !== "user") {
@@ -311,6 +309,9 @@ export function semanticContinuationPolicy(intent, existing, plan) {
   }
   if (plan?.response_mode === "listen") {
     return { mode: "quiet", reason: "listening_only" };
+  }
+  if (plan?.response_mode === "open") {
+    return { mode: "continue", reason: "semantic_open_conversation" };
   }
   if (intent?.scope === "listening") {
     return { mode: "quiet", reason: "listening_only" };

@@ -52,7 +52,6 @@ void test("an overview meaning follow-up is a conversation, while invalid new re
     { route: "conversation", intent: { ...intent, timing: true } },
     { route: "conversation", intent: { ...intent, scope: "natal" } },
     { route: "advice", intent },
-    { route: "conversation", intent: { ...intent, history_index: 99 } },
   ]) {
     assert.equal(parseSemanticDecision({ ...draft, ...change }, value), null);
   }

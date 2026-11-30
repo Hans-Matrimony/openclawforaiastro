@@ -228,3 +228,9 @@ void test('a repeated review rejection of explicit listening still returns a gro
   assert.equal(policy.reason,'just_sharing');
   assert.doesNotMatch(groundedContinuationReply(sharing,policy),/udaas|sad|sorry|maafi|\?/iu);
 });
+
+test('a requested companion question is not suppressed by the older listening scope',()=>{
+ assert.equal(semanticContinuationPolicy({scope:'listening'},{mode:'continue'},{response_mode:'open'}).mode,'continue');
+ assert.equal(semanticContinuationPolicy({scope:'listening'},{mode:'continue'},{response_mode:'listen'}).mode,'quiet');
+ assert.equal(semanticContinuationPolicy({scope:'sharing'},{mode:'continue'},{response_mode:'answer_only'}).mode,'format');
+});
