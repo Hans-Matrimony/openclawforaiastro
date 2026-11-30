@@ -1285,3 +1285,32 @@ for (const scenario of [
     }
   });
 }
+
+test("daily request and its correction preserve current transit capability rather than natal overview", () => {
+  for (const query of [
+    "Mera chart dekh ke yeh batao mera din kaisa rahega",
+    "Toh aaj ka din acha rahega ya bura",
+  ]) {
+    const decision = {
+      ...routing,
+      intent: { ...intent, topic: "general", timing: false },
+      request_plan: {
+        context_mode: "new_question",
+        parts: [
+          {
+            id: "q1",
+            question: query,
+            topic: "general",
+            subject: "self",
+            capability: "current_transits",
+            event: "none",
+          },
+        ],
+      },
+    };
+    const parsed = parseSemanticDecision(decision, { ...value, query }, { requirePlan: true });
+    assert.ok(parsed);
+    assert.equal(parsed.request_plan.parts[0].capability, "current_transits");
+    assert.equal(parsed.request_plan.latest_message, query);
+  }
+});

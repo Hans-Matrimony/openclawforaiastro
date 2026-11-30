@@ -1,4 +1,3 @@
-import { isTextChat } from "./text-surface.mjs";
 import { partialBirthCollectionReply } from "./birth-collection.mjs";
 import { invalidGunaScore } from "./birth-evidence.mjs";
 import { isBriefWhatsAppGreeting } from "./brief-greeting.mjs";
@@ -171,6 +170,7 @@ import { semanticSubject, semanticSelfBirth } from "./semantic-routing.mjs";
 import { deathTimingReply, isDeathTimingQuestion } from "./sensitive-reply.mjs";
 import { SOURCE_CONFIG } from "./source-contract.mjs";
 import { isStressConcern } from "./stress-followup.mjs";
+import { isTextChat } from "./text-surface.mjs";
 import { timingCorrection as legacyTimingCorrection } from "./timing-correction.mjs";
 import {
   timingAnswerInstruction,
@@ -895,8 +895,13 @@ export async function directAnswer(
     ) ||
       asksGunaScore(value.query) ||
       pilotTurn?.decision?.route === "checked_reading");
+  const currentTransitRequest =
+    pilotTurn?.decision?.request_plan?.parts.some(
+      (part) => part.capability === "current_transits",
+    ) === true;
   const coherentFlow =
     coherentPilot &&
+    !currentTransitRequest &&
     topicExperiment &&
     readingRequired &&
     (focusedPersonChoice || !/\b(?:horary|prashna)\b/iu.test(value.query));
@@ -994,6 +999,9 @@ export async function directAnswer(
     { subject: readingSubjectFor(readingSubject || activeQuestion), topic: readingOptions?.topic },
   );
   context.prompt += topicGuide;
+  if (currentTransitRequest)
+    context.prompt +=
+      "\nThe active request asks about the current day/phase. Call get_current_transits using the confirmed birth profile, and use its as_of_utc and actual gochara evidence. Do not substitute a lifelong career/marriage/money overview, or repeat a previous irrelevant overview. Answer the specific day-level question briefly with qualified interpretation, not a guarantee that the day is good/bad. Preserve the latest correction and requested language. Do not infer daily events from natal factors alone. If another date was requested, explain that this tool calculates now rather than silently changing that date.\n";
   context.prompt += whatsappStyleInstruction(value, {
     pilotReading: topicExperiment && readingRequired,
   });
@@ -1159,6 +1167,46 @@ export async function directAnswer(
     }
     return result.choices[0].message.content;
   };
+  if (
+    currentTransitRequest &&
+    semanticIntent?.subject === "self" &&
+    context.profile.status === "READY" &&
+    pilotTurn.decision.request_plan.parts.length === 1
+  ) {
+    const confirmed = semanticSelfBirth(value, semanticIntent);
+    if (confirmed) {
+      const evidence = await execute("mcp__VedAstro__get_current_transits", {
+        birth_date: confirmed.date,
+        birth_time: confirmed.time,
+        location_name: confirmed.location_name ?? confirmed.place,
+      });
+      const { currentTransitReply } = await import("./current-transit-reply.mjs");
+      const reply = await currentTransitReply(
+        value,
+        evidence,
+        (instruction, data, stage) =>
+          generateClosing(
+            instruction,
+            data,
+            stage === "review" ? 450 : 700,
+            true,
+            stage === "review",
+          ),
+        pilotTurn.decision.request_plan,
+      );
+      return {
+        schema: "vedastro-direct-reply-v1",
+        reply,
+        answer_model_calls: upstreamCalls,
+        answer_cache_hits: 0,
+        answer_reading_tools: ["get_current_transits"],
+        answer_usage: answerUsage,
+        answer_validation: ["current_transit_evidence_reviewed"],
+        answer_response_flow: "current_transit_reading",
+        answer_routing: { source: "llm", ...semanticIntent },
+      };
+    }
+  }
   const finishCoherentReading = async () => {
     if (!coherentFlow || !readingTools.has("get_horoscope_predictions")) {
       return null;
@@ -1535,17 +1583,21 @@ export async function directAnswer(
                 : TOOLS,
       tool_choice: pendingTimingRepair
         ? { type: "function", function: { name: pendingTimingRepair.name } }
-        : finalAnswerRound ||
-            matchingLimitations ||
-            correctedReadingPresentation ||
-            correctedUndatedTiming ||
-            correctedEnglishReply
-          ? "none"
-          : requireTiming || requireCoherentChart
-            ? { type: "function", function: { name: "mcp__VedAstro__get_horoscope_predictions" } }
-            : requireChart
-              ? "required"
-              : "auto",
+        : currentTransitRequest &&
+            !readingTools.has("get_current_transits") &&
+            context.profile.status === "READY"
+          ? { type: "function", function: { name: "mcp__VedAstro__get_current_transits" } }
+          : finalAnswerRound ||
+              matchingLimitations ||
+              correctedReadingPresentation ||
+              correctedUndatedTiming ||
+              correctedEnglishReply
+            ? "none"
+            : requireTiming || requireCoherentChart
+              ? { type: "function", function: { name: "mcp__VedAstro__get_horoscope_predictions" } }
+              : requireChart
+                ? "required"
+                : "auto",
       stream: false,
       max_tokens: voiceReply && pendingTimingRepair ? 256 : 4096,
       ...generation,
@@ -2479,7 +2531,14 @@ export async function directAnswer(
       const rewritten = await finalPilotReading(checkedDraft, {
         topicGuide,
         ...(isTextChat(value) && canAskFollowup(checkedDraft, value, !clarification)
-          ? {followupContext: value.history.slice(-6).map(turn => ({role: turn.role, text: redactIdentity(turn.text, value.user_id)}))}
+          ? {
+              followupContext: value.history
+                .slice(-6)
+                .map((turn) => ({
+                  role: turn.role,
+                  text: redactIdentity(turn.text, value.user_id),
+                })),
+            }
           : {}),
         repairRemaining: topicExperiment && upstreamCalls <= maxCalls - 4 ? 1 : 0,
         onRejected: (reason) => validation.push("pilot_final_rejected:" + reason),

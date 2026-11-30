@@ -861,9 +861,11 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
   }
   if (focused) {
     const checked = focusedReadingFallback(plan, value);
-    if (checked && !focusedReplyIssue(checked, plan) && !validate(checked)) {
+    const issue = checked && (focusedReplyIssue(checked, plan) || validate(checked));
+    if (checked && !issue) {
       return repairClosing(checked, "fallback");
     }
+    onEvent("fallback_unusable:" + (issue || "No complete typed answer"));
   }
   return fallback;
 }
