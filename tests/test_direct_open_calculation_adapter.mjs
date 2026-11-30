@@ -164,7 +164,7 @@ for (const subject of ["self", "other"]) {
         makeTools: () => assert.fail("Unconfirmed details must not reach calculator"),
         fetchImpl: async (url, options) => {
           const body = JSON.parse(options.body);
-          if (++calls === 1)
+          if (++calls === 1) {
             return response(
               selected(subject, {
                 birth_date: "2000-01-01",
@@ -172,7 +172,10 @@ for (const subject of ["self", "other"]) {
                 location_name: "Delhi, India",
               }),
             );
-          if (!body.response_format) assert.match(body.messages.at(-1).content, /missing/);
+          }
+          if (!body.response_format) {
+            assert.match(body.messages.at(-1).content, /missing/);
+          }
           return response(
             choice(
               body.response_format
