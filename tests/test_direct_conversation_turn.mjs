@@ -116,7 +116,7 @@ test('focused listening wording leaves the switch-off conversation unchanged',as
 });
 test('envelope preserves quote and dialogue separately without account ID',()=>{
  const result=turnEnvelope({...value,reply_to:'old prediction in 2027'});
- assert.equal(result.quoted_message,'old prediction in 2027');assert.deepEqual(result.dialogue,value.history);
+ assert.equal(result.quoted_message,'old prediction in 2027');assert.deepEqual(result.dialogue,value.history.map((turn,index)=>({index,...turn})));
  assert.equal(JSON.stringify(result).includes(value.user_id),false);
 });
 
@@ -152,7 +152,7 @@ test('review and repair retain the original listening request and memory without
   const body=JSON.parse(options.body);calls++;
   if(calls===3){
    const envelope=JSON.parse(body.messages[1].content);
-   assert.equal(envelope.current_message,input.query);assert.deepEqual(envelope.dialogue,input.history);
+   assert.equal(envelope.current_message,input.query);assert.deepEqual(envelope.dialogue,input.history.map((turn,index)=>({index,...turn})));
    assert.deepEqual(envelope.saved_context,['User is worried about work.']);
   }
   return response(JSON.stringify([

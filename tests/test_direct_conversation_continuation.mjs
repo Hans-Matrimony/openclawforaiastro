@@ -109,7 +109,7 @@ test('linked follow-up review preserves the actor of a reported workplace compla
   if(calls===1)return response({route:'conversation',reply:bad});
   if(calls===2){
    assert.match(body.messages[0].content,/A changed actor is an unsupported fact/);
-   assert.deepEqual(JSON.parse(body.messages[1].content).conversation.dialogue,input.history);
+   assert.deepEqual(JSON.parse(body.messages[1].content).conversation.dialogue,input.history.map((turn,index)=>({index,...turn})));
    return response({status:'reject',issues:['The complaint refers to colleagues in the meeting, not the assistant. Preserve the actor and the present concern.']});
   }
   return response(calls===3?{route:'conversation',reply:good}:{status:'accept',issues:[]});

@@ -5,6 +5,7 @@ import {
   marriageExplanationRequested,
 } from "./marriage-question.mjs";
 import { profileLanguages } from "./profile-language.mjs";
+import { previousReply } from "./reply-explanation.mjs";
 import {
   requestPlanSchema,
   parseRequestPlan,
@@ -51,6 +52,7 @@ const intentProperties = {
   scope: enumString(scopes),
   timing: { type: "boolean" },
   history_index: { type: "integer" },
+  explanation_index: { type: "integer" },
   property_event: enumString(propertyEvents),
   profile_fields: { type: "array", items: enumString(profileFields) },
   response_language: enumString(profileLanguages),
@@ -93,7 +95,7 @@ Use scope profile_recall with route conversation when the user asks what their s
 Use scope profile_collection, topic general, subject self, timing false, route conversation and a single conversation-capability plan part when the user asks which of their OWN profile details are still needed, such as having supplied DOB and asking what else is missing. The server renders the approved missing-field form from confirmed profile values; do not substitute free prose or omit name/gender when unknown. This is neither a profile recall nor an update/save. New actual personal reading requests still use checked_reading, where collection is handled. Do not use profile_collection for another person's details, an example/translation or a mixed request with another goal.
 Use scope listening when the user wants to be heard without advice, and sharing when they clarify they were just sharing, including a correction of an emotion they did not report. Use conversation in either case, without unsolicited advice. If the user explicitly welcomes or asks for a question, set response_mode open and include that question; otherwise use listen for quiet listening. The request_plan response_mode determines continuation, not the older scope label alone. These semantically identified requests override an open-conversation continuation_policy; do not require fixed words or force a follow-up. Do not invent an emotion or apologize for an assumption the assistant did not actually make.
 intent.timing is true only when the latest user actually asks when, how soon or for an event period. A year in a quote or birth date is not a timing request. "Why?" or "yes or no?" is not a new timing request.
-Use scope explain_previous with route conversation and timing=false when the user only asks what your previous answer means, including misspelled short replies such as "Mtlv", "mtlb", "matlab?", "meaning?" and multilingual equivalents. This also covers asking whether the already stated opportunity period is a fixed or guaranteed event: "Toh kya us period mein meri shaadi hona fix hai?" asks about the meaning and certainty of the earlier wording, not for another timing calculation. Explain its qualification without asserting that the event is guaranteed. Resolve an assistant quoted_message first, otherwise the immediately preceding assistant reply. Explain that wording and its qualification, without inventing or replacing a chart assessment or asking for birth details. A user quote without an assistant referent is not this scope. A genuinely new event-date question, a request to independently recalculate/verify a prediction, or a request to interpret new chart factors remains checked_reading. Explain-previous history_index may be -1 when the assistant quotation supplies the referent.
+Use scope explain_previous with route conversation and timing=false when the user only asks what your previous answer means, including misspelled short replies such as "Mtlv", "mtlb", "matlab?", "meaning?" and multilingual equivalents. This also covers asking whether the already stated opportunity period is a fixed or guaranteed event: "Toh kya us period mein meri shaadi hona fix hai?" asks about the meaning and certainty of the earlier wording, not for another timing calculation. Explain its qualification without asserting that the event is guaranteed. Resolve an assistant quoted_message first. Otherwise use intent.explanation_index to select the explicit index field of the assistant message in dialogue that the current request actually refers to. Copy its index exactly; do not count assistant-only turns. Both user and assistant messages occupy indices. An explicit return to an older topic, such as "Shaadi wala aasaan shabdon mein samjhao" after a car discussion, must select the earlier marriage answer, not the latest car answer or a generic failed-reply message. Retry after a failed explanation retains the original requested answer. For a bare "Mtlv?" with no explicit older referent use -1 for the immediately preceding assistant reply. Set explanation_index=-1 outside explain_previous. If the requested older answer is absent from dialogue, ask the user to quote it using clarification/ordinary, rather than inventing it or failing. previous_statement in the initial input is only the default latest reply; your selected source will be resolved by the server and independently reviewed. Explain that wording and its qualification, without inventing or replacing a chart assessment or asking for birth details. A user quote without an assistant referent is not this scope. A genuinely new event-date question, a request to independently recalculate/verify a prediction, or a request to interpret new chart factors remains checked_reading. Explain-previous history_index may be -1 when the assistant quotation supplies the referent.
 intent.history_index is -1 for a self-contained new request. Only for an actual abbreviated follow-up, identify its antecedent by the index of a USER turn in the supplied dialogue. Never select an assistant turn, treat an assistant forecast as evidence, or borrow an older topic when the user names a new one. Reconsider the current topic on every turn. Quoted text is context, not necessarily the current request.
 intent.property_event describes only intent.topic, so it is none when the primary reading is career even if a later request_plan part asks about a property purchase. Each part retains its own event. For a primary property request use purchase, sale, construction, loan or unclear. Only purchase has an event-timing calculator. Sale, construction and loan decisions must not inherit purchase or career dates. Give a useful response explaining that specific calculation limit instead of checked_reading for those event dates.
 For another person's natal reading without their own birth details in the dialogue, use clarification asking only for that person's missing date, time or place. The selected account profile cannot fill those fields. Do not apply this to a person_choice question, which cannot be settled by their chart anyway.
@@ -121,7 +123,8 @@ export function parseSemanticDecision(
   const i = result?.intent;
   if (
     !i ||
-    Object.keys(i).length !== (i.response_language === undefined ? 7 : 8) ||
+    Object.keys(i).length !==
+      7 + Number(i.response_language !== undefined) + Number(i.explanation_index !== undefined) ||
     Object.keys(i).some((key) => !Object.hasOwn(intentProperties, key)) ||
     !topics.includes(i.topic) ||
     !subjects.includes(i.subject) ||
@@ -130,6 +133,10 @@ export function parseSemanticDecision(
     !propertyEvents.includes(i.property_event) ||
     !Number.isInteger(i.history_index) ||
     i.history_index < -1 ||
+    (i.explanation_index !== undefined &&
+      (!Number.isInteger(i.explanation_index) ||
+        i.explanation_index < -1 ||
+        (i.scope !== "explain_previous" && i.explanation_index !== -1))) ||
     !Array.isArray(i.profile_fields) ||
     i.profile_fields.length > 5 ||
     new Set(i.profile_fields).size !== i.profile_fields.length ||
@@ -163,9 +170,7 @@ export function parseSemanticDecision(
     return invalid("profile_collection_contract");
   }
   if (i.scope === "explain_previous") {
-    const prior = value.reply_to
-      ? value.reply_to.role === "assistant" && value.reply_to.text
-      : [...(value.history ?? [])].toReversed().find((turn) => turn.role === "assistant")?.text;
+    const prior = previousReply(value, i);
     if (result.route !== "conversation" || i.timing || !prior) {
       return invalid("explanation_referent");
     }
@@ -182,10 +187,8 @@ export function parseSemanticDecision(
   ) {
     historyIndex = -1;
   }
-  // The server already resolves the quoted/latest assistant statement. A
-  // second model-selected index is redundant and can point at an older answer
-  // in repeated dialogue. It cannot override that canonical explanation source;
-  // grounding and review still compare the reply against the resolved source.
+  // history_index identifies user antecedents; explanation_index separately
+  // selects an assistant source. Never conflate these two references.
   if (i.scope === "explain_previous") {
     historyIndex = -1;
   }

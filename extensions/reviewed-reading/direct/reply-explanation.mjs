@@ -1,8 +1,12 @@
 // Prior assistant text establishes what was said, not that its forecast was
 // correct. This boundary allows explanation without silently recalculating it.
-export function previousReply(value) {
+export function previousReply(value, intent) {
   if (value.reply_to) {
     return value.reply_to.role === "assistant" ? value.reply_to.text : null;
+  }
+  if (intent?.scope === "explain_previous" && intent.explanation_index >= 0) {
+    const turn = (value.history ?? []).slice(-20)[intent.explanation_index];
+    return turn?.role === "assistant" ? turn.text : null;
   }
   return (
     [...(value.history ?? [])].toReversed().find((turn) => turn.role === "assistant")?.text ?? null
@@ -13,13 +17,13 @@ export function explanationContext(value, intent) {
   if (intent?.scope !== "explain_previous" || intent.timing) {
     return null;
   }
-  const text = previousReply(value);
+  const text = previousReply(value, intent);
   return typeof text === "string" && text.trim()
     ? { text: text.slice(0, 8000), status: "previous_statement_not_new_evidence" }
     : null;
 }
 
-export const explanationInstruction = `For scope explain_previous, explain the meaning of the supplied previous_statement in plain language. It proves only what the assistant said, not a fresh forecast. You may refer to its dates and qualifications as the previous answer ("I meant", "maine ... kaha tha"), preserving their uncertainty; do not treat those dates as newly verified facts. Never convert a chart indication into a claim about the user's actual present life: a savings indication does not establish that they are saving money, and a career obstacle does not establish that they are working hard or currently struggling. Attribute those points to the earlier interpretation and preserve its possibility language. Reject such invented lived-event claims during review even if they sound like a simple paraphrase. For a simple meaning question such as Mtlv, explain the actual point briefly in everyday words. Prefer a concise explanation without a separate fixed-date disclaimer unless the user asks about certainty. A brief accurate uncertainty caveat is a presentation preference, never a reason to reject or regenerate an otherwise correct explanation. A new claim about impossibility still requires support from the actual prior statement. Natural attribution to the previous answer is sufficient; preserving uncertainty does not require a separate warning. If the user explicitly asks whether the earlier period is fixed or guaranteed, answer that certainty question honestly without promising an event. Do not contradict or replace that answer with a new assessment, promise an outcome, invent a chart factor, request another calculation, or ask for birth details. Address the specific wording or quoted reply the user points to. Earlier unrelated turns must not replace that referent. A new timing or chart-assessment request still requires checked_reading.`;
+export const explanationInstruction = `For scope explain_previous, explain the meaning of the supplied previous_statement in plain language. It proves only what the assistant said, not a fresh forecast. You may refer to its dates and qualifications as the previous answer ("I meant", "maine ... kaha tha"), preserving their uncertainty; do not treat those dates as newly verified facts. Never convert a chart indication into a claim about the user's actual present life: a savings indication does not establish that they are saving money, and a career obstacle does not establish that they are working hard or currently struggling. Attribute those points to the earlier interpretation and preserve its possibility language. Reject such invented lived-event claims during review even if they sound like a simple paraphrase. For a simple meaning question such as Mtlv, explain the actual point briefly in everyday words. Prefer a concise explanation without a separate fixed-date disclaimer unless the user asks about certainty. A brief accurate uncertainty caveat is a presentation preference, never a reason to reject or regenerate an otherwise correct explanation. A new claim about impossibility still requires support from the actual prior statement. Natural attribution to the previous answer is sufficient; preserving uncertainty does not require a separate warning. If the user explicitly asks whether the earlier period is fixed or guaranteed, answer that certainty question honestly without promising an event. Do not contradict or replace that answer with a new assessment, promise an outcome, invent a chart factor, request another calculation, or ask for birth details. Address the specific wording or quoted reply the user points to. The selected source must match the latest request: an explicit older-topic explanation may cross intervening topics or failed replies. Check its relevance against the full dialogue; reject a wrong selected answer even if the paraphrase matches that wrong answer. Earlier unrelated turns must not replace that referent. A new timing or chart-assessment request still requires checked_reading.`;
 
 export function asksBirthDetailQuestion(reply) {
   return /[^!?\n]*(?:\bbirth\s*(?:details|date|time|place)\b|\b(?:date|time|place)\s+of\s+birth\b|\b(?:dob|tob)\b|\b(?:janam|janm)\s+(?:ki\s+|ka\s+)?(?:tareekh|samay|jagah|time)\b|जन्म\s*(?:का\s*|की\s*)?(?:समय|तारीख|स्थान))[^!?\n]*[?？]/iu.test(

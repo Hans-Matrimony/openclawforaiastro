@@ -53,6 +53,103 @@ const wrong =
 const explained =
   "Maine November 2027 se February 2028 ko shaadi ke liye ek sambhavit daur kaha tha, pakki tareekh nahi. Aap samay wali baat samajhna chahte hain ya rukawaton wali?";
 
+const returnedTopic = {
+  ...base,
+  reply_to: undefined,
+  query: "Shadi Wala Asaan Sbdo mai Smjhna Mujh",
+  history: [
+    ...base.history,
+    { role: "user", text: "Mai gaadi kis year tak kharid paunga?" },
+    { role: "assistant", text: "Gaadi kharidne ka saal abhi nahi bata sakti." },
+    { role: "user", text: "Shadi wala samjhao" },
+    { role: "assistant", text: "Abhi jawab verify nahi ho paaya." },
+  ],
+};
+
+void test("explicit older explanation source survives a topic switch and failed retry", () => {
+  const selected = { ...intent, explanation_index: 1 };
+  assert.equal(previousReply(returnedTopic, selected), prior);
+  assert.equal(
+    previousReply(returnedTopic, { ...intent, explanation_index: -1 }),
+    returnedTopic.history.at(-1).text,
+  );
+  assert.equal(
+    previousReply(
+      { ...returnedTopic, reply_to: base.reply_to },
+      { ...selected, explanation_index: 3 },
+    ),
+    prior,
+  );
+  for (const index of [0, 2, 99, -2, 1.5]) {
+    assert.equal(
+      parseSemanticDecision(
+        {
+          route: "conversation",
+          reply: explained,
+          intent: { ...intent, explanation_index: index },
+        },
+        returnedTopic,
+      ),
+      null,
+    );
+  }
+  assert.ok(
+    parseSemanticDecision(
+      { route: "conversation", reply: explained, intent: selected },
+      returnedTopic,
+    ),
+  );
+  assert.ok(
+    conversationGroundingIssue(
+      explained.replace("2028", "2030"),
+      returnedTopic,
+      savedBirthContext(base.birth),
+      false,
+      { focused: true, explanationIntent: selected },
+    ),
+  );
+});
+
+void test("all text surfaces review the selected older explanation without chart calls", async () => {
+  for (const reply_surface of ["app", "web", "whatsapp"]) {
+    let reviews = 0;
+    const result = await directAnswer(
+      { ...returnedTopic, reply_surface },
+      {
+        env,
+        now: () => new Date("2026-11-30T06:45:00Z"),
+        makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
+        makeTools: () => async () => assert.fail("No chart handoff"),
+        fetchImpl: async (_url, options) => {
+          const body = JSON.parse(options.body);
+          let output;
+          if (body.messages[0].content.startsWith("You interpret the latest utterance")) {
+            output = {
+              route: "conversation",
+              reply: explained,
+              intent: { ...intent, explanation_index: 1 },
+            };
+          } else {
+            reviews++;
+            assert.equal(
+              JSON.parse(body.messages[1].content).conversation.previous_statement.text,
+              prior,
+            );
+            output = { status: "accept", issues: [] };
+          }
+          return Response.json({
+            choices: [{ finish_reason: "stop", message: { content: JSON.stringify(output) } }],
+          });
+        },
+      },
+    );
+    assert.equal(result.reply, explained);
+    assert.equal(reviews, 1);
+    assert.equal(result.answer_model_calls, 2);
+    assert.deepEqual(result.answer_reading_tools, []);
+  }
+});
+
 void test("an explanation scope requires an actual assistant referent and cannot become a new timing calculation", () => {
   const decision = { route: "conversation", reply: explained, intent };
   assert.deepEqual(parseSemanticDecision(decision, base), decision);

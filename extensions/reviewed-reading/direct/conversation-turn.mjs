@@ -53,7 +53,7 @@ export function turnEnvelope(value, savedContext = []) {
     quoted_message: value.reply_to ?? null,
     dialogue: (value.history ?? [])
       .slice(-20)
-      .map(({ role, text }) => ({ role, text: text.slice(0, 8000) })),
+      .map(({ role, text }, index) => ({ index, role, text: text.slice(0, 8000) })),
     selected_profile: value.birth ?? {},
     user_context: {
       name: value.user_name ?? null,
@@ -478,6 +478,12 @@ export async function interpretTurn(
   ) {
     const writerMessages = structuredClone(body.messages);
     async function review(candidate) {
+      if (semanticRouting) {
+        const source = previousReply(value, candidate.intent);
+        envelope.previous_statement = source
+          ? { text: redact(source.slice(0, 8000)), status: "previous_statement_not_new_evidence" }
+          : null;
+      }
       const scriptIssue =
         candidate.intent?.response_language && responseScriptIssue(candidate.reply, value);
       if (scriptIssue) {
