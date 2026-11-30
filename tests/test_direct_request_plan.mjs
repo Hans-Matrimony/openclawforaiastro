@@ -1522,3 +1522,110 @@ void test("chart-factor evidence does not borrow another person's chart or confl
   assert.equal(packet.instruction, undefined);
   assert.equal(packet.location_used, undefined);
 });
+
+void test("harmless provider part aliases normalize without accepting duplicate parts", () => {
+  const parsed = parseSemanticDecision(
+    {
+      ...routing,
+      request_plan: { ...rawPlan, parts: parts.map((part, i) => ({ ...part, id: `p${i + 1}` })) },
+    },
+    value,
+  );
+  assert.deepEqual(
+    parsed.request_plan.parts.map((p) => p.id),
+    ["q1", "q2"],
+  );
+  assert.equal(
+    parseSemanticDecision(
+      {
+        ...routing,
+        request_plan: { ...rawPlan, parts: parts.map((part) => ({ ...part, id: "p1" })) },
+      },
+      value,
+    ),
+    null,
+  );
+});
+
+void test("reading role overrides and saved memory reach the same checked request", async () => {
+  const observed = [];
+  const result = await directAnswer(value, {
+    env: {
+      ...env,
+      ASTROFRIEND_CONVERSATION_MODEL: "test/router",
+      ASTROFRIEND_READING_WRITER_MODEL: "test/writer",
+      ASTROFRIEND_REVIEW_MODEL: "test/reviewer",
+      ASTROFRIEND_CONVERSATION_MEMORY_ENABLED: "1",
+      ASTROFRIEND_READING_REASONING_EFFORT: "none",
+    },
+    now: () => now,
+    makeMemory: () => ({
+      read: async () => ["User prefers short answers."],
+      write: async () => assert.fail("No write"),
+    }),
+    makeTools: () => async () => raw,
+    fetchImpl: async (_, options) => {
+      const body = JSON.parse(options.body);
+      observed.push(body.model);
+      if (body.model === "test/router") return respond(routing);
+      const data = JSON.parse(body.messages.at(-1).content);
+      assert.deepEqual(data.saved_context, ["User prefers short answers."]);
+      assert.equal(body.reasoning.effort, "none");
+      if (body.model === "test/writer")
+        return respond({
+          answers: data.parts.map((entry) => ({
+            id: entry.id,
+            answer: focusedReadingFallback(entry.reading_plan, { ...value, query: entry.question }),
+            reason: "",
+          })),
+          follow_up: "",
+        });
+      return respond({
+        evidence_ok: true,
+        reason: "",
+        presentation_issue: "",
+        presentation_kind: "none",
+        ...coverage(data.request_plan),
+      });
+    },
+  });
+  assert.deepEqual(observed, ["test/router", "test/writer", "test/reviewer"]);
+  assert.equal(result.answer_response_flow, "pilot_planned_reading");
+});
+
+void test("captured internal reason cannot be displayed even if the reviewer would approve", async () => {
+  const plan = parseSemanticDecision(routing, value).request_plan;
+  const entries = await plannedEvidence(value, plan, [raw], { timingEnabled: false, now });
+  let writes = 0,
+    reviews = 0;
+  const reply = await writePlannedReading({
+    value,
+    requestPlan: plan,
+    entries,
+    now,
+    generate: async (_, data, stage) => {
+      if (stage === "review") {
+        reviews++;
+        return JSON.stringify({
+          evidence_ok: true,
+          reason: "",
+          presentation_issue: "",
+          presentation_kind: "none",
+          ...coverage(plan),
+        });
+      }
+      writes++;
+      return JSON.stringify({
+        answers: entries.map((entry) => ({
+          id: entry.id,
+          answer: focusedReadingFallback(entry.reading_plan, { ...value, query: entry.question }),
+          reason: writes === 1 ? "No checked capability establishes this conclusion." : "",
+        })),
+        follow_up: "",
+      });
+    },
+  });
+  assert.equal(writes, 2);
+  assert.equal(reviews, 1);
+  assert.doesNotMatch(reply, /checked capability/);
+});

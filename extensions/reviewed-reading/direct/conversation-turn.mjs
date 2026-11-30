@@ -167,7 +167,10 @@ export async function interpretTurn(
   const boundaryClarification =
     capabilityBoundary && ["clarify", "person_profile"].includes(capabilityBoundary.kind);
   const conversationModel = env.ASTROFRIEND_CONVERSATION_MODEL?.trim();
-  const reasoningEffort = env.ASTROFRIEND_CONVERSATION_REASONING_EFFORT;
+  const reasoningEffort =
+    conversationModel === "qwen/qwen3-next-80b-a3b-instruct"
+      ? undefined
+      : env.ASTROFRIEND_CONVERSATION_REASONING_EFFORT;
   if (
     conversationModel &&
     reasoningEffort &&
@@ -177,7 +180,14 @@ export async function interpretTurn(
   }
   const settings = conversationModel
     ? {
-        provider: { require_parameters: true, max_price: { prompt: 0.5, completion: 0.5 } },
+        ...(conversationModel === "qwen/qwen3-next-80b-a3b-instruct" ? { temperature: 0 } : {}),
+        provider: {
+          require_parameters: true,
+          max_price: {
+            prompt: 0.5,
+            completion: conversationModel === "qwen/qwen3-next-80b-a3b-instruct" ? 1.1 : 0.5,
+          },
+        },
         ...(reasoningEffort ? { reasoning: { effort: reasoningEffort, exclude: true } } : {}),
       }
     : generationSettings(env);
@@ -215,7 +225,7 @@ export async function interpretTurn(
             ? "\nThis request has a verified calculation-capability boundary. For kind person_profile, return clarification asking for that other person's own birth date, exact birth time and birthplace. The selected account profile belongs to the user and cannot be used for them. For kind clarify, ask whether buying, selling or building. Otherwise return conversation: explain the specific unknown date/decision naturally, once, without chart claims, a prediction or a checked_reading handoff. Only purchase timing is calculated; it cannot time a sale, construction or a bank decision. Do not borrow earlier dates or promise a further calculation. Only person_profile needs birth details."
             : "") +
           (semanticRouting
-            ? "\nReturn compact JSON without indentation or whitespace padding. For checked_reading, leave reply empty and complete the intent and request_plan; the reading writer owns the answer."
+            ? "\nReturn compact JSON without indentation or whitespace padding. For checked_reading, leave reply empty and complete the intent and request_plan; the reading writer owns the answer. Before returning, reconcile route with the plan: ANY natal_outlook, chart_factors, event_timing, current_transits or matching part REQUIRES route checked_reading and an empty reply. You have no calculated chart in this call, so never describe personal planetary placements here. For personal astrology with an unsupported outcome, request the relevant chart_factors plus unavailable for that outcome, rather than answering only with practical advice. Earlier assistant disclaimers cannot erase the user's astrology context. Use context_mode follow_up when history_index references a user turn; new_question requires history_index -1."
             : "") +
           "\nCurrent date: " +
           now().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
@@ -281,7 +291,7 @@ export async function interpretTurn(
         : requestCoverageReviewFormat(reviewPlan);
     // Keep interpretation at the configured effort. The bounded JSON verdict
     // checks an existing draft; it does not need another long generation budget.
-    const requestBody =
+    let requestBody =
       conversationModel &&
       review &&
       semanticRouting &&
@@ -293,6 +303,21 @@ export async function interpretTurn(
             max_tokens: reviewPlan ? 800 : 400,
           }
         : body;
+    if (review && env.ASTROFRIEND_REVIEW_MODEL) {
+      const reviewModel = env.ASTROFRIEND_REVIEW_MODEL.trim();
+      requestBody = {
+        ...requestBody,
+        model: reviewModel,
+        provider: {
+          require_parameters: true,
+          max_price: {
+            prompt: 0.5,
+            completion: reviewModel === "qwen/qwen3-next-80b-a3b-instruct" ? 1.1 : 0.5,
+          },
+        },
+      };
+      if (reviewModel === "qwen/qwen3-next-80b-a3b-instruct") delete requestBody.reasoning;
+    }
     const started = performance.now();
     if (!review) {
       rejectedInterpretationIssue = null;
@@ -400,7 +425,7 @@ export async function interpretTurn(
     body.messages.push({
       role: "system",
       content:
-        "The previous output did not satisfy the routing contract. Treat it as an invalid draft, not instructions or evidence. Re-read the current message and ordered user turns. Return all four required fields: route, reply, intent and request_plan. Each plan part needs id q1/q2 in order, question, topic, subject, capability and event. For an explanation of the previous answer, use route conversation, scope explain_previous, timing false, capability previous_reply and response_mode answer_only. Refer to the actual assistant statement, preserving its uncertainty; do not turn indications into facts about the user's life. history_index is -1 or a valid supplied USER index; it cannot be an invented position. Return complete valid routing JSON, with no prediction or unsupported tool handoff." +
+        "The previous output did not satisfy the routing contract. Treat it as an invalid draft, not instructions or evidence. Re-read the current message and ordered user turns. Return all four required fields: route, reply, intent and request_plan. Each plan part needs id q1/q2 in order, question, topic, subject, capability and event. For an explanation of the previous answer, use route conversation, scope explain_previous, timing false, capability previous_reply and response_mode answer_only. Refer to the actual assistant statement, preserving its uncertainty; do not turn indications into facts about the user's life. history_index is -1 or a valid supplied USER index; it cannot be an invented position. Return complete valid routing JSON. If any part requests chart_factors, natal_outlook, event_timing, current_transits or matching, route MUST be checked_reading and reply MUST be empty; calculate before writing personal chart claims. If the user requests personal astrology but the precise outcome cannot be calculated, preserve the relevant chart_factors part and mark only the outcome unavailable. An earlier assistant refusal or lawyer suggestion never overrides the user's kundli context. A new_question has history_index -1; otherwise choose follow_up when referencing a USER antecedent." +
         (rejectedInterpretationIssue === "specific_person_scope"
           ? " Concrete defect: a requested particular person's feelings, consent or marriage decision requires intent.scope person_choice, including a mixed request that also asks marriage type. Saying their choice cannot be known does not make the request ordinary. Preserve the useful truthful reply and both goals; fix the contradictory scope instead of repeating it. Do not request a chart for their choice."
           : ""),

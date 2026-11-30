@@ -9,6 +9,7 @@ export const directEnabled = directReleaseEnabled;
 // Fixed internal categories only. Never log arbitrary exception text, tool
 // arguments, provider bodies, request contents or personal identifiers.
 export function directFailureCategory(error) {
+  if (error?.code === "reading_review_failed") return "reading_review_failed";
   if (error?.code === "conversation_review_failed") {
     return "conversation_review_failed";
   }
@@ -70,7 +71,8 @@ export function validateDirectInput(value) {
     ) ||
     (value.user_gender !== undefined &&
       !["male", "female", "unknown"].includes(value.user_gender)) ||
-    (value.reply_surface !== undefined && !["whatsapp", "app", "web", "voice"].includes(value.reply_surface)) ||
+    (value.reply_surface !== undefined &&
+      !["whatsapp", "app", "web", "voice"].includes(value.reply_surface)) ||
     (value.user_name !== undefined &&
       (typeof value.user_name !== "string" ||
         value.user_name.length > 80 ||

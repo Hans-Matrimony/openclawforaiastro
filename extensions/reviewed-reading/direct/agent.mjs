@@ -535,6 +535,7 @@ export async function directAnswer(
   let pilotTurn = null;
   let pilotCalls = 0;
   let pilotMemory = null;
+  let savedContext = [];
   if (
     progressPilot &&
     sourceFlow &&
@@ -547,7 +548,7 @@ export async function directAnswer(
   ) {
     pilotCalls = 0;
     let preferenceOutcome = null;
-    let savedContext = [];
+    savedContext = [];
     try {
       let memoryUpdateStatus = null;
       if (env.ASTROFRIEND_CONVERSATION_MEMORY_ENABLED === "1" && !ignoresMemory(value.query)) {
@@ -1112,6 +1113,10 @@ export async function directAnswer(
     jsonOutput = false,
     generationOptions = {},
   ) => {
+    const selectedModel =
+      (generationOptions.role === "review"
+        ? env.ASTROFRIEND_REVIEW_MODEL
+        : env.ASTROFRIEND_READING_WRITER_MODEL) || env.ASTROFRIEND_CONVERSATION_MODEL;
     if (upstreamCalls >= maxCalls) {
       throw new Error("Closing call budget exhausted");
     }
@@ -1124,17 +1129,30 @@ export async function directAnswer(
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model:
-          (finalWriter && env.ASTROFRIEND_CONVERSATION_MODEL) ||
-          env.VEDASTRO_DIRECT_MODEL ||
-          SOURCE_CONFIG.model,
+        model: (finalWriter && selectedModel) || env.VEDASTRO_DIRECT_MODEL || SOURCE_CONFIG.model,
         ...(jsonOutput
           ? { response_format: generationOptions.responseFormat ?? { type: "json_object" } }
           : {}),
-        ...(finalWriter && env.ASTROFRIEND_CONVERSATION_MODEL
+        ...(finalWriter && selectedModel
           ? {
-              provider: { require_parameters: true, max_price: { prompt: 0.5, completion: 0.5 } },
-              reasoning: { effort: generationOptions.reasoningEffort ?? "low", exclude: true },
+              provider: {
+                require_parameters: true,
+                max_price: {
+                  prompt: 0.5,
+                  completion: selectedModel === "qwen/qwen3-next-80b-a3b-instruct" ? 1.1 : 0.5,
+                },
+              },
+              ...(selectedModel !== "qwen/qwen3-next-80b-a3b-instruct"
+                ? {
+                    reasoning: {
+                      effort:
+                        env.ASTROFRIEND_READING_REASONING_EFFORT ??
+                        generationOptions.reasoningEffort ??
+                        "low",
+                      exclude: true,
+                    },
+                  }
+                : {}),
             }
           : companionGeneration),
         messages: [
@@ -1198,6 +1216,7 @@ export async function directAnswer(
             stage === "review" ? 450 : 700,
             true,
             stage === "review",
+            { role: stage === "review" ? "review" : "write" },
           ),
         pilotTurn.decision.request_plan,
       );
@@ -1236,6 +1255,7 @@ export async function directAnswer(
       });
       const reply = await writePlannedReading({
         value,
+        savedContext,
         requestPlan,
         entries,
         now: now(),
@@ -1247,6 +1267,7 @@ export async function directAnswer(
             true,
             true,
             {
+              role: stage === "review" ? "review" : "write",
               reasoningEffort: stage === "review" ? "minimal" : "low",
               ...(stage === "review"
                 ? { responseFormat: readingCoverageReviewFormat(requestPlan) }
@@ -1381,6 +1402,7 @@ export async function directAnswer(
           true,
           true,
           {
+            role: review || closingReview ? "review" : "write",
             ...(review || closingReview || closing ? { reasoningEffort: "minimal" } : {}),
             ...(stage === "review" && requestPlan
               ? { responseFormat: readingCoverageReviewFormat(requestPlan) }

@@ -82,7 +82,7 @@ export function parseRequestPlan(raw, value, intent) {
     if (
       !part ||
       Object.keys(part).length !== 6 ||
-      part.id !== `q${index + 1}` ||
+      ![`q${index + 1}`, `p${index + 1}`].includes(part.id) ||
       typeof part.question !== "string" ||
       !part.question.trim() ||
       part.question.length > 600 ||
@@ -108,7 +108,7 @@ export function parseRequestPlan(raw, value, intent) {
     ) {
       return null;
     }
-    parts.push({ ...part, question: part.question.trim() });
+    parts.push({ ...part, id: `q${index + 1}`, question: part.question.trim() });
   }
   // Bind the user's actual text on the server. A model's paraphrase is never
   // a replacement for the original question, a birth profile or chart evidence.
@@ -211,7 +211,7 @@ export function readingCoverageReviewFormat(plan) {
           evidence_ok: { type: "boolean" },
           reason: { type: "string" },
           presentation_issue: { type: "string" },
-          presentation_kind: { type: "string", enum: ["none", "wording", "clarity"] },
+          presentation_kind: { type: "string", enum: ["none", "wording", "clarity", "format"] },
           request_plan_ok: coverage.request_plan_ok,
           request_coverage: coverage.request_coverage,
         },

@@ -116,12 +116,19 @@ void test("all text surfaces review the selected older explanation without chart
     const result = await directAnswer(
       { ...returnedTopic, reply_surface },
       {
-        env,
+        env: {
+          ...env,
+          ASTROFRIEND_CONVERSATION_MODEL: "qwen/qwen3-next-80b-a3b-instruct",
+          ASTROFRIEND_CONVERSATION_REASONING_EFFORT: "low",
+        },
         now: () => new Date("2026-11-30T06:45:00Z"),
         makeMemory: () => ({ read: async () => [], write: async () => assert.fail("No writes") }),
         makeTools: () => async () => assert.fail("No chart handoff"),
         fetchImpl: async (_url, options) => {
           const body = JSON.parse(options.body);
+          assert.equal(body.model, "qwen/qwen3-next-80b-a3b-instruct");
+          assert.equal(body.reasoning, undefined);
+          assert.equal(body.provider.max_price.completion, 1.1);
           let output;
           if (body.messages[0].content.startsWith("You interpret the latest utterance")) {
             output = {

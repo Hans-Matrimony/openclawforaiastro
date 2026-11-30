@@ -31,7 +31,7 @@ void test("source provider pin retains source sampling and cannot affect stable 
   assert.equal(settings.seed, undefined);
   assert.deepEqual(settings.provider.only, ["parasail/fp8"]);
   assert.equal(settings.provider.allow_fallbacks, false);
-  assert.deepEqual(settings.provider.max_price, { prompt: 0.15, completion: 1.5 });
+  assert.deepEqual(settings.provider.max_price, { prompt: 0.15, completion: 1.1 });
   assert.deepEqual(generationSettings(env), generationSettings({}));
   assert.throws(
     () =>
@@ -49,7 +49,7 @@ void test("explicit dev backup allows only two endpoints for the same model and 
     order: ["parasail/fp8", "deepinfra/fp8"],
     only: ["parasail/fp8", "deepinfra/fp8"],
     allow_fallbacks: true,
-    max_price: { prompt: 0.15, completion: 1.5 },
+    max_price: { prompt: 0.15, completion: 1.1 },
   });
   assert.equal(settings.temperature, 0);
   assert.equal(settings.seed, 42);
