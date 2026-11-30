@@ -19,7 +19,7 @@ void test('captured unavailable timing jargon is replaced by the complete checke
   generate:async()=>{calls++;assert.ok(calls<=2,'A verified presentation problem needs no further writer/reviewer round');return JSON.stringify(calls===1?draft:{evidence_ok:true,reason:'',presentation_issue:'Use everyday wording instead of specific timing estimate available.'});},
   validate:()=>null,fallback:'No checked answer'});
  assert.equal(calls,2);assert.match(reply,/Shani/u);assert.match(reply,/Surya/u);
- assert.match(reply,/saaf tareekh ya daur nahi/u);assert.ok(reply.endsWith(follow_up));
+ assert.match(reply,/mahina ya saal tay nahi hua/u);assert.ok(reply.endsWith(follow_up));
  assert.doesNotMatch(reply,/timing estimate|available|No checked answer/u);
 });
 

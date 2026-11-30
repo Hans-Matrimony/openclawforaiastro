@@ -575,10 +575,10 @@ export function focusedReadingFallback(plan, value, { requireCompleteReasons = f
   } else if (plan.timing.status === "unavailable") {
     parts.push(
       lang === "english"
-        ? "For the period you asked about, the chart does not point to a clear time for this."
+        ? "This reading does not establish a month or year; this does not mean it cannot happen."
         : lang === "hindi"
-          ? "आपने जिस समय के बारे में पूछा है, उसमें इसके लिए कोई साफ़ समय नहीं दिख रहा।"
-          : "Aapke poochhe samay ke liye koi saaf tareekh ya daur nahi dikh raha.",
+          ? "इस विश्लेषण से महीना या साल तय नहीं हुआ; इसका मतलब यह नहीं कि ऐसा होगा ही नहीं।"
+          : "Is reading se mahina ya saal tay nahi hua; iska matlab yeh nahi ki aisa hoga hi nahi.",
     );
   }
   // A why follow-up asks for the basis, not the same verdict again. For an

@@ -159,9 +159,9 @@ test('missing timing fallback addresses the asked period without calculation jar
  const packet={topic:'career',assessment:{trend:'NEGATIVE',favorable:[{kind:'house_strength',house:10,strength:'strong'}],
   adverse:['Saturn Debilitated','Saturn retrograde','Sun Debilitated']},event_windows:[]};
  for(const [language,query,scope] of [
-  ['hinglish','Agle saal stable job ke chances kaise hain?',/Aapke poochhe samay/u],
-  ['english','Will my job be stable next year?',/period you asked about/u],
-  ['hindi','अगले साल नौकरी कैसी रहेगी?',/जिस समय के बारे में पूछा/u],
+  ['hinglish','Agle saal stable job ke chances kaise hain?',/iska matlab yeh nahi ki aisa hoga hi nahi/u],
+  ['english','Will my job be stable next year?',/does not mean it cannot happen/u],
+  ['hindi','अगले साल नौकरी कैसी रहेगी?',/इसका मतलब यह नहीं/u],
  ]) {
   const input={...value,language,query},plan=buildReadingPlan(input,query,packet,[],{timingRequested:true});
   const reply=focusedReadingFallback(plan,input);
@@ -232,7 +232,7 @@ test('missing timing with a reviewed certainty caveat uses natural checked wordi
   generate:async()=>{assert.ok(outputs.length,'No further edit round');return outputs.shift();},
   validate:()=>null,fallback:'safe',onEvent:event=>events.push(event)});
  assert.doesNotMatch(reply,/pakka haan|ganana|calculation/u);
- assert.match(reply,/Aapke poochhe samay/u);assert.ok(reply.endsWith(draft.follow_up));
+ assert.match(reply,/iska matlab yeh nahi ki aisa hoga hi nahi/u);assert.ok(reply.endsWith(draft.follow_up));
  assert.ok(events.includes('checked_presentation'));
 });
 
@@ -268,7 +268,7 @@ test('a timing fallback also repairs its missing closing without changing checke
  const reply=await writeCoherentReading({value:input,subject:input.query,packet,focused:true,continueConversation:true,timingRequested:true,
   generate:async()=>{assert.ok(outputs.length,'Only one closing generation and one review');return outputs.shift();},
   validate:()=>null,fallback:'safe',onEvent:event=>events.push(event)});
- assert.match(reply,/Aapke poochhe samay/u);assert.match(reply,/Shani.*vakri|Vakri Shani/u);
+ assert.match(reply,/iska matlab yeh nahi ki aisa hoga hi nahi/u);assert.match(reply,/Shani.*vakri|Vakri Shani/u);
  assert.ok(reply.endsWith('Aap abhi kis tarah ka kaam dhoondh rahe hain?'));
  assert.ok(events.includes('fallback_followup_verified'));
 });
