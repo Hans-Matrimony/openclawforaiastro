@@ -1383,7 +1383,19 @@ void test("partially answerable unfamiliar questions retain their goal and bound
       "Kundli mein mere research ke interest ko kya support milta hai, admission pakka hai?",
     ],
   ]) {
-    const input = { ...value, reply_surface, query };
+    const input = {
+      ...value,
+      reply_surface,
+      query,
+      history: [
+        { role: "user", text: "Please interpret my kundli for this question." },
+        { role: "user", text: query },
+        {
+          role: "assistant",
+          text: "I cannot answer that; ask the professional handling your case.",
+        },
+      ],
+    };
     const topic = reply_surface === "app" ? "relationship" : "general";
     const plan = {
       context_mode: "new_question",
@@ -1423,6 +1435,7 @@ void test("partially answerable unfamiliar questions retain their goal and bound
           });
         const data = JSON.parse(request.messages.at(-1).content);
         assert.equal(data.request_plan.latest_message, query);
+        assert.deepEqual(data.dialogue, input.history);
         assert.equal(data.parts[0].question, query);
         assert.equal(data.parts[0].status, "checked");
         assert.ok(data.parts[0].interpretation_limits.length);
@@ -1472,7 +1485,8 @@ void test("cross-domain wording reaches independent coverage review without a ke
       assert.equal(JSON.parse(data).proposed, answer);
       return JSON.stringify({
         evidence_ok: true,
-        reason: "",
+        reason:
+          "The supplied factors support this qualified interpretation; no outcome is promised.",
         presentation_issue: "",
         ...coverage(plan),
       });

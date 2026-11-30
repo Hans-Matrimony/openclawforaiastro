@@ -325,7 +325,9 @@ export async function writePlannedReading({
         ),
       );
       const coverage = requestCoverageIssue(review, requestPlan);
-      const checked = review.evidence_ok === true && review.reason === "" && !coverage;
+      // The structured verdict determines approval. The reviewer may explain
+      // why a reply is supported in reason; nonempty prose is not a rejection.
+      const checked = review.evidence_ok === true && !coverage;
       if (checked && ["wording", "clarity"].includes(review.presentation_kind)) {
         verifiedCandidate = reply;
         if (review.presentation_kind === "wording") {
@@ -335,12 +337,7 @@ export async function writePlannedReading({
           return reply;
         }
       }
-      if (
-        review.evidence_ok !== true ||
-        review.reason !== "" ||
-        review.presentation_issue !== "" ||
-        coverage
-      ) {
+      if (review.evidence_ok !== true || review.presentation_issue !== "" || coverage) {
         throw Error(
           review.reason ||
             review.presentation_issue ||
