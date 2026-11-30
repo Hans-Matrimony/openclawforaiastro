@@ -608,6 +608,10 @@ export async function interpretTurn(
                 requestCoverageInstruction
               : "") +
             responseLanguageInstruction(value) +
+            (semanticRouting
+              ? "\nIndependently verify the detected language against current_message. The candidate intent.response_language and user_context.language are hints, not proof. Clear English prose requests an English reply unless the user explicitly asks for another language or translation; apply the same rule to other languages and scripts. Reject a reply in a stale app language even when the candidate labels it that way. This current-message check takes precedence over the supplied language hint.\n" +
+                automaticLanguageInstruction
+              : "") +
             memoryStatusInstruction +
             (naturalListening
               ? "\n" + naturalListeningInstruction + "\n" + companionBoundaryInstruction
