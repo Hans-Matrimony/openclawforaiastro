@@ -12,7 +12,7 @@ def search_qdrant(query, limit=21):
     # Load env vars injected by OpenClaw or from .env if needed
     url = os.environ.get('QDRANT_URL')
     api_key = os.environ.get('QDRANT_API_KEY')
-    collection_name = "astrology_knowledge"
+    collection_name = os.environ.get('QDRANT_COLLECTION') or 'astrology_knowledge'
 
     if not url or not api_key:
         print("Error: QDRANT_URL or QDRANT_API_KEY not set", file=sys.stderr)
@@ -33,7 +33,7 @@ def search_qdrant(query, limit=21):
                 "input": query,
                 "model": "text-embedding-3-small"
             }
-            resp = requests.post("https://api.openai.com/v1/embeddings", headers=headers, json=data)
+            resp = requests.post("https://api.openai.com/v1/embeddings", headers=headers, json=data, timeout=10)
             if resp.status_code == 200:
                 vector = resp.json()['data'][0]['embedding']
         except Exception as e:
