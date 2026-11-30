@@ -58,7 +58,7 @@ export function calculationFacts(data) {
 // Only fixed feature labels leave this process: no names, birth data or chat text.
 export function interpretationFeatures(data) {
   const areas = Array.isArray(data?.verdict_signals) ? data.verdict_signals : [];
-  return areas
+  const features = areas
     .slice(0, 12)
     .map((area) => {
       const positive = Array.isArray(area.positive)
@@ -90,6 +90,11 @@ export function interpretationFeatures(data) {
       return { area: String(area.area ?? "").slice(0, 80), tags };
     })
     .filter((x) => x.tags.length);
+  if (data?.interpretation_timing?.classification === "experimental_astrological_estimate" &&
+      !data.interpretation_timing.selected) {
+    features.push({ area: "timing", tags: ["no_window"] });
+  }
+  return features;
 }
 
 export async function interpretationKnowledge(

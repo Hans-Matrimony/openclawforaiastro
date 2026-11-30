@@ -1,7 +1,10 @@
+import { sourceHouseRuler } from "./house-evidence.mjs";
 // Validate explicit claims only. Do not infer predictions from period boundaries.
 const planets = "Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu";
 
 export function chartClaimConflicts(reply, results) {
+  // Normalize equivalent house labels for validation only; never rewrite the answer.
+  reply = reply.replace(/\b(\d{1,2})(?:ve|ven|va|wa|we|th|st|nd|rd)?\s+ghar\b/gi, "$1th house");
   const data = results.flatMap((raw) => {
     try {
       const row = JSON.parse(raw);
@@ -14,6 +17,53 @@ export function chartClaimConflicts(reply, results) {
     return [];
   }
   const conflicts = [];
+  // These tools list selected signals, not an exhaustive ranking of every factor.
+  for (const sentence of reply.split(/[.!?\n]+/)) {
+    const exclusive = /\b(?:only(?:\s+one)?|sole|ekmatra|ek\s+hi|sirf\s+ek)\s+(?:positive|supportive|favourable|favorable)\s+(?:factor|signal|indicator)\b/i.exec(sentence);
+    const negated = exclusive && (
+      /\b(?:not|isn't|is not|cannot be|can't be|nahi|nahin)\s+(?:the\s+)?$/i.test(sentence.slice(0, exclusive.index)) ||
+      /^\s*(?:(?:hai|is)\s+)?(?:nahi|nahin|not)\b/i.test(sentence.slice(exclusive.index + exclusive[0].length))
+    );
+    if (exclusive && !negated) {
+      conflicts.push({ type: "unsupported_exclusive_factor", reason: "Selected chart signals do not establish that this is the only supportive factor. Preserve the supported period, describe a relevant factor without an exhaustive claim." });
+    }
+  }
+  const linkedLord = new RegExp(
+    "\\b(" +
+      planets +
+      ")\\s+(?:ek|a|an)\\s+(?:benefic|malefic)\\s+(?:hai|is)?\\s*(?:aur|and)\\s+(\\d{1,2})(?:st|nd|rd|th)\\s+house\\s+(?:ka|ke|ki)\\s+lord",
+    "gi",
+  );
+  for (const match of reply.matchAll(linkedLord)) {
+    const expected = [
+      ...new Set(
+        data.map((d) => sourceHouseRuler(d.birth_chart, Number(match[2]))).filter(Boolean),
+      ),
+    ];
+    if (expected.length === 1 && expected[0] !== match[1]) {
+      conflicts.push({
+        type: "linked_house_lord",
+        expected: expected[0],
+        claimed: match[1],
+        house: Number(match[2]),
+      });
+    }
+  }
+  // These tools expose natal/current positions, not future aspect start dates.
+  const futureAspect = new RegExp(
+    "\\b(?:jab|when)\\s+(" +
+      planets +
+      ")\\s+(?:ki\\s+)?(?:drishti|aspect)[^.!?\\n]{0,100}\\b(?:aayeg[ai]|aega|aegi|will|start|begin)\\b",
+    "gi",
+  );
+  for (const match of reply.matchAll(futureAspect)) {
+    conflicts.push({
+      type: "unsupported_future_aspect",
+      planet: match[1],
+      reason:
+        "A natal aspect does not begin at an antardasha boundary; no future transit evidence was returned.",
+    });
+  }
   const transits = data.filter((d) => Array.isArray(d.gochara));
   const schedules = data.filter((d) => d.dasha?.upcoming_antardashas);
   // Also recognize reversed Hinglish placement wording from live output.

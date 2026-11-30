@@ -1,0 +1,312 @@
+import { birthKey, confirmedFormBirth } from "./birth-evidence.mjs";
+import { chartFactorEvidence } from "./chart-factor-evidence.mjs";
+import { ignoresMemory } from "./context.mjs";
+import { projectedTiming } from "./event-window-evidence.mjs";
+import { matchingFormText } from "./matching-text.mjs";
+import { openCalculationFlow } from "./open-calculation-flow.mjs";
+import { splitReadingBubbles } from "./pilot-bubbles.mjs";
+import { explicitPreferenceMemory } from "./preference-memory.mjs";
+import { createTools } from "./tools.mjs";
+import { interpretationKnowledge, knowledgeConfig } from "./interpretation-knowledge.mjs";
+
+export async function openCalculationWithMemory(value, options) {
+  const { env, makeMemory, fetchImpl, signal } = options;
+  let memory = null,
+    savedContext = [],
+    memoryUpdateStatus = null;
+  if (env.ASTROFRIEND_CONVERSATION_MEMORY_ENABLED === "1" && !ignoresMemory(value.query)) {
+    try {
+      memory = makeMemory(value.user_id, { env, fetchImpl, signal });
+      const facts = await memory.read();
+      savedContext = Array.isArray(facts) ? facts : [];
+    } catch {
+      signal?.throwIfAborted();
+    }
+  }
+  const preference = explicitPreferenceMemory(value);
+  if (preference) {
+    memoryUpdateStatus = "unavailable";
+    if (env.ASTROFRIEND_CONVERSATION_MEMORY_ENABLED === "1") {
+      try {
+        memory ??= makeMemory(value.user_id, { env, fetchImpl, signal });
+        await memory.write(preference);
+        savedContext.push(preference);
+        memoryUpdateStatus = "saved";
+      } catch {
+        signal?.throwIfAborted();
+      }
+    }
+  }
+  return openCalculationAnswer(value, { ...options, memory, savedContext, memoryUpdateStatus });
+}
+
+export async function openCalculationAnswer(
+  value,
+  {
+    env,
+    fetchImpl = fetch,
+    makeTools = createTools,
+    memory,
+    savedContext = [],
+    memoryUpdateStatus,
+    signal,
+    now = () => new Date(),
+    redact = (text) => text,
+  } = {},
+) {
+  const usage = [],
+    toolRunners = new Map();
+  const model =
+    env.ASTROFRIEND_READING_WRITER_MODEL ||
+    env.ASTROFRIEND_CONVERSATION_MODEL ||
+    env.VEDASTRO_DIRECT_MODEL;
+  const run = async (name, args) => {
+    if (
+      name === "calculate_event_timing" &&
+      (!["marriage", "relationship", "career", "money", "property", "vehicle"].includes(
+        args.topic,
+      ) ||
+        (["vehicle", "property"].includes(args.topic) && args.event !== "purchase"))
+    ) {
+      return {
+        status: "unavailable",
+        reason:
+          "Invalid calculation arguments, not a missing timing window. Retry with a supported topic key: marriage, relationship, career, money, property, vehicle. For car/vehicle or property buying use topic vehicle/property and event purchase exactly.",
+      };
+    }
+    const subject = args.subject;
+    if (
+      [
+        "calculate_event_timing",
+        "mcp__VedAstro__get_horoscope_predictions",
+        "mcp__VedAstro__get_current_transits",
+      ].includes(name) &&
+      !["self", "other"].includes(subject)
+    ) {
+      throw Error("Calculation subject required");
+    }
+    if (subject === "self" && value.profile_update_status === "needs_confirmation") {
+      return {
+        status: "confirmation_required",
+        reason: "Confirm the pending birth correction before using it.",
+      };
+    }
+    let proof = value.query;
+    if (
+      subject === "other" &&
+      args.birth_fields === undefined &&
+      Number.isInteger(args.birth_message_index) &&
+      args.birth_message_index >= 0
+    ) {
+      const message = (value.history ?? []).slice(-20)[args.birth_message_index];
+      if (message?.role !== "user") {
+        throw Object.assign(Error("Birth source must be user-authored"), {
+          code: "birth_details_required",
+        });
+      }
+      proof = message.text;
+    }
+    // Preserve user provenance while accepting ordinary comma-separated forms.
+    // Both this boundary and createTools must receive the same normalized proof.
+    if (subject === "other") {
+      if (args.birth_form_text !== undefined) {
+        if (
+          typeof args.birth_form_text !== "string" ||
+          !args.birth_form_text.trim() ||
+          !proof.includes(args.birth_form_text) ||
+          /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(proof)
+        ) {
+          throw Object.assign(Error("Birth form must be copied from the selected user message"), {
+            code: "birth_details_required",
+          });
+        }
+        proof = args.birth_form_text;
+      }
+      proof = matchingFormText(proof);
+    }
+    if (subject === "other" && args.birth_fields !== undefined) {
+      const fields = ["date", "time", "place"].map((field) => {
+        const selected = args.birth_fields?.[field];
+        const source =
+          selected?.message_index === -1 ||
+          selected?.message_index === (value.history ?? []).slice(-20).length
+            ? { role: "user", text: value.query }
+            : Number.isInteger(selected?.message_index) && selected.message_index >= 0
+              ? (value.history ?? []).slice(-20)[selected.message_index]
+              : null;
+        if (
+          source?.role !== "user" ||
+          typeof selected?.text !== "string" ||
+          !selected.text.trim() ||
+          /[\r\n;]/.test(selected.text) ||
+          !source.text.includes(selected.text) ||
+          /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(
+            source.text,
+          )
+        ) {
+          throw Object.assign(Error("Birth field must be copied from a user answer"), {
+            code: "birth_details_required",
+          });
+        }
+        return selected.text.trim();
+      });
+      proof = matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`);
+    }
+    const birth = subject === "other" ? confirmedFormBirth(proof) : value.birth;
+    if (subject && !birthKey(birth)) {
+      throw Object.assign(Error("Confirmed birth details required"), {
+        code: "birth_details_required",
+      });
+    }
+    const key = JSON.stringify([subject ?? "matching", birth, proof]);
+    if (!toolRunners.has(key)) {
+      toolRunners.set(
+        key,
+        makeTools({
+          memory,
+          birth,
+          query: proof,
+          history: value.history ?? [],
+          gender: value.user_gender,
+          profileUpdateStatus: value.profile_update_status,
+          semanticBirth: subject === "self" ? birth : undefined,
+          semanticSubjectType: subject,
+          env,
+          signal,
+          fetchImpl,
+          now,
+        }),
+      );
+    }
+    const execute = toolRunners.get(key);
+    if (name === "mcp__VedAstro__get_horoscope_predictions") {
+      const raw = await execute(name, args);
+      const row = typeof raw === "string" ? JSON.parse(raw) : raw;
+      const factors = chartFactorEvidence([row]);
+      if (!factors) {
+        throw Error("Missing calculated chart");
+      }
+      // Source instructions belonged to the old multi-stage writer and suppress
+      // companion follow-ups. Only calculated data belongs in this tool result.
+      const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
+      const current = calculateEventTiming(row, { topic: "career", horizonMonths: 1, asOf: now() });
+      if (current.calculated_active_periods) {
+        factors.active_periods = current.calculated_active_periods;
+      }
+      return {
+        subject,
+        chart_factors: factors,
+        ...(knowledgeConfig(env) ? {
+          interpretation_knowledge: await interpretationKnowledge(row, { env, fetchImpl, signal }),
+        } : {}),
+        ashtakavarga: row.ashtakavarga,
+        sade_sati: row.sade_sati,
+        ...(args.include_dasha_schedule === true
+          ? { dasha_schedule: row.dasha, schedule_scope: "Period schedule only, not event timing" }
+          : {}),
+      };
+    }
+    if (name !== "calculate_event_timing") {
+      return execute(name, args);
+    }
+    const raw = await execute("mcp__VedAstro__get_horoscope_predictions", { subject });
+    let row = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (row.content) {
+      row = JSON.parse(row.content.find((c) => c.type === "text")?.text ?? "{}");
+    }
+    const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
+    const timing = calculateEventTiming(row, {
+      topic: args.topic,
+      propertyEvent: args.event,
+      vehicleEvent: args.event,
+      asOf: now(),
+    });
+    const eventTiming = projectedTiming({ event_timing: timing }, args.topic) ?? {
+      status: timing.status,
+      limits: timing.limits,
+    };
+    // A search boundary is not an event date or a waiting period. When there
+    // is no selected window, avoid handing the writer an unrelated end date.
+    if (!eventTiming.selected) {
+      delete eventTiming.horizon;
+      eventTiming.interpretation =
+        "No qualifying event window was calculated. This is not a negative forecast or a delay until the search end. Briefly state that timing is unclear; do not invent a date or infer that the current period is adverse from an empty result.";
+    }
+    return {
+      event_timing: eventTiming,
+      ...(knowledgeConfig(env) ? {
+        interpretation_knowledge: await interpretationKnowledge({ ...row, interpretation_timing: eventTiming }, { env, fetchImpl, signal }),
+      } : {}),
+      subject,
+      calculation_scope: args.topic,
+      requested_event: args.event,
+      interpretation:
+        "These are astrological estimates for the calculated topic. Express uncertainty naturally in the outlook, without a separate stock disclaimer. No qualifying window does not mean the event cannot happen." +
+        (args.topic === "relationship"
+          ? " A general relationship period does not establish a specific person's decision to return or unblock."
+          : ""),
+    };
+  };
+  try {
+    const result = await openCalculationFlow(value, {
+      savedContext,
+      memoryUpdateStatus,
+      signal,
+      now,
+      redact,
+      execute: run,
+      generate: async ({ review, ...body }) => {
+        const selected = review ? env.ASTROFRIEND_REVIEW_MODEL || model : model;
+        const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
+          method: "POST",
+          signal,
+          headers: {
+            Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            ...body,
+            model: selected,
+            // Review budgets include reasoning tokens as well as the JSON verdict.
+            max_tokens: review ? 2000 : 1300,
+            ...(selected === "qwen/qwen3-next-80b-a3b-instruct" ? { temperature: 0 } : {}),
+            provider: {
+              require_parameters: true,
+              max_price: {
+                prompt: 0.5,
+                completion: selected === "qwen/qwen3-next-80b-a3b-instruct" ? 1.1 : 0.5,
+              },
+            },
+          }),
+        });
+        const data = await response.json();
+        usage.push({
+          generation_id: data.id,
+          model: data.model ?? selected,
+          provider: data.provider,
+          cost_usd: data.usage?.cost ?? null,
+          input_tokens: data.usage?.prompt_tokens,
+          output_tokens: data.usage?.completion_tokens,
+        });
+        if (!response.ok || data.error) {
+          throw Error("Open calculation model unavailable");
+        }
+        return data.choices?.[0] ?? {};
+      },
+    });
+    return {
+      schema: "vedastro-direct-reply-v1",
+      reply: splitReadingBubbles(result.reply),
+      answer_model_calls: result.modelCalls,
+      answer_cache_hits: 0,
+      answer_reading_tools: result.tools,
+      answer_usage: usage,
+      answer_validation: ["open_calculation_evidence_reviewed"],
+      answer_response_flow: "open_calculation",
+    };
+  } catch (error) {
+    error.code = "open_calculation_failed";
+    error.answer_usage = usage;
+    throw error;
+  }
+}

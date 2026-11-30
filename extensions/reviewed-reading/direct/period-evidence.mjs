@@ -2,9 +2,17 @@
 // This does not infer event windows or judge chart interpretations.
 export function unsupportedPeriodClaim(reply, toolResults) {
   const periods = [];
+  const mahadashas = [];
+  const currentMajor = [];
+  const currentMinor = [];
   for (const raw of toolResults) {
     try {
       const data = JSON.parse(raw);
+      if (data.dasha?.current_mahadasha?.lord) currentMajor.push(String(data.dasha.current_mahadasha.lord).toLowerCase());
+      if (data.dasha?.current_antardasha?.lord) currentMinor.push(String(data.dasha.current_antardasha.lord).toLowerCase());
+      for (const period of [data.dasha?.current_mahadasha, data.dasha?.next_mahadasha]) {
+        if (period?.lord && period.from && period.to) mahadashas.push(period);
+      }
       if (data.dasha?.current_antardasha) {
         periods.push(data.dasha.current_antardasha);
       }
@@ -18,8 +26,36 @@ export function unsupportedPeriodClaim(reply, toolResults) {
       /* Non-JSON tools cannot establish a period schedule. */
     }
   }
+  // A period mentioned as currently active must agree with the returned
+  // current period, not an older conversation or another person's chart.
+  if (new Set(currentMajor).size === 1 || new Set(currentMinor).size === 1) {
+    const prose = reply.replace(/[“"][^”"]*[”"]/gu, '');
+    for (const clause of prose.split(/[.!?\n]+/u)) {
+      if (/\b(?:earlier|previously|said|not|nahi|nahin)\b/i.test(clause)) continue;
+      for (const claim of clause.matchAll(/\bcurrent\s+(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\s+mahadasha\b/gi))
+        if (new Set(currentMajor).size === 1 && claim[1].toLowerCase() !== currentMajor[0]) return true;
+      if (new Set(currentMinor).size === 1) {
+        const minorClaims = [
+          ...clause.matchAll(/\bcurrent\s+(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\s+antardasha\b/gi),
+          ...clause.matchAll(/\bcurrent\s+(?:Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\s+mahadasha\s+(?:and|with)\s+(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\s+antardasha\b/gi),
+        ];
+        if (minorClaims.some(claim => claim[1].toLowerCase() !== currentMinor[0])) return true;
+      }
+    }
+  }
   if (!periods.length) {
     return false;
+  }
+  const planet = '(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)';
+  const afterMajor = [
+    new RegExp('\\b' + planet + '\\s+(?:ki\\s+)?mahadasha\\s+ke\\s+baad\\s+' + planet + '\\s+(?:ki\\s+)?antardasha\\b', 'gi'),
+    new RegExp('\\bafter\\s+' + planet + '\\s+mahadasha[, ]+\\s*' + planet + '\\s+antardasha\\b', 'gi'),
+  ];
+  for (const pattern of afterMajor) for (const match of reply.matchAll(pattern)) {
+    const major = mahadashas.filter(p => String(p.lord).toLowerCase() === match[1].toLowerCase());
+    const minor = periods.filter(p => String(p.lord).toLowerCase() === match[2].toLowerCase());
+    // A subperiod inside this mahadasha cannot be described as following it.
+    if (major.length && minor.length && minor.every(p => major.some(m => p.from < m.to && p.from >= m.from))) return true;
   }
   const claim =
     /\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\s+(?:ki\s+)?antardasha\s+(?:shuru|starts?|begins?)\b/gi;

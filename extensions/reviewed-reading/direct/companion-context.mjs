@@ -1,3 +1,6 @@
+import { unsupportedActionProgress } from "./companion-action-progress.mjs";
+import { borrowsCompanionTopic, newCompanionQuestion } from './followup-scope.mjs';
+
 // Companion-only topic hints. These never select chart tools or alter readings.
 const TOPICS = {
   education:
@@ -9,7 +12,7 @@ const TOPICS = {
   relationship:
     /\b(?:gf|bf|sha+di|marriage|married|partner|crush|relationship|rishte?|family|parents|girlfriend|boyfriend|mummy|papa|mom|dad|mother|father)\b|ghar wal|शादी|रिश्त|परिवार|घरवाल|मम्मी|पापा/i,
   wellbeing: /\b(?:stress|tension|sad|udaas|lonely|pareshan|health|sleep)\b|तनाव|परेशान|सेहत|नींद/i,
-  relocation: /\b(?:relocat[a-z]*|moving|abroad|ghar badal|shift house)\b|घर बदल/i,
+  relocation: /\b(?:relocat[a-z]*|moving|abroad|overseas|videsh|foreign travel|foreign settlement|ghar badal|shift house)\b|विदेश|घर बदल/i,
 };
 
 export const companionTopics = (text) =>
@@ -17,10 +20,20 @@ export const companionTopics = (text) =>
     .filter(([, pattern]) => pattern.test(text))
     .map(([topic]) => topic);
 
+function activeTopicText(query) {
+  // A disclaimer about a course not started is context, not a request to
+  // discuss study. Retain actual work/study questions and mixed-topic clauses.
+  return query.split(/(?<=[.!?;])\s+|\n/).filter((clause) => !(
+    TOPICS.education.test(clause) && !TOPICS.career.test(clause) &&
+    !/[?？]|\b(?:which|what|kaun\w*|batao|suggest|recommend|choose)\b/i.test(clause) &&
+    /\b(?:shuru|start\w*|join\w*)\s+(?:abhi\s+)?(?:nahi|nahin)\b|\b(?:haven't|have not|not|never)\s+(?:yet\s+)?(?:started|joined|taken)\b/i.test(clause)
+  )).join(" ");
+}
+
 export function companionFocus(value) {
   const query = value.query ?? "";
   // A correction such as "job nahi, padhai" changes the active subject.
-  const current = query.replace(/^.*(?:nahi|nahin|not|instead)[,;]\s*/i, "");
+  const current = activeTopicText(query).replace(/^.*(?:nahi|nahin|not|instead)[,;]\s*/i, "");
   if (/mere ba+re|about (?:me|myself)|sabhi|sab kuch|everything|मेरे बारे/i.test(current)) {
     return { topics: [], user_topic: query };
   }
@@ -28,11 +41,7 @@ export function companionFocus(value) {
   if (topics.length) {
     return { topics, user_topic: query };
   }
-  if (
-    /\b(?:why|kyu|kyun|kaise|matlab|samjhao|explain|thik se|aur|or|haan|yes|nahi|then|what next|ab kya|tak|kab|summarize)\b|क्यों|कैसे|बताओ/i.test(
-      query,
-    )
-  ) {
+  if (borrowsCompanionTopic(query)) {
     for (const turn of (value.history ?? []).toReversed()) {
       if (turn.role !== "user") {
         continue;
@@ -41,6 +50,7 @@ export function companionFocus(value) {
       if (topics.length) {
         return { topics, user_topic: turn.text };
       }
+      if (!borrowsCompanionTopic(turn.text)) break;
     }
   }
   return { topics: [], user_topic: query };
@@ -95,6 +105,26 @@ export function companionNotes(facts, focus, value) {
 
 export function closingDrifts(question, focus, value, facts) {
   const topics = companionTopics(question);
+  if(focus.topics.length===1&&focus.topics[0]==='relocation'&&
+      /\b(?:abroad|overseas|videsh|foreign)\b|विदेश/iu.test(focus.user_topic)&&
+      !/\b(?:abroad|overseas|videsh|foreign|country|countries|visa|travel|desh)\b|विदेश|देश/iu.test(question)&&
+      /\b(?:zindagi|life|apne liye|khud ke liye)\b|ज़िंदगी|ज़िन्दगी|जीवन/iu.test(question))return true;
+  if (!focus.topics.length && topics.length && newCompanionQuestion(value.query)) {
+    return true; // An unrelated new question cannot reopen an old personal topic.
+  }
+  // A bare marriage-timing question does not invite an unrelated self-care
+  // interview. Keep neutral relationship follow-ups and explicit user context.
+  if (focus.topics.length === 1 && focus.topics[0] === "relationship" &&
+      !topics.includes("relationship") &&
+      /\b(?:routine|apne liye|khud se socha|self.care|time for yourself)\b/i.test(question) &&
+      !/\b(?:routine|apne liye|khud se socha|self.care|time for (?:myself|yourself))\b/i.test(value.query)) {
+    return true;
+  }
+  if (focus.topics.includes("career") && !focus.topics.includes("education") &&
+      topics.includes("education") && !topics.includes("career") &&
+      activeTopicText(value.query) !== value.query && TOPICS.education.test(value.query)) {
+    return true; // Old study memories cannot override this turn's correction.
+  }
   if (!focus.topics.length || !topics.length) {
     return false;
   }
@@ -124,6 +154,7 @@ export function closingDrifts(question, focus, value, facts) {
 }
 
 export function unsupportedClosingDetail(question, value, facts) {
+  if (unsupportedActionProgress(question, value, facts)) return true;
   const evidence = [
     value.query,
     ...(value.history ?? []).filter((t) => t.role === "user").map((t) => t.text),
@@ -195,6 +226,10 @@ export function asksKnownDetail(question, value, facts) {
     ...facts,
   ].join("\n");
   return (
+    (/\bfeelings (?:share|bata)|\bapni (?:baat|feelings)\b/i.test(question) &&
+      /\b(?:crush|usse|usko|unse)\b[^.!?\n]{0,55}\b(?:feelings|dil ki baat)\b[^.!?\n]{0,30}\b(?:bata|bol|share|nahi|nahin|nhi)|\b(?:told|confessed to) my crush\b/i.test(
+        evidence,
+      )) ||
     (/which (?:course|degree)|kaun\s*sa\s*(?:course|degree)|कौन\s*सा\s*(?:कोर्स|डिग्री)/i.test(
       question,
     ) &&

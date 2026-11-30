@@ -1,9 +1,12 @@
-import path from "node:path";
 import { execFile } from "node:child_process";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { sourceReading } from "./source-engine.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
-import { enrichCalculatedReading } from "./interpretation-knowledge.mjs";
+import { sourceReading } from "./source-engine.mjs";
+import { selectedSelfBirth, selectedSelfArguments } from "./selected-self-birth.mjs";
+import { confirmedMatchingArguments, matchingEvidence, sameBirth, suppliedBirth, confirmedFormBirth } from "./birth-evidence.mjs";
+import {propertyOtherPerson,propertyOtherBirth} from './property-subject.mjs';
+import {otherReadingPerson,otherReadingBirth} from './reading-person.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "assets");
 const PREFIX = "mcp__VedAstro__";
@@ -56,6 +59,15 @@ export function localChart(dob, tob, place, query, { env = process.env, signal }
 export function createTools({
   memory,
   birth,
+  query,
+  history = [],
+  gender = 'unknown',
+  propertyReading = false,
+  relationshipReading = false,
+  profileUpdateStatus,
+  selectedSelfQuery,
+  semanticBirth,
+  semanticSubjectType,
   env = process.env,
   signal,
   fetchImpl = fetch,
@@ -65,6 +77,11 @@ export function createTools({
 }) {
   // Request-scoped state replaces the source app's shared single-user store.
   const store = { birth: birth ? { ...birth } : null, selectedPerson: null };
+  const selfBirth = semanticSubjectType && semanticSubjectType!=='self' ? null : semanticBirth || (['saved', 'needs_confirmation', 'unavailable'].includes(profileUpdateStatus)
+    ? birth : selectedSelfBirth(selectedSelfQuery ?? query, birth, {propertyReading,relationshipReading}));
+  const subject=selectedSelfQuery??query;
+  const otherPropertyPerson=propertyReading&&(propertyOtherPerson(subject)||otherReadingPerson(subject));
+  const otherPropertyBirth=otherPropertyPerson?(propertyOtherBirth(subject)||otherReadingBirth(subject)):null;
   let initialized = false;
   async function rpc(payload) {
     const response = await fetchImpl("https://mcp-subagent.vedastro.org/api/mcp/public", {
@@ -104,12 +121,36 @@ export function createTools({
       return [...selected, ...facts].join("\n") || "(empty)";
     }
     if (name === "update_memory") {
-      return memory.write(args.memory_text ?? args.text);
+      const content = args.memory_text ?? args.text;
+      const birthLine = line => /\[birth\]|\b(?:born|birth|dob|tob|janam|janm|dateOfBirth|timeOfBirth|birthPlace)\b/i.test(line);
+      if (typeof content === 'string' && content.split(/\r?\n/).some(birthLine)) {
+        // The imported tool describes replacement, but this app's Mem0 endpoint
+        // appends. Never append a conflicting birth record and call it a profile
+        // update. Confirmed self changes are owned by the app metadata store.
+        const otherFacts = content.split(/\r?\n/).filter(line => !birthLine(line)).join('\n').trim();
+        if (otherFacts) await memory.write(otherFacts);
+        return {saved: false, other_memory_saved: !!otherFacts, profile_saved: profileUpdateStatus === 'saved',
+          reason: 'Birth changes use the app confirmed-profile flow. No birth memory was appended. Other non-birth memory lines, if present, were saved separately. Do not claim a birth memory or app profile update unless profile_saved is true.'};
+      }
+      return memory.write(content);
     }
     if (name === "save_birth_details") {
-      store.birth = { ...store.birth, ...args };
+      const candidate = { ...store.birth, ...args };
+      if (profileUpdateStatus === 'saved' && sameBirth(candidate, birth)) {
+        return {saved: true, profile_saved: true, birth: store.birth};
+      }
+      if (profileUpdateStatus || !/\b(?:save|add|remember|store|yaad|rakh)\b/i.test(query ?? '')) {
+        return {saved: false, profile_saved: false, reason: 'The app profile has not been saved. Resolve the pending confirmation or validation first; do not append a competing birth memory.'};
+      }
+      if (!sameBirth(candidate, birth) && ![...history.filter(t => t.role === 'user').map(t => t.text), query]
+        .some(text => suppliedBirth(candidate, text))) {
+        const error = new Error('Birth details need user confirmation');
+        error.code = 'birth_details_required';
+        throw error;
+      }
       await memory.write("[birth] " + JSON.stringify(args));
-      return { saved: true, birth: store.birth };
+      store.birth = candidate;
+      return { memory_saved: true, profile_saved: profileUpdateStatus === 'saved' && sameBirth(candidate, birth), birth: store.birth };
     }
     if (name === "manage_chat_person_context") {
       store.selectedPerson = args;
@@ -124,12 +165,36 @@ export function createTools({
     if (!CHART_TOOLS.has(name)) {
       throw new Error("Unknown tool");
     }
+    // The app's selected self profile outranks stale model-supplied memory
+    // arguments. Keep the boundary outside the unchanged calculation engine.
+    args = selectedSelfArguments(name, args, selfBirth);
+    if(semanticSubjectType&&semanticSubjectType!=='self'&&['get_horoscope_predictions','get_current_transits'].includes(name)) {
+      const confirmed=confirmedFormBirth(query);
+      if(!confirmed) {
+        const error=new Error('The other person needs their own confirmed birth details');
+        error.code='birth_details_required';throw error;
+      }
+      args=selectedSelfArguments(name,args,confirmed);
+    }
+    if(otherPropertyPerson&&['get_horoscope_predictions','get_current_transits'].includes(name)) {
+      if(!otherPropertyBirth) {
+        const error=new Error('This person needs their own confirmed birth date, exact time and birthplace');
+        error.code='birth_details_required';throw error;
+      }
+      args=selectedSelfArguments(name,args,otherPropertyBirth);
+    }
+    if (name === 'get_match_report') args = confirmedMatchingArguments(args, {birth, gender, query, history});
+    if (name === 'get_match_report' && !matchingEvidence(args, {birth, gender, query, history})) {
+      console.info(JSON.stringify({event:'matching_birth_validation',status:'unconfirmed_inputs'}));
+      const error = new Error('Both people need their own confirmed date, exact time and birthplace');
+      error.code = 'matching_birth_required';
+      throw error;
+    }
     // Dev v2 uses its local Swiss Ephemeris tools by default, without an MCP round trip.
     if (env.VEDASTRO_DIRECT_USE_LOCAL_ENGINE !== "0") {
-      const calculated = await reading(name, args, store.birth, {
+      const result = await reading(name, args, store.birth, {
         rawSource: env.VEDASTRO_DIRECT_FLOW === "source",
       });
-      const result = await enrichCalculatedReading(calculated, { env, fetchImpl, signal });
       if (result?.isError) {
         throw new Error("Local reading unavailable");
       }

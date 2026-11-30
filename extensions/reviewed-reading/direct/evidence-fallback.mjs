@@ -1,16 +1,28 @@
 import { fallbackFactor } from "./fallback-factors.mjs";
+import { periodFallback } from "./period-fallback.mjs";
+import { asksForTiming } from "./reading-intent.mjs";
+import { timingCorrection } from "./timing-correction.mjs";
+import { chartClarificationFallback } from './chart-grounding.mjs';
+import {foreignChartSummary} from './foreign-reading.mjs';
+import {readingAssessment,readingTopicArea} from './pilot-relationship-reading.mjs';
+
+const UNVERIFIED_EN = "I couldn't verify this answer right now. Please try again shortly.";
+const UNVERIFIED_HI = "Abhi is jawab ko verify nahi kar paayi. Thodi der baad phir check karte hain.";
+export const isUnverifiedReadingReply = reply => reply === UNVERIFIED_EN || reply === UNVERIFIED_HI;
 
 // A failed bounded correction must not become a transport failure or publish
 // the rejected prediction. This fallback uses only returned period facts.
-export function evidenceFallback(results, language, query = "") {
+export function evidenceFallback(results, language, query = "", asOf = new Date(), {topic} = {}) {
+  const foreign=foreignChartSummary(results,language,query);
+  if(foreign){return foreign;}
   const english = language === "english";
-  const area = /career|job|work|naukri|fields?/i.test(query)
+  const area = readingTopicArea(topic) ?? (/career|job|work|naukri|fields?/i.test(query)
     ? "career"
     : /financ|money|pais|income/i.test(query)
       ? "money"
-      : /shaadi|shadi|marriage|partner/i.test(query)
+      : /sha+di|vivah|marriage|marry|married|wedding|partner/i.test(query)
         ? "marriage"
-        : null;
+        : null);
   const rows = results.flatMap((raw) => {
     try {
       const d = JSON.parse(raw);
@@ -19,44 +31,54 @@ export function evidenceFallback(results, language, query = "") {
       return [];
     }
   });
-  const signals = rows.flatMap((d) => d.verdict_signals ?? []).filter((s) => s.area === area);
+  const signals = rows
+    .flatMap((d) => (Array.isArray(d.verdict_signals) ? d.verdict_signals : []))
+    .filter((s) => s?.area === area);
+  const subjects = new Set(
+    rows.filter((r) => r.birth_chart).map((r) => JSON.stringify(r.birth_chart)),
+  );
   // Never combine conflicting readings or different subjects into one verdict.
-  const signal = signals.every((s) => JSON.stringify(s) === JSON.stringify(signals[0]))
-    ? signals[0]
-    : null;
+  const signal =
+    subjects.size <= 1 && signals.every((s) => JSON.stringify(s) === JSON.stringify(signals[0]))
+      ? signals[0]
+      : null;
+  if (readingTopicArea(topic) && !['POSITIVE','NEGATIVE','MIXED'].includes(signal?.trend)) {
+    return english ? UNVERIFIED_EN : UNVERIFIED_HI;
+  }
+  const assessment = signal ? readingAssessment(signal.trend,language,topic) : '';
+  if (area && asksForTiming(query)) {
+    const checked = timingCorrection(results, query, language, asOf, {topic})?.fallback();
+    // Keep a qualified interpretation when available; otherwise the repair
+    // preserves calculated dates as schedule context, not an event promise.
+    if (checked) {return checked;}
+    if (!signal) {return english ? UNVERIFIED_EN : UNVERIFIED_HI;}
+  }
+  const clarification = chartClarificationFallback(results, language, query);
+  if (clarification) {return clarification;}
   if (signal && ["POSITIVE", "NEGATIVE", "MIXED"].includes(signal.trend)) {
     const label = { career: "Career", money: "Finance", marriage: "Relationship" }[area];
     const trend = { POSITIVE: "supportive", NEGATIVE: "challenging", MIXED: "mixed" }[signal.trend];
-    const timing = /\b(?:when|kab|year|saal|date|timing)\b/i.test(query);
+    const timing = asksForTiming(query);
     const factors = [signal.positive, signal.negative]
       .map((items) =>
         (Array.isArray(items) ? items : []).map((s) => fallbackFactor(s, english)).find(Boolean),
       )
       .filter(Boolean)
       .join(english ? ", while " : ", lekin ");
-    const schedule = rows.map((d) => d.dasha).find(Boolean);
-    const upcoming = (schedule?.upcoming_antardashas ?? []).find(
-      (u) => /^\d{4}-\d{2}-\d{2}$/.test(u.from ?? "") && /^\d{4}-\d{2}-\d{2}$/.test(u.to ?? ""),
-    );
-    const currentEnd = /^\d{4}-\d{2}-\d{2}$/.test(schedule?.current_antardasha?.to ?? "")
-      ? schedule.current_antardasha.to
-      : null;
+    if (assessment && !timing && !(area === 'career' && /\b(?:fields?|directions?|options?|roles?|professions?)\b/iu.test(query))) {
+      return assessment + (factors ? ' '+factors+'.' : '');
+    }
     const leadIn = {
       career: english ? "Career timing" : "Career ka waqt",
       money: english ? "Money timing" : "Paise ki sthiti",
       marriage: english ? "Relationship timing" : "Shaadi ka samay",
     }[area];
-    const timingLine = upcoming
-      ? english
-        ? `${leadIn}: the ${upcoming.lord} sub-period runs ${upcoming.from} to ${upcoming.to}.`
-        : `${leadIn}: ${upcoming.lord} antardasha ${upcoming.from} se ${upcoming.to} tak hai.`
-      : currentEnd
-        ? english
-          ? `${leadIn}: the current sub-period ends ${currentEnd}; the next window follows it.`
-          : `${leadIn}: abhi ki antardasha ${currentEnd} tak hai, uske baad agla window aata hai.`
-        : english
-          ? `${leadIn}: this calculation returned no period data.`
-          : `${leadIn}: is calculation me period data nahi aaya.`;
+    const checkedSchedule = periodFallback(rows, language, asOf);
+    const timingLine = checkedSchedule
+      ? checkedSchedule
+      : english
+      ? `${leadIn}: this reading does not establish a supported event window.`
+      : `${leadIn}: is reading se koi supported samay tay nahi hota.`;
     return (
       (english
         ? `${label} indications in the calculated chart are ${trend}.`
@@ -68,50 +90,21 @@ export function evidenceFallback(results, language, query = "") {
             }[signal.trend]
           }.`) +
       (factors ? " " + factors + "." : "") +
+      "\n\n" +
       (timing
-        ? "\n\n" + timingLine
-        : area === "career" && /\b(?:fields?|which career|kaun\s*sa career)\b/i.test(query)
-          ? "\n\n" + (english
+        ? timingLine
+        : english
+          ? area === "career"
             ? "This reading does not identify one career field as better than the others."
-            : "Is reading mein kisi ek career field ko baaki se behtar batane ka aadhar nahi mila.")
-          : "")
+            : `The ${label.toLowerCase()} reading has ${trend} indications.`
+          : area === "career"
+            ? "Is reading mein kisi ek career field ko baaki se behtar batane ka aadhar nahi mila."
+            : `${label} ki reading mein ${trend} sanket hain.`)
     );
   }
-  const schedules = results.flatMap((raw) => {
-    try {
-      const data = JSON.parse(raw);
-      return data.engine === "local-sweph-v2" && data.dasha ? [data.dasha] : [];
-    } catch {
-      return [];
-    }
-  });
-  const current = schedules[0]?.current_antardasha;
-  const knownPlanet = /^(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)$/;
-  const hasPeriod =
-    current &&
-    knownPlanet.test(current.lord) &&
-    /^\d{4}-\d{2}-\d{2}$/.test(current.to ?? "") &&
-    schedules.every((s) => JSON.stringify(s.current_antardasha) === JSON.stringify(current));
-  const upcoming = (schedules[0]?.upcoming_antardashas ?? []).find(
-    (u) => /^\d{4}-\d{2}-\d{2}$/.test(u.from ?? "") && /^\d{4}-\d{2}-\d{2}$/.test(u.to ?? ""),
-  );
-  const nextWindow = upcoming
-    ? english
-      ? ` The next calculated ${upcoming.lord} sub-period runs ${upcoming.from} to ${upcoming.to}.`
-      : ` Uske baad ${upcoming.lord} antardasha ${upcoming.from} se ${upcoming.to} tak hai.`
-    : "";
-  if (language === "english") {
-    return (
-      (hasPeriod
-        ? `The calculated ${current.lord} sub-period ends on ${current.to}.` + nextWindow
-        : "The reading could not be reconciled with the returned chart evidence.") +
-      (upcoming || hasPeriod ? "" : "\n\nThe returned results did not include period data.")
-    );
+  const checkedSchedule = periodFallback(rows, language, asOf);
+  if (checkedSchedule && (!query || asksForTiming(query))) {
+    return checkedSchedule;
   }
-  return (
-    (hasPeriod
-      ? `Calculation mein ${current.lord} antardasha ${current.to} tak hai.` + nextWindow
-      : "Reading ke daave aur chart ke results aapas mein match nahi hue.") +
-    (upcoming || hasPeriod ? "" : "\n\nIn results me period data nahi aaya.")
-  );
+  return english ? UNVERIFIED_EN : UNVERIFIED_HI;
 }

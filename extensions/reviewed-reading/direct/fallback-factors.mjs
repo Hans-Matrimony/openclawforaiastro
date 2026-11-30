@@ -16,15 +16,20 @@ export function fallbackFactor(text, english) {
     return null;
   }
   if (english) {
+    const delay = /^(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn) retrograde(?:\s+[—–-]|\s+hai)?\s+results me Atkaav$/.exec(text);
+    if (delay) return `${delay[1]}'s position indicates possible delays`;
+    if (/^current dasha lords is area se directly linked nahi(?:\s+[—–-])?\s+external push kam$/.test(text)) {
+      return 'The current planetary period offers limited direct support';
+    }
     // Unknown source phrases are not translated speculatively.
     if (/bindus?|benefic|malefic|combust|retrograde|house \d/i.test(text)) {
       const house = /house (\d{1,2})/i.exec(text)?.[1];
       const planet = /\b(Sun|Moon|Mars|Mercury|Jupiter|Venus|Saturn|Rahu|Ketu)\b/.exec(text)?.[1];
       if (house && /strong support/.test(text)) {
-        return `House ${house} contributes support to this reading`;
+        return `The separate house-strength indicator for house ${house} is supportive`;
       }
       if (house && /weak support/.test(text)) {
-        return `House ${house} contributes limited support to this reading`;
+        return `The separate house-strength indicator for house ${house} shows limited support`;
       }
       if (house && planet && /^(?:benefic|malefic) /.test(text)) {
         return `${planet} in house ${house} is counted as ${text.startsWith("benefic") ? "a supporting" : "a challenging"} factor`;
@@ -37,7 +42,7 @@ export function fallbackFactor(text, english) {
     text,
   );
   if (match) {
-    return `${match[1]}ve ghar se ${match[2] === "strong" ? "achha" : "kam"} sahyog milta hai`;
+    return `${match[1]}ve ghar ki majbooti ${match[2] === "strong" ? "achhi" : "kam"} hai`;
   }
   match = /^(benefic|malefic) (\w+) house (\d{1,2}) mein/.exec(text);
   if (match && planets[match[2]]) {

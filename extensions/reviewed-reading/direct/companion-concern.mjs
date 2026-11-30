@@ -14,7 +14,15 @@ export function companionConcern(value, facts = []) {
   const dismissed = new Set();
   for (const text of statements) {
     const topics = companionTopics(text);
-    if (focus.topics.length && topics.length && !topics.some((t) => focus.topics.includes(t))) {
+    // Fees remain relevant to studying even when the latest short disclosure
+    // is classified as finance and does not repeat "MBA" or "education".
+    const educationFees = focus.topics.includes("education") && /\bfees?\b|फीस/i.test(text);
+    if (
+      focus.topics.length &&
+      topics.length &&
+      !topics.some((t) => focus.topics.includes(t)) &&
+      !educationFees
+    ) {
       continue;
     }
     if (
@@ -137,7 +145,7 @@ function knownWorkPreference(value) {
   return Boolean(latest && !/\b(?:nahi|nahin|not|no longer)\b/i.test(latest));
 }
 
-export function concernFallback(value, concern) {
+export function concernFallback(value, concern, facts = []) {
   if (!concern) {
     return null;
   }
@@ -152,6 +160,7 @@ export function concernFallback(value, concern) {
   const userEvidence = [
     concern.evidence ?? "",
     value.query,
+    ...facts,
     ...(value.history ?? []).filter((t) => t.role === "user").map((t) => t.text),
   ].join("\n");
   const paymentKnown =

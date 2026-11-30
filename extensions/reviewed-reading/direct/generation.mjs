@@ -1,13 +1,28 @@
+import { directReleaseEnabled } from "./release.mjs";
 import { SOURCE_CONFIG } from "./source-contract.mjs";
 
 export function generationSettings(env = process.env) {
+  const pilotQwen =
+    ["pilot", "production"].includes(env.ASTROFRIEND_DIRECT_MODE) &&
+    directReleaseEnabled(env) &&
+    (env.VEDASTRO_DIRECT_MODEL || SOURCE_CONFIG.model) === SOURCE_CONFIG.model;
+  const pilotProviders = {
+    order: ["parasail/fp8", "deepinfra/fp8"],
+    only: ["parasail", "deepinfra"],
+    allow_fallbacks: true,
+    max_price: {
+      prompt: 0.15,
+      completion:
+        (env.VEDASTRO_DIRECT_MODEL || SOURCE_CONFIG.model) === "qwen/qwen3-next-80b-a3b-instruct"
+          ? 1.1
+          : 1.5,
+    },
+  };
   const mode = env.VEDASTRO_DIRECT_GENERATION_MODE || "stable";
   if (mode === "direct-failover") {
     if (env.ASTROFRIEND_DEV_MODEL_FAILOVER !== "1" || env.VEDASTRO_DIRECT_ENVIRONMENT !== "development") {
       throw new Error("Direct failover generation is development-only");
     }
-    // Independent APIs do not share OpenRouter's endpoint/seed contract.
-    // Keep low-temperature generation without promising repeatable outputs.
     return { temperature: 0, top_p: 1 };
   }
   if (mode === "source") {
@@ -26,9 +41,18 @@ export function generationSettings(env = process.env) {
               only: [endpoint],
               order: [endpoint],
               allow_fallbacks: false,
-              max_price: { prompt: 0.15, completion: 1.5 },
+              max_price: {
+                prompt: 0.15,
+                completion:
+                  (env.VEDASTRO_DIRECT_MODEL || SOURCE_CONFIG.model) ===
+                  "qwen/qwen3-next-80b-a3b-instruct"
+                    ? 1.1
+                    : 1.5,
+              },
             }
-          : {}),
+          : pilotQwen
+            ? pilotProviders
+            : {}),
       },
     };
   }
@@ -61,7 +85,19 @@ export function generationSettings(env = process.env) {
       only: fallback ? [endpoint, fallback] : [endpoint],
       allow_fallbacks: Boolean(fallback),
       // A configured backup must not silently increase the dev comparison price ceiling.
-      ...(fallback ? { max_price: { prompt: 0.15, completion: 1.5 } } : {}),
+      ...(fallback
+        ? {
+            max_price: {
+              prompt: 0.15,
+              completion:
+                (env.VEDASTRO_DIRECT_MODEL || SOURCE_CONFIG.model) ===
+                "qwen/qwen3-next-80b-a3b-instruct"
+                  ? 1.1
+                  : 1.5,
+            },
+          }
+        : {}),
+      ...(pilotQwen && !env.VEDASTRO_DIRECT_PROVIDER && !fallback ? pilotProviders : {}),
     },
   };
 }

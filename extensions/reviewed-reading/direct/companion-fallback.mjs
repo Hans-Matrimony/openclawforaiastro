@@ -1,6 +1,9 @@
+import { companionFocus, companionNotes, asksKnownDetail } from "./companion-context.mjs";
+import { repeatsCompanionIntent } from "./companion-repetition.mjs";
 import { fallbackGrammar } from "./persona.mjs";
 import { questionScope } from "./question-scope.mjs";
-import { companionFocus, companionNotes, asksKnownDetail } from "./companion-context.mjs";
+import { borrowsCompanionTopic } from './followup-scope.mjs';
+import {isForeignTravelQuestion} from './reading-intent.mjs';
 // Used only when the companion writer fails or offers no usable closing.
 // Topic acknowledgments do not infer personal circumstances from chart claims.
 export function companionFallback(value, facts = [], { requireQuestion = false } = {}) {
@@ -21,19 +24,14 @@ export function companionFallback(value, facts = [], { requireQuestion = false }
   if (
     !personal &&
     !topics.test(topicQuery) &&
-    /\b(?:why|kyu|kyun|kaise|matlab|samjhao|explain|thik se|aur batao|or batao|sabhi|sab kuch)\b|क्यों|कैसे|समझाओ/i.test(
-      topicQuery,
-    )
+    borrowsCompanionTopic(topicQuery)
   ) {
     topicQuery =
-      (value.history ?? [])
-        .filter((turn) => turn.role === "user")
-        .toReversed()
-        .find((turn) => topics.test(turn.text) || personalTopic.test(turn.text))?.text ??
-      value.query;
+      companionFocus(value).user_topic;
     personal = personalTopic.test(topicQuery);
   }
   const focusedTopics = companionFocus(value).topics;
+  const foreignTravel=focusedTopics.length===1&&focusedTopics[0]==='relocation'&&isForeignTravelQuestion(topicQuery);
   const education = focusedTopics.includes("education");
   const finance = focusedTopics.includes("finance");
   const relationship =
@@ -42,7 +40,7 @@ export function companionFallback(value, facts = [], { requireQuestion = false }
     );
   const career = /career|job|naukri|work|करियर|नौकरी/i.test(topicQuery);
   const newRelationship = questionScope(topicQuery) === "dating";
-  if (!education && !finance && !relationship && !career && !personal) {
+  if (!education && !finance && !relationship && !career && !personal && !foreignTravel) {
     if (
       !requireQuestion ||
       /\b(?:death|maut|mrityu|lifespan|martyrdom|shahe+e?d)\b|मृत्यु|मौत/i.test(value.query)
@@ -69,7 +67,11 @@ export function companionFallback(value, facts = [], { requireQuestion = false }
     ? value.query
     : userContext;
   const contextual =
-    (education || career) && /\bMBA\b/i.test(detail)
+    foreignTravel ? {
+      hinglish:'Videsh jaane ko lekar abhi aapki kya yojana hai?',
+      english:'What plans do you have about going abroad?',
+      hindi:'विदेश जाने को लेकर अभी आपकी क्या योजना है?',
+    } : (education || career) && /\bMBA\b/i.test(detail)
       ? {
           hinglish: "MBA ko lekar abhi aapke mann mein sabse badi uljhan kya hai?",
           english: "What feels most difficult about the MBA decision right now?",
@@ -82,6 +84,26 @@ export function companionFallback(value, facts = [], { requireQuestion = false }
             hindi: "घरवालों वाली बात को लेकर अब कैसा महसूस हो रहा है?",
           }
         : null;
+  // A broad marriage question can continue the latest user-authored crush
+  // topic. Do not borrow assistant guesses or revive a topic the user ended.
+  const recentRelationship = (value.history ?? [])
+    .filter((turn) => turn.role === "user")
+    .slice(-6)
+    .toReversed()
+    .find((turn) =>
+      /\b(?:crush|sha+di|marriage|partner|gf|bf|relationship|rishta)\b/i.test(turn.text),
+    );
+  const crush =
+    relationship &&
+    !newRelationship &&
+    (/\bcrush\b/i.test(topicQuery) ||
+      (!/\b(?:nahi|nahin|nhi|not|forget|instead|chhod|chod|koi aur|someone else)\b/i.test(
+        topicQuery,
+      ) &&
+        /\b(?:meri|mera|my)\s+crush\b/i.test(recentRelationship?.text ?? "") &&
+        !/\b(?:nahi|nahin|nhi|not|forget|chhod|chod|koi aur|someone else)\b/i.test(
+          recentRelationship.text,
+        )));
   const options =
     language === "hinglish"
       ? education
@@ -100,7 +122,7 @@ export function companionFallback(value, facts = [], { requireQuestion = false }
             ? [
                 newRelationship
                   ? "Naye rishte ko lekar aapke mann mein kya chal raha hai?"
-                  : "Shaadi ya rishte ko lekar aap khud kya chahte ho?",
+                  : "Shaadi ya rishte ko lekar aapke mann mein kya hai?",
                 "Rishte ki baat aaram se kar sakte ho, jaldi nahi hai.",
               ]
             : career
@@ -177,6 +199,12 @@ export function companionFallback(value, facts = [], { requireQuestion = false }
           : "अपनी ज़िंदगी";
   const candidates = [
     contextual?.[{ en: "english", hi: "hindi" }[language] ?? language],
+    ...(language === "hinglish" && crush
+      ? [
+          "Kya aapne unse apni feelings share ki hain?",
+          "Unke saath abhi baatcheet kaisi chal rahi hai?",
+        ]
+      : []),
     // Concrete invitations for broad questions, without inventing a problem or
     // asking for a preference the user may already have supplied in memory.
     ...(language === "hinglish" && career && !education && !finance
@@ -213,10 +241,12 @@ export function companionFallback(value, facts = [], { requireQuestion = false }
       : []),
   ]
     .filter(Boolean)
+    .filter(text=>!foreignTravel||isForeignTravelQuestion(text))
     .filter(
       (text) =>
         !((career || finance) && /\bsabse (?:zyada|zaroori) kya\b/i.test(text)) &&
-        !asksKnownDetail(text, value, facts),
+        !asksKnownDetail(text, value, facts) &&
+        !repeatsCompanionIntent(text, value.history),
     )
     .map((text) => fallbackGrammar(text, value))
     .filter(
