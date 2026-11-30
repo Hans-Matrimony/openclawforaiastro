@@ -107,6 +107,19 @@ export async function openCalculationAnswer(
     // Preserve user provenance while accepting ordinary comma-separated forms.
     // Both this boundary and createTools must receive the same normalized proof.
     if (subject === "other") {
+      if (args.birth_form_text !== undefined) {
+        if (
+          typeof args.birth_form_text !== "string" ||
+          !args.birth_form_text.trim() ||
+          !proof.includes(args.birth_form_text) ||
+          /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(proof)
+        ) {
+          throw Object.assign(Error("Birth form must be copied from the selected user message"), {
+            code: "birth_details_required",
+          });
+        }
+        proof = args.birth_form_text;
+      }
       proof = matchingFormText(proof);
     }
     const birth = subject === "other" ? confirmedFormBirth(proof) : value.birth;
@@ -192,7 +205,10 @@ export async function openCalculationAnswer(
       calculation_scope: args.topic,
       requested_event: args.event,
       interpretation:
-        "These are general astrological estimates for the calculated topic, not proof of a specific person returning or a legal outcome. No qualifying window does not mean the event cannot happen.",
+        "These are astrological estimates for the calculated topic. Express uncertainty naturally in the outlook, without a separate stock disclaimer. No qualifying window does not mean the event cannot happen." +
+        (args.topic === "relationship"
+          ? " A general relationship period does not establish a specific person's decision to return or unblock."
+          : ""),
     };
   };
   try {

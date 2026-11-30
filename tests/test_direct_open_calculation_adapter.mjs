@@ -42,6 +42,48 @@ const selected = (subject, extra = {}) => ({
 });
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
 
+for (const supplied of [true, false]) {
+  test(`embedded birth form accepts only an exact user substring: ${supplied}`, async () => {
+    let calls = 0,
+      readings = 0;
+    const form = "16-02-2001, 12:00am, Ghaziabad,Uttar Pradesh";
+    await openCalculationAnswer(
+      { ...value, query: form + ". Midnight 16 February shuru hote hi. Ab batao." },
+      {
+        env,
+        makeTools: (options) =>
+          createTools({
+            ...options,
+            reading: async (name, args) => {
+              readings++;
+              assert.equal(args.location_name, "Ghaziabad,Uttar Pradesh");
+              return sourceReading(name, args, null, { rawSource: true });
+            },
+          }),
+        fetchImpl: async (url, options) => {
+          const body = JSON.parse(options.body);
+          if (++calls === 1) {
+            return response(
+              selected("other", {
+                birth_message_index: -1,
+                birth_form_text: supplied ? form : "16-02-2001, 12:00am, Delhi",
+              }),
+            );
+          }
+          if (!body.response_format) {
+            const evidence = JSON.parse(body.messages.at(-1).content);
+            assert.equal(evidence.status === "unavailable", !supplied);
+          }
+          return response(
+            choice(body.response_format ? '{"ok":true,"issues":[]}' : "Here is the response."),
+          );
+        },
+      },
+    );
+    assert.equal(readings, supplied ? 1 : 0);
+  });
+}
+
 test("car argument errors are retryable and corrected purchase reaches the real calculator", async () => {
   let calls = 0,
     readings = 0;
@@ -147,6 +189,70 @@ for (const surface of ["app", "web", "whatsapp"]) {
           if (!body.response_format) {
             const evidence = JSON.parse(body.messages.at(-1).content);
             assert.equal(evidence.subject, "other");
+            assert.ok(evidence.event_timing);
+            assert.notEqual(evidence.status, "unavailable");
+          }
+          return response(
+            choice(
+              body.response_format
+                ? '{"ok":true,"issues":[]}'
+                : "Here is your son's calculated marriage outlook.",
+            ),
+          );
+        },
+      },
+    );
+    assert.equal(readings, 1);
+    assert.deepEqual(result.answer_reading_tools, ["calculate_event_timing"]);
+  });
+}
+
+for (const surface of ["app", "web", "whatsapp"]) {
+  test(`${surface} calculates a named relative after a reordered multiline form, confirmation and retry`, async () => {
+    let calls = 0,
+      readings = 0;
+    const history = [
+      { role: "user", text: "mere bete ki shaadi kb hogi" },
+      { role: "assistant", text: "Please share his birth details." },
+      { role: "user", text: "03-01-2002\nDELHI\n3:00 AM\nRIHAN" },
+      { role: "assistant", text: "Is Rihan your son, born 3 January 2002?" },
+      { role: "user", text: "HMM" },
+      { role: "assistant", text: "Please confirm 3 January 2002, 3 AM, Delhi." },
+      { role: "user", text: "haan" },
+      { role: "assistant", text: "The calculation could not be retrieved." },
+    ];
+    const result = await openCalculationAnswer(
+      { ...value, reply_surface: surface, query: "dUBRA KRO", history },
+      {
+        env,
+        now: () => new Date("2026-11-30T10:00:00Z"),
+        makeTools: (options) =>
+          createTools({
+            ...options,
+            reading: async (name, args) => {
+              readings++;
+              assert.equal(args.birth_date, "03-01-2002");
+              assert.equal(args.birth_time, "3:00 AM");
+              assert.equal(args.location_name, "DELHI");
+              return sourceReading(name, args, null, { rawSource: true });
+            },
+          }),
+        fetchImpl: async (url, options) => {
+          const body = JSON.parse(options.body);
+          if (++calls === 1) {
+            const turn = selected("other", {
+              birth_message_index: 2,
+              birth_form_text: "03-01-2002\nDELHI\n3:00 AM",
+              topic: "marriage",
+              event: "marriage",
+            });
+            turn.message.tool_calls[0].function.name = "calculate_event_timing";
+            return response(turn);
+          }
+          if (!body.response_format) {
+            const evidence = JSON.parse(body.messages.at(-1).content);
+            assert.equal(evidence.subject, "other");
+            assert.doesNotMatch(evidence.interpretation, /person returning|legal outcome|unblock/);
             assert.ok(evidence.event_timing);
             assert.notEqual(evidence.status, "unavailable");
           }

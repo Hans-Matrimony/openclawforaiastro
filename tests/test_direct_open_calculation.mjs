@@ -9,6 +9,18 @@ test("redundant timing suffix is removed without changing uncertainty or specifi
   const base = "January se June 2027 tak ka samay behtar dikh raha hai.";
   assert.equal(
     removeRedundantTimingDisclaimer(
+      base.slice(0, -1) + "; yeh ek anumaanit avadhi hai, exact joining date nahi.",
+    ),
+    base,
+  );
+  assert.equal(
+    removeRedundantTimingDisclaimer(
+      "January se June 2027 ke beech chances behtar hain. Yeh ek andaaza hai, exact joining date nahi.",
+    ),
+    "January se June 2027 ke beech chances behtar hain.",
+  );
+  assert.equal(
+    removeRedundantTimingDisclaimer(
       base + "\n\nYeh sambhavit avadhi hai, pakki joining date nahi.",
     ),
     base,
