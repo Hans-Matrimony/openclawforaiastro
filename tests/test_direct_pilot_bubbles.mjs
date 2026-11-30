@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {pilotAnswerFirst} from '../extensions/reviewed-reading/direct/pilot-bubbles.mjs';
+import {pilotAnswerFirst,splitReadingBubbles} from '../extensions/reviewed-reading/direct/pilot-bubbles.mjs';
+
+test('long reading bubbles split without losing qualifications, dates or the closing',()=>{
+ const reason='Is dauran Rahu aur Budh ke periods shaadi ke mamle ko support karte hain, aur Guru ka gochar bhi ise activate karta hai. Lekin saatve ghar ka Shani aur kamzor, asta Shukra rukawat ke sanket dete hain.';
+ const text='November 2026 se January 2027 tak ek sambhavit mauka hai.\n\n'+reason+'\n\nKya ghar mein shaadi ki baat chal rahi hai?';
+ const result=splitReadingBubbles(text);
+ assert.equal(result.split('\n\n').length,4);
+ assert.equal(result.replace(/\s+/gu,' '),text.replace(/\s+/gu,' '));
+ assert.equal(splitReadingBubbles('```\n'+text+'\n```'),'```\n'+text+'\n```');
+});
 import {formatReadingReply} from '../extensions/reviewed-reading/direct/format-reply.mjs';
 import {limitResponseLength} from '../extensions/reviewed-reading/direct/response-length.mjs';
 test('pilot moves a checked verdict ahead of reasons without changing any words or dates',()=>{

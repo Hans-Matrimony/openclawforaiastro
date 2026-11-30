@@ -214,7 +214,9 @@ export async function interpretTurn(
           (capabilityBoundary
             ? "\nThis request has a verified calculation-capability boundary. For kind person_profile, return clarification asking for that other person's own birth date, exact birth time and birthplace. The selected account profile belongs to the user and cannot be used for them. For kind clarify, ask whether buying, selling or building. Otherwise return conversation: explain the specific unknown date/decision naturally, once, without chart claims, a prediction or a checked_reading handoff. Only purchase timing is calculated; it cannot time a sale, construction or a bank decision. Do not borrow earlier dates or promise a further calculation. Only person_profile needs birth details."
             : "") +
-          (semanticRouting ? "\n" + automaticLanguageInstruction : "") +
+          (semanticRouting
+            ? "\nReturn compact JSON without indentation or whitespace padding. For checked_reading, leave reply empty and complete the intent and request_plan; the reading writer owns the answer."
+            : "") +
           "\nCurrent date: " +
           now().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }),
       },

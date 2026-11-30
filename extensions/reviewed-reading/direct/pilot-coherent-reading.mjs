@@ -443,8 +443,9 @@ export async function writeCoherentReading({
 Return JSON only: {"follow_up":"one short question"}. Do not rewrite the explanation, add advice, repeat a recent question, invent circumstances or introduce another topic. Ask about one useful current detail or priority not already supplied.
 The current continuation_policy is continue, so follow_up must be nonempty. Earlier requests for quiet listening in the dialogue describe those earlier turns; use the current latest_request and current continuation_policy for this response.
 ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy: false })}\n${responseLanguageInstruction(value)}`;
-      const context = JSON.stringify({ ...payload, completed_explanation: checked });
-      let closing = JSON.parse(await generate(instruction, context));
+      const context = JSON.stringify({ latest_request: value.query, dialogue: payload.dialogue,
+        user_context: facts, continuation_policy: policy, completed_explanation: checked });
+      let closing = JSON.parse(await generate(instruction, context, "closing"));
       // An empty question is a recoverable writer omission, not an approved
       // closing. Retry it once; the shared generation budget still applies.
       if (
@@ -459,6 +460,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             instruction +
               "\nThe previous follow_up was empty. Return one nonempty contextual question for the current request.",
             context,
+            "closing",
           ),
         );
       }
@@ -494,6 +496,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
                 follow_up: closing.follow_up,
                 proposed: reply,
               }),
+              "closing_review",
             ),
           );
           if (
@@ -611,7 +614,26 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
           responseLanguageInstruction(value) +
           profileReceiptInstruction
         : writer;
-      const raw = await generate(
+      // A rejected reading may already contain a useful closing. Rebuild only
+      // its factual body from the typed plan and independently review the whole
+      // result below. Do not spend another writer call regenerating that body,
+      // or discard the closing merely because a different field was rejected.
+      const repairedBody = attempt === 1 && focused && continuity && requestPlan &&
+        requestPlan.parts.length === 1 && requestPlan.parts[0].subject === "self" &&
+        ["natal_outlook", "event_timing"].includes(requestPlan.parts[0].capability) &&
+        policy.mode === "continue" && verifiedCandidate === null &&
+        previousDraft?.follow_up?.trim() && !remedies.length &&
+        value.profile_update_status !== "saved" &&
+        ["english", "hindi", "hinglish"].includes(value.language)
+          ? focusedReadingFallback(plan, value, { requireCompleteReasons: true }) : null;
+      const repairedReply = repairedBody && repairedBody + "\n\n" + previousDraft.follow_up.trim();
+      const reuseClosing = repairedReply && !focusedReplyIssue(repairedReply, plan) &&
+        !validate(repairedReply) && !continuationIssue(repairedReply, value, policy);
+      const raw = reuseClosing ? JSON.stringify({
+        answer: repairedBody.split("\n\n")[0],
+        reason: repairedBody.split("\n\n").slice(1).join(" "),
+        remedy: "", follow_up: previousDraft.follow_up,
+      }) : await generate(
         instruction,
         JSON.stringify({
           ...payload,
@@ -625,6 +647,7 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
         }),
         "write",
       );
+      if (reuseClosing) onEvent("typed_repair_reuses_closing");
       if (typeof raw !== "string") {
         throw Error("empty_candidate");
       }
@@ -775,6 +798,16 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             const presentation =
               eventWindowPresentationIssue(candidate, packet.timing_estimate, value) ||
               review.presentation_issue.trim();
+            // Repair only the conversational field when the facts already pass.
+            // Rewriting the whole reading risks new factual errors and can
+            // exhaust the budget, resurrecting the rejected repeated question.
+            if (continuity && policy.mode === "continue" && parts.follow_up?.trim() &&
+                /(?:repeat|already asked|already answered)/iu.test(presentation) &&
+                /(?:question|closing|follow.?up)/iu.test(presentation)) {
+              const checkedBody = candidate.split("\n\n").slice(0, -1).join("\n\n");
+              onEvent("verified_reading_repeated_followup");
+              return repairClosing(checkedBody, "reviewed");
+            }
             if (
               missingClosing &&
               (!presentation ||

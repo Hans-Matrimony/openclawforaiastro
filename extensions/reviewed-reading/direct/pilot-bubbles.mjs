@@ -22,6 +22,25 @@ export function pilotAnswerFirst(reply, { timingRequested = false } = {}) {
   return reply;
 }
 
+// Presentation only: preserve sentences, numbers, qualifications and order.
+export function splitReadingBubbles(reply, maxWords = 35) {
+  if (/```|https?:\/\/|(?:^|\n)\s*\||^\s*[\[{]/u.test(reply)) return reply;
+  return reply.split(/\n\s*\n/u).flatMap(paragraph => {
+    if (paragraph.trim().split(/\s+/u).length <= maxWords) return [paragraph];
+    const sentences = [...new Intl.Segmenter('en', {granularity: 'sentence'}).segment(paragraph)];
+    const bubbles = []; let current = '';
+    for (const {segment} of sentences) {
+      const sentence = segment.trim();
+      if (current && `${current} ${sentence}`.split(/\s+/u).length > maxWords) {
+        bubbles.push(current); current = '';
+      }
+      current += (current ? ' ' : '') + sentence;
+    }
+    if (current) bubbles.push(current);
+    return bubbles;
+  }).join('\n\n');
+}
+
 export function isSpecificReturnQuestion(query = '') {
   return /\b(?:girlfriend|boyfriend|gf|bf|ex|partner)\b/iu.test(query) &&
     /\b(?:wapas|vaapas|return|come back)\b/iu.test(query);

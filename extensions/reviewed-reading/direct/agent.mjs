@@ -91,6 +91,7 @@ import { correctedReadingSubject } from "./personal-query.mjs";
 import {
   pilotBubbleInstruction,
   pilotAnswerFirst,
+  splitReadingBubbles,
   specificReturnBoundary,
   isSpecificReturnQuestion,
   specificReturnSubject,
@@ -1353,21 +1354,23 @@ export async function directAnswer(
       requestPlan,
       preferCheckedDraft: env.ASTROFRIEND_PILOT_CHECKED_DRAFT_ENABLED === "1",
       generate: (instruction, data, stage) => {
-        // Only the bounded pilot overview uses the smaller verdict budget.
-        // Keep the independent factual review and reject truncated decisions.
+        // Reviews and closing-only edits need bounded JSON, not a full reading
+        // budget. Keep independent factual review and reject truncated decisions.
         const overview =
           focusedPilot &&
           packet.scope === "natal_overview" &&
           Boolean(env.ASTROFRIEND_CONVERSATION_MODEL);
-        const review = overview && stage === "review";
+        const review = focusedPilot && stage === "review";
+        const closingReview = stage === "closing_review";
+        const closing = stage === "closing";
         return generateClosing(
           instruction,
           redactIdentity(data, value.user_id),
-          review ? (requestPlan ? 800 : 400) : overview ? 1000 : 1400,
+          closingReview ? 400 : closing ? 250 : review ? (requestPlan ? 800 : 400) : overview ? 1000 : 1400,
           true,
           true,
           {
-            ...(review ? { reasoningEffort: "minimal" } : {}),
+            ...(review || closingReview || closing ? { reasoningEffort: "minimal" } : {}),
             ...(stage === "review" && requestPlan
               ? { responseFormat: readingCoverageReviewFormat(requestPlan) }
               : {}),
@@ -1417,7 +1420,7 @@ export async function directAnswer(
     }
     return {
       schema: "vedastro-direct-reply-v1",
-      reply,
+      reply: splitReadingBubbles(reply),
       answer_model_calls: upstreamCalls,
       answer_cache_hits: cacheHits,
       answer_reading_tools: [...readingTools],

@@ -17,6 +17,40 @@ const env={OPENROUTER_API_KEY:'fixture',VEDASTRO_DIRECT_FLOW:'source',VEDASTRO_D
 const value={user_id:'919000000001',reply_surface:'whatsapp',language:'english',user_gender:'male',
  birth:{date:'2001-01-03',time:'05:00',location_name:'Delhi'},history:[],query:'When will my career settle?'};
 const now=new Date('2026-11-26T06:00:00Z');
+test('a review-rejected repeated closing repairs only the closing, preserving the checked body',async()=>{
+ const input={...value,query:'How are my career prospects?'};
+ const packet={topic:'career',assessment:{trend:'NEGATIVE',favorable:[{kind:'house_strength',house:10,strength:'strong'}],adverse:['Saturn retrograde']},event_windows:[]};
+ const body=focusedReadingFallback(buildReadingPlan(input,input.query,packet),input);
+ const [answer,reason]=body.split('\n\n');
+ const stages=[];
+ const reply=await writeCoherentReading({value:input,subject:input.query,packet,focused:true,continueConversation:true,
+  generate:async(system,data,stage)=>{
+   stages.push(stage);
+   if(stage==='write')return JSON.stringify({answer,reason,remedy:'',follow_up:'What kind of work are you looking for?'});
+   if(stage==='review')return JSON.stringify({evidence_ok:true,reason:'',presentation_issue:'The closing question repeats an already asked question.'});
+   if(stage==='closing'){assert.equal(JSON.parse(data).checked_evidence,undefined);return JSON.stringify({follow_up:'What change would you most like in your work?'});}
+   assert.equal(stage,'closing_review');return JSON.stringify({evidence_ok:true,reason:'',presentation_issue:''});
+  },validate:()=>null,fallback:'safe'});
+ assert.deepEqual(stages,['write','review','closing','closing_review']);
+ assert.equal(reply,body+'\n\nWhat change would you most like in your work?');
+});
+test('a rejected factual body reuses its closing only after whole-answer review, without another writer',async()=>{
+ const input={...value,query:'How are my career prospects?'};
+ const packet={topic:'career',assessment:{trend:'NEGATIVE',favorable:[{kind:'house_strength',house:10,strength:'strong'}],adverse:['Saturn retrograde']},event_windows:[]};
+ const closing='What kind of work are you looking for?';
+ const requestPlan={response_mode:'open',parts:[{id:'q1',subject:'self',topic:'career',capability:'natal_outlook',question:input.query}]};
+ const events=[];let calls=0;
+ const reply=await writeCoherentReading({value:input,subject:input.query,packet,focused:true,continueConversation:true,requestPlan,
+  generate:async(system,data,stage)=>{
+   calls++;
+   if(calls===1)return JSON.stringify({answer:'Guaranteed promotion tomorrow.',reason:'Unsupported claim.',remedy:'',follow_up:closing});
+   assert.equal(stage,'review');assert.equal(calls,2);
+   assert.ok(JSON.parse(data).proposed.endsWith(closing));
+   return JSON.stringify({evidence_ok:true,reason:'',presentation_issue:'',request_plan_ok:true,request_coverage:[{id:'q1',addressed:true}]});
+  },validate:text=>text.includes('Guaranteed')?'Unsupported certainty':null,fallback:'safe',onEvent:event=>events.push(event)});
+ assert.equal(calls,2);assert.ok(reply.endsWith(closing));assert.doesNotMatch(reply,/Guaranteed|tomorrow/);
+ assert.ok(events.includes('typed_repair_reuses_closing'));assert.ok(events.includes('verified'));
+});
 const chart=()=>get_horoscope_predictions({birth_date:'3/1/2001',birth_time:'05:00',location_name:'Delhi'}).content[0].text;
 const candidate='Career progress is possible; September to November 2027 may be a more supportive period.\n\nThe tenth house is strong, but retrograde Saturn indicates obstacles. The Venus major period supports career through its aspect; the Mars sub-period and Jupiter transit add support during that time.';
 const response=message=>new Response(JSON.stringify({choices:[{finish_reason:message.tool_calls?'tool_calls':'stop',message}]}));
