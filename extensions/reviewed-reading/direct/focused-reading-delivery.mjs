@@ -610,6 +610,7 @@ export function focusedReadingFallback(plan, value, { requireCompleteReasons = f
   ) {
     const natalCount = reasons.length;
     const supportLabels = [];
+    const adversePlanets = new Set();
     for (const period of plan.reasons.period_roles ?? []) {
       if (!period.supports_topic && !period.pressure && !period.adverse_natal_condition) {
         continue;
@@ -636,13 +637,25 @@ export function focusedReadingFallback(plan, value, { requireCompleteReasons = f
               ? `${p} की ${role}`
               : `${p} ki ${role}`,
         );
-      } else {
+      } else if (period.pressure) {
         reasons.push(
           lang === "english"
             ? `${p}'s ${role} indicates pressure.`
             : lang === "hindi"
               ? `${p} की ${role} दबाव दिखाती है।`
               : `${p} ki ${role} dabav dikhati hai.`,
+        );
+      }
+      // An adverse natal condition is not a pressure aspect. Preserve the
+      // distinction, and explain a shared major/minor lord only once.
+      if (period.adverse_natal_condition && !adversePlanets.has(period.planet)) {
+        adversePlanets.add(period.planet);
+        reasons.push(
+          lang === "english"
+            ? `${p}'s adverse natal condition indicates obstacles.`
+            : lang === "hindi"
+              ? `${p} की प्रतिकूल जन्मकालीन स्थिति रुकावट के संकेत देती है।`
+              : `${p} ki janam kundli mein pratikool sthiti rukawat ke sanket deti hai.`,
         );
       }
     }

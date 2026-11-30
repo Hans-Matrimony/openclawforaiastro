@@ -18,21 +18,34 @@ const env={OPENROUTER_API_KEY:'fixture',VEDASTRO_DIRECT_FLOW:'source',VEDASTRO_D
 const value={user_id:'919000000001',reply_surface:'whatsapp',language:'english',user_gender:'male',
  birth:{date:'2001-01-03',time:'05:00',location_name:'Delhi'},history:[],query:'When will my career settle?'};
 const now=new Date('2026-11-26T06:00:00Z');
-test('complete calculated timing uses only closing generation and review, preserving every typed reason',async()=>{
+test('timing repair distinguishes adverse natal conditions from pressure and groups a shared lord',()=>{
+ const input={...value,query:'When will I marry?',language:'english'};
+ const row=JSON.parse(get_horoscope_predictions({birth_date:'12/4/1989',birth_time:'09:20',location_name:'Delhi'}).content[0].text);
+ const timing=calculateEventTiming(row,{topic:'marriage',asOf:now});
+ const packet=coherentEvidencePacket([JSON.stringify({...row,event_timing:timing,event_windows:timing.windows})],'marriage',{focused:true,eventTiming:true});
+ const plan=buildReadingPlan(input,input.query,packet,[],{timingRequested:true});
+ plan.reasons.period_roles=['major','minor'].map(role=>({role,planet:'Mercury',supports_topic:true,pressure:false,adverse_natal_condition:true}));
+ const reply=focusedReadingFallback(plan,input,{requireCompleteReasons:true});
+ assert.equal((reply.match(/Mercury's adverse natal condition/g)||[]).length,1);
+ assert.doesNotMatch(reply,/Mercury's (?:major period|sub-period) indicates pressure/);
+ plan.reasons.period_roles[0].pressure=true;
+ assert.match(focusedReadingFallback(plan,input,{requireCompleteReasons:true}),/Mercury's major period indicates pressure/);
+});
+test('calculated timing uses a natural writer and one review with the contextual closing',async()=>{
  const input={...value,query:'When might I get married?',language:'english'};
  const row=JSON.parse(get_horoscope_predictions({birth_date:'12/4/1989',birth_time:'09:20',location_name:'Delhi'}).content[0].text);
  const timing=calculateEventTiming(row,{topic:'marriage',asOf:now});
  const packet=coherentEvidencePacket([JSON.stringify({...row,event_timing:timing,event_windows:timing.windows})],'marriage',{focused:true,eventTiming:true});
- assert.ok(packet.timing_estimate?.selected);
  const requestPlan={response_mode:'open',parts:[{id:'q1',subject:'self',topic:'marriage',capability:'event_timing',question:input.query}]};
  const stages=[];
- const reply=await writeCoherentReading({value:input,subject:input.query,packet,focused:true,continueConversation:true,requestPlan,preferCheckedDraft:true,timingRequested:true,
-  generate:async(system,data,stage)=>{stages.push(stage);assert.ok(['closing','closing_review'].includes(stage));
-   return JSON.stringify(stage==='closing'?{follow_up:'Are you currently considering someone?'}:{evidence_ok:true,reason:'',presentation_issue:''});
-  },validate:()=>null,fallback:'safe'});
- assert.deepEqual(stages,['closing','closing_review']);
  const body=focusedReadingFallback(buildReadingPlan(input,input.query,packet,[],{timingRequested:true}),input,{requireCompleteReasons:true});
- assert.equal(reply,body+'\n\nAre you currently considering someone?');
+ const reply=await writeCoherentReading({value:input,subject:input.query,packet,focused:true,continueConversation:true,requestPlan,timingRequested:true,
+  generate:async(system,data,stage)=>{stages.push(stage);const payload=JSON.parse(data);assert.ok(payload.reading_plan);assert.equal(payload.latest_request,input.query);
+   return JSON.stringify(stage==='write'?{answer:body.split('\n\n')[0],reason:body.split('\n\n').slice(1).join(' ')+' Are you currently considering someone?',remedy:'',follow_up:'Are you currently considering someone?'}:{evidence_ok:true,reason:'',presentation_issue:'',presentation_kind:'none',request_plan_ok:true,request_coverage:[{id:'q1',addressed:true}]});
+  },validate:()=>null,fallback:'safe'});
+ assert.deepEqual(stages,['write','review']);
+ assert.match(reply,/Are you currently considering someone\?$/);
+ assert.equal((reply.match(/Are you currently considering someone/g)||[]).length,1);
 });
 test('a review-rejected repeated closing repairs only the closing, preserving the checked body',async()=>{
  const input={...value,query:'How are my career prospects?'};

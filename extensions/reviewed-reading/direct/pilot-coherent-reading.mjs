@@ -1,4 +1,3 @@
-import { checkedReadingDraft } from "./checked-reading-draft.mjs";
 import {
   continuationPolicy,
   continuationInstruction,
@@ -354,7 +353,6 @@ export async function writeCoherentReading({
   validate: validateEvidence,
   fallback,
   requestPlan = null,
-  preferCheckedDraft = false,
   onEvent = () => {},
 }) {
   const validate = (candidate) =>
@@ -443,8 +441,13 @@ export async function writeCoherentReading({
 Return JSON only: {"follow_up":"one short question, optionally with a brief warm lead-in"}. Use the supplied companion persona naturally: gentle, attentive and personally engaged, with soft affection when welcomed. Avoid a clinical questionnaire, possessiveness, pet names without invitation, or claiming a real romantic relationship. Do not rewrite the explanation, add advice, repeat a recent question, invent circumstances or introduce another topic. Ask about one useful current detail or priority not already supplied.
 The current continuation_policy is continue, so follow_up must be nonempty. Earlier requests for quiet listening in the dialogue describe those earlier turns; use the current latest_request and current continuation_policy for this response.
 ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy: false })}\n${responseLanguageInstruction(value)}`;
-      const context = JSON.stringify({ latest_request: value.query, dialogue: payload.dialogue,
-        user_context: facts, continuation_policy: policy, completed_explanation: checked });
+      const context = JSON.stringify({
+        latest_request: value.query,
+        dialogue: payload.dialogue,
+        user_context: facts,
+        continuation_policy: policy,
+        completed_explanation: checked,
+      });
       let closing = JSON.parse(await generate(instruction, context, "closing"));
       // An empty question is a recoverable writer omission, not an approved
       // closing. Retry it once; the shared generation budget still applies.
@@ -463,12 +466,6 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             "closing",
           ),
         );
-      }
-      if (eventPrefix === "checked_timing" && closing?.follow_up?.trim() &&
-          continuationIssue(checked + "\n\n" + closing.follow_up.trim(), value, policy)) {
-        closing = JSON.parse(await generate(instruction +
-          "\nThe previous closing was invalid or repeated. Ask a different relevant current detail; do not paraphrase this rejected question: " +
-          JSON.stringify(closing.follow_up), context, "closing"));
       }
       if (
         closing &&
@@ -523,57 +520,9 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
   let feedback = "";
   let verifiedCandidate = null;
   let previousDraft = null;
-  // A single calculated timing goal already has a complete typed answer.
-  // Validate that rendering locally and spend the bounded model budget on the
-  // contextual closing, rather than repeatedly asking a writer to recalculate
-  // the same dates and factors. Unsupported goals/languages keep their writer.
-  const timingPart = requestPlan?.parts?.length === 1 ? requestPlan.parts[0] : null;
-  if (preferCheckedDraft && focused && timingPart?.capability === "event_timing" &&
-      timingPart.subject === "self" && timingPart.topic === plan.topic &&
-      packet.timing_estimate?.selected && plan.timing.status === "supplied_window" &&
-      !remedies.length && value.profile_update_status !== "saved" &&
-      ["english", "hindi", "hinglish"].includes(value.language)) {
-    const checkedTiming = focusedReadingFallback(plan, value, { requireCompleteReasons: true });
-    if (checkedTiming && checkedTiming.split(/\s+/u).length <= 125 &&
-        !focusedReplyIssue(checkedTiming, plan) && !validate(checkedTiming)) {
-      onEvent("checked_timing_rendered");
-      return repairClosing(checkedTiming, "checked_timing");
-    }
-  }
-  const checkedDraft =
-    preferCheckedDraft &&
-    focused &&
-    checkedReadingDraft(value, plan, requestPlan, { timingRequested, remedies });
-  if (checkedDraft && !validate(checkedDraft)) {
-    try {
-      const review = JSON.parse(
-        await generate(
-          reviewerContract +
-            "\n" +
-            requestCoverageInstruction +
-            "\nReturn the complete evidence review schema, including request_plan_ok and request_coverage. The proposed text is rendered from the typed reading_plan, but independently check it against checked_evidence and the original latest_request. Reject any wrong fact, wrong person, missing requested goal, certainty or lost material pressure. A missing optional closing question is not an evidence defect; this completed concise answer may stand without another question.",
-          JSON.stringify({ ...payload, proposed: checkedDraft }),
-          "review",
-        ),
-      );
-      if (
-        review?.evidence_ok === true &&
-        review.reason === "" &&
-        !requestCoverageIssue(review, requestPlan) &&
-        (review.presentation_issue === "" ||
-          (review.presentation_kind === "wording" &&
-            !/missing|incorrect|wrong|jargon|language|script|certainty|timing|evidence|fact|unsupported/iu.test(
-              review.presentation_issue ?? "",
-            )))
-      ) {
-        onEvent("checked_draft_verified");
-        return checkedDraft;
-      }
-      onEvent("checked_draft_rejected");
-    } catch {
-      onEvent("checked_draft_unavailable");
-    }
-  }
+  // One natural writer consumes the calculated plan and context for every
+  // reading. Typed rendering is reserved for bounded repair below, never a
+  // competing primary route selected by topic or language.
   const checkedPresentation = (parts, presentation = "") => {
     const timingBoilerplate =
       plan?.timing.status === "unavailable" &&
@@ -641,35 +590,49 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
       // its factual body from the typed plan and independently review the whole
       // result below. Do not spend another writer call regenerating that body,
       // or discard the closing merely because a different field was rejected.
-      const repairedBody = attempt === 1 && focused && continuity && requestPlan &&
-        requestPlan.parts.length === 1 && requestPlan.parts[0].subject === "self" &&
+      const repairedBody =
+        attempt === 1 &&
+        focused &&
+        continuity &&
+        requestPlan &&
+        requestPlan.parts.length === 1 &&
+        requestPlan.parts[0].subject === "self" &&
         ["natal_outlook", "event_timing"].includes(requestPlan.parts[0].capability) &&
-        policy.mode === "continue" && verifiedCandidate === null &&
-        previousDraft?.follow_up?.trim() && !remedies.length &&
+        policy.mode === "continue" &&
+        verifiedCandidate === null &&
+        previousDraft?.follow_up?.trim() &&
+        !remedies.length &&
         value.profile_update_status !== "saved" &&
         ["english", "hindi", "hinglish"].includes(value.language)
-          ? focusedReadingFallback(plan, value, { requireCompleteReasons: true }) : null;
+          ? focusedReadingFallback(plan, value, { requireCompleteReasons: true })
+          : null;
       const repairedReply = repairedBody && repairedBody + "\n\n" + previousDraft.follow_up.trim();
-      const reuseClosing = repairedReply && !focusedReplyIssue(repairedReply, plan) &&
-        !validate(repairedReply) && !continuationIssue(repairedReply, value, policy);
-      const raw = reuseClosing ? JSON.stringify({
-        answer: repairedBody.split("\n\n")[0],
-        reason: repairedBody.split("\n\n").slice(1).join(" "),
-        remedy: "", follow_up: previousDraft.follow_up,
-      }) : await generate(
-        instruction,
-        JSON.stringify({
-          ...payload,
-          ...(feedback
-            ? {
-                previous_reply: previousDraft,
-                edit_feedback: feedback,
-                edit_mode: editing ? "presentation_only" : "correct_rejected_draft",
-              }
-            : {}),
-        }),
-        "write",
-      );
+      const reuseClosing =
+        repairedReply &&
+        !focusedReplyIssue(repairedReply, plan) &&
+        !validate(repairedReply) &&
+        !continuationIssue(repairedReply, value, policy);
+      const raw = reuseClosing
+        ? JSON.stringify({
+            answer: repairedBody.split("\n\n")[0],
+            reason: repairedBody.split("\n\n").slice(1).join(" "),
+            remedy: "",
+            follow_up: previousDraft.follow_up,
+          })
+        : await generate(
+            instruction,
+            JSON.stringify({
+              ...payload,
+              ...(feedback
+                ? {
+                    previous_reply: previousDraft,
+                    edit_feedback: feedback,
+                    edit_mode: editing ? "presentation_only" : "correct_rejected_draft",
+                  }
+                : {}),
+            }),
+            "write",
+          );
       if (reuseClosing) onEvent("typed_repair_reuses_closing");
       if (typeof raw !== "string") {
         throw Error("empty_candidate");
@@ -704,6 +667,13 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
       parts.answer = removeTimingBoilerplate(parts.answer, packet.timing_estimate, { focused });
       if (focused && plan.scope === "person_choice") {
         parts.reason = removeRepeatedChoiceLimit(parts.answer, parts.reason);
+      }
+      // The writer can put the same closing in both reason and follow_up.
+      // Remove only an exact trailing duplicate, then review the displayed
+      // answer as usual instead of discarding its otherwise natural wording.
+      const closingText = continuity && parts.follow_up?.trim();
+      if (closingText && parts.reason.trim().endsWith(closingText)) {
+        parts.reason = parts.reason.trim().slice(0, -closingText.length).trim();
       }
       previousDraft = parts;
       const candidate = [
@@ -824,9 +794,13 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             // Repair only the conversational field when the facts already pass.
             // Rewriting the whole reading risks new factual errors and can
             // exhaust the budget, resurrecting the rejected repeated question.
-            if (continuity && policy.mode === "continue" && parts.follow_up?.trim() &&
-                /(?:repeat|already asked|already answered)/iu.test(presentation) &&
-                /(?:question|closing|follow.?up)/iu.test(presentation)) {
+            if (
+              continuity &&
+              policy.mode === "continue" &&
+              parts.follow_up?.trim() &&
+              /(?:repeat|already asked|already answered)/iu.test(presentation) &&
+              /(?:question|closing|follow.?up)/iu.test(presentation)
+            ) {
               const checkedBody = candidate.split("\n\n").slice(0, -1).join("\n\n");
               onEvent("verified_reading_repeated_followup");
               return repairClosing(checkedBody, "reviewed");
@@ -843,6 +817,20 @@ ${continuationInstruction}\n${personaInstruction(value, { includeDeliveryPolicy:
             }
             if (!presentation) {
               onEvent("verified");
+              return candidate;
+            }
+            // A complete timing answer has already passed local fact/script
+            // checks and independent evidence + goal coverage. Optional prose
+            // feedback must not launch another interpretation/writer cycle.
+            if (
+              focused &&
+              plan?.timing.status === "supplied_window" &&
+              !missingClosing &&
+              review.request_plan_ok === true &&
+              !eventWindowPresentationIssue(candidate, packet.timing_estimate, value) &&
+              ["wording", "clarity"].includes(review.presentation_kind)
+            ) {
+              onEvent("verified_timing_presentation_note");
               return candidate;
             }
             // A factual pass plus an explicit minor-wording verdict preserves

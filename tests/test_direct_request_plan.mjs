@@ -6,6 +6,7 @@ import { sameBirth } from "../extensions/reviewed-reading/direct/birth-evidence.
 import {
   focusedReadingFallback,
   focusedReplyIssue,
+  overviewAreaPlan,
 } from "../extensions/reviewed-reading/direct/focused-reading-delivery.mjs";
 import {
   plannedEvidence,
@@ -277,7 +278,7 @@ for (const scenario of [
   const preferCheckedDraft = !["disabled", "answer-only continuation"].includes(scenario);
   const rejected = scenario.endsWith("rejected");
   const overview = scenario === "overview accepted";
-  void test(`single-goal reading review declares coverage with checked draft ${scenario}`, async () => {
+  void test(`natural single-goal reading retains coverage despite legacy checked-draft setting ${scenario}`, async () => {
     const input = {
       ...value,
       query: overview
@@ -331,14 +332,24 @@ for (const scenario of [
           assert.equal(data.continuation_policy.mode, "format");
         }
         if (prompt.startsWith("Write the complete astrology reply")) {
-          assert.equal(
-            scenario.endsWith("accepted"),
-            false,
-            "A complete checked draft does not need another writer",
-          );
-          const paragraphs = focusedReadingFallback(data.reading_plan, input).split(
-            /(?<=[.!?])\s+/u,
-          );
+          const rendered = overview
+            ? data.reading_plan.overview_outlooks
+                .filter((area) => ["career", "money", "finance"].includes(area.topic))
+                .slice(0, 2)
+                .map((area) =>
+                  focusedReadingFallback(overviewAreaPlan(data.reading_plan, area), input, {
+                    requireCompleteReasons: true,
+                  }).replace(/\n\n/g, " "),
+                )
+                .join("\n\n")
+            : focusedReadingFallback(data.reading_plan, input);
+          if (overview)
+            return respond({
+              answer: rendered.split("\n\n")[0],
+              reason: rendered.split("\n\n").slice(1).join("\n\n"),
+              remedy: "",
+            });
+          const paragraphs = rendered.split(/(?<=[.!?])\s+/u);
           return respond({
             answer: paragraphs[0],
             reason: paragraphs.slice(1).join("\n\n"),
@@ -384,19 +395,9 @@ for (const scenario of [
         });
       },
     });
-    assert.equal(
-      calls,
-      rejected ? 4 : preferCheckedDraft ? 2 : 3,
-      JSON.stringify(result.answer_validation),
-    );
+    assert.equal(calls, rejected ? 5 : 3, JSON.stringify(result.answer_validation));
     assert.equal(reviews, rejected ? 2 : 1, JSON.stringify(result.answer_validation));
-    assert.ok(
-      result.answer_validation.includes(
-        scenario.endsWith("accepted")
-          ? "pilot_coherent_checked_draft_verified"
-          : "pilot_coherent_verified",
-      ),
-    );
+    assert.ok(result.answer_validation.includes("pilot_coherent_verified"));
     assert.ok(!result.answer_validation.includes("pilot_coherent_fallback"));
   });
 }

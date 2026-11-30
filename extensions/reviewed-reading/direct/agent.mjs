@@ -1352,7 +1352,6 @@ export async function directAnswer(
       remedies: remedyKnowledge?.status === "available" ? remedyKnowledge.sources : [],
       fallback,
       requestPlan,
-      preferCheckedDraft: env.ASTROFRIEND_PILOT_CHECKED_DRAFT_ENABLED === "1",
       generate: (instruction, data, stage) => {
         // Reviews and closing-only edits need bounded JSON, not a full reading
         // budget. Keep independent factual review and reject truncated decisions.
@@ -1366,7 +1365,17 @@ export async function directAnswer(
         return generateClosing(
           instruction,
           redactIdentity(data, value.user_id),
-          closingReview ? 400 : closing ? 250 : review ? (requestPlan ? 800 : 400) : overview ? 1000 : 1400,
+          closingReview
+            ? 400
+            : closing
+              ? 250
+              : review
+                ? requestPlan
+                  ? 800
+                  : 400
+                : overview
+                  ? 1000
+                  : 1400,
           true,
           true,
           {
