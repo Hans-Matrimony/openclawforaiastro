@@ -2478,6 +2478,9 @@ export async function directAnswer(
         : formatDisplayReply(evidenceFallback(chartResults, value.language, value.query, now()));
       const rewritten = await finalPilotReading(checkedDraft, {
         topicGuide,
+        ...(isTextChat(value) && canAskFollowup(checkedDraft, value, !clarification)
+          ? {followupContext: value.history.slice(-6).map(turn => ({role: turn.role, text: redactIdentity(turn.text, value.user_id)}))}
+          : {}),
         repairRemaining: topicExperiment && upstreamCalls <= maxCalls - 4 ? 1 : 0,
         onRejected: (reason) => validation.push("pilot_final_rejected:" + reason),
         question: redactIdentity(readingSubject || value.query, value.user_id),

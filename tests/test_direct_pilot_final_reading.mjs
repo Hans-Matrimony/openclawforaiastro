@@ -139,3 +139,12 @@ test('explicit current English request is not rejected for using the requested s
  });
  assert.equal(result,'Career progress is possible, with obstacles.');
 });
+
+test('final writer includes contextual follow-up in its existing two calls',async()=>{
+ const history=[{role:'user',text:'My family already knows about the relationship.'}];
+ const calls=[];
+ const answer='The checked outlook is mixed.\n\nWhat matters most to you in your next step?';
+ const result=await finalPilotReading(original,{question:'What about marriage?',language:'english',followupContext:history,validate:()=>true,generate:async(instruction,data)=>{calls.push({instruction,data:JSON.parse(data)});return calls.length===1?answer:'PASS';}});
+ assert.equal(result,answer);assert.equal(calls.length,2);
+ for(const call of calls){assert.deepEqual(call.data.recent_conversation,history);assert.match(call.instruction,/must not.*repeat a question/s);}
+});
