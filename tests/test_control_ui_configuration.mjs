@@ -21,6 +21,21 @@ const fixture = () => ({
   },
 });
 
+void test("explicit proxy hosts replace broad trust without relaxing authentication", () => {
+  const config = fixture();
+  config.gateway.trustedProxies = ["10.0.0.0/8"];
+  const result = secureControlUi(config, "", "10.0.1.34,10.0.1.34");
+  assert.deepEqual(result.gateway.trustedProxies, ["10.0.1.34"]);
+  assert.equal(result.gateway.auth.mode, "token");
+  assert.equal(result.gateway.controlUi.dangerouslyDisableDeviceAuth, false);
+  for (const invalid of ["10.0.0.0/8", "*", "0.0.0.0", "::", "proxy.local", "10.0.1.34,"]) {
+    assert.throws(() => secureControlUi(fixture(), "", invalid), /explicit proxy IP/);
+  }
+  const unchanged = fixture();
+  unchanged.gateway.trustedProxies = ["127.0.0.1"];
+  assert.deepEqual(secureControlUi(unchanged).gateway.trustedProxies, ["127.0.0.1"]);
+});
+
 void test("restart preserves approved HTTPS domains and drops insecure legacy entries", () => {
   const result = secureControlUi(fixture());
   assert.deepEqual(result.gateway.controlUi.allowedOrigins, [

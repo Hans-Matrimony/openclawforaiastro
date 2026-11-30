@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isIP } from "node:net";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,7 +22,16 @@ function httpsOrigin(raw) {
   throw new Error("Control UI requires explicit HTTPS origins");
 }
 
-export function secureControlUi(config, origins = "") {
+export function secureControlUi(config, origins = "", trustedProxyIps = "") {
+  if (trustedProxyIps.trim()) {
+    const addresses = trustedProxyIps.split(",").map((value) => value.trim());
+    if (addresses.some((value) => !isIP(value) || value === "0.0.0.0" || value === "::")) {
+      throw new Error("Trusted proxies require explicit proxy IP addresses, not networks");
+    }
+    // Broad private networks also trust the backend client, leaving no client
+    // address in the forwarded chain on the newer gateway runtime.
+    config.gateway.trustedProxies = [...new Set(addresses)];
+  }
   const port = config.gateway?.port ?? 8000;
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("Invalid gateway port");
@@ -57,8 +67,8 @@ export function secureControlUi(config, origins = "") {
   return config;
 }
 
-export function writeControlUiConfig(file, origins = "", storage = fs) {
-  const config = secureControlUi(JSON.parse(storage.readFileSync(file, "utf8")), origins);
+export function writeControlUiConfig(file, origins = "", storage = fs, trustedProxyIps = "") {
+  const config = secureControlUi(JSON.parse(storage.readFileSync(file, "utf8")), origins, trustedProxyIps);
   const temporary = `${file}.secure-${randomUUID()}`;
   try {
     // Keep the old config intact if the filesystem runs out of space.
@@ -77,6 +87,7 @@ export function writeControlUiConfig(file, origins = "", storage = fs) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const file = process.env.OPENCLAW_CONFIG_PATH || "/app/openclaw.json";
-  writeControlUiConfig(file, process.env.OPENCLAW_CONTROL_UI_ORIGINS || "");
+  writeControlUiConfig(file, process.env.OPENCLAW_CONTROL_UI_ORIGINS || "", fs,
+    process.env.OPENCLAW_TRUSTED_PROXY_IPS || "");
   console.log("[startup] Control UI requires device authentication and explicit origins");
 }
