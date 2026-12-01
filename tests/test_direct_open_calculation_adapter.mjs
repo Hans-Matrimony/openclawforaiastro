@@ -599,3 +599,55 @@ for (const mode of ["app", "web", "whatsapp", "invented", "assistant"]) {
     assert.ok(result.reply);
   });
 }
+
+void test("an unresolved saved place requests source arguments then calculates the supplied correction", async () => {
+  let calls = 0,
+    readings = 0;
+  const corrected = "Madhubani Bihar India";
+  const saved = { ...birth, location_name: "Unresolved Fictional Village" };
+  const result = await openCalculationAnswer(
+    { ...value, birth: saved, query: corrected },
+    {
+      env,
+      makeTools: (options) =>
+        createTools({
+          ...options,
+          reading: async (name, args) => {
+            readings++;
+            assert.equal(args.location_name, corrected);
+            assert.equal(args.birth_date, saved.date);
+            assert.equal(args.birth_time, saved.time);
+            return sourceReading(name, args, null, { rawSource: true });
+          },
+        }),
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        if (++calls === 1) {
+          return response(selected("self", { location_name: corrected }));
+        }
+        if (calls === 2) {
+          assert.equal(JSON.parse(body.messages.at(-1).content).status, "retry_arguments");
+          assert.equal(readings, 0);
+          return response(
+            selected("self", { birth_fields: { place: { message_index: -1, text: corrected } } }),
+          );
+        }
+        if (!body.response_format) {
+          assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+        }
+        return response(
+          choice(
+            body.response_format ? '{"ok":true,"issues":[]}' : "Here is the calculated reading.",
+          ),
+        );
+      },
+    },
+  );
+  assert.equal(readings, 1);
+  assert.equal(
+    saved.location_name,
+    "Unresolved Fictional Village",
+    "calculation does not write the profile",
+  );
+  assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
+});

@@ -146,6 +146,26 @@ export async function openCalculationAnswer(
       proof = matchingFormText(proof);
     }
     const copiedFields = {};
+    // Self tools deliberately prefer the authenticated profile. If it contains
+    // an unresolved place, a model's location_name alone would be discarded.
+    // Request source-backed field arguments instead of reporting that the new
+    // user-supplied place failed a lookup that never actually used it.
+    if (
+      subject === "self" &&
+      value.birth?.location_name &&
+      !args.birth_fields?.place &&
+      args.location_name &&
+      args.location_name !== value.birth?.location_name
+    ) {
+      const { geocode } = await import("./assets/dev-v2/engine.mjs");
+      if (!geocode(value.birth?.location_name)) {
+        return {
+          status: "retry_arguments",
+          reason:
+            "The saved birthplace is unresolved. location_name alone does not replace the self profile. Retry using birth_fields.place with the exact user-authored birthplace text and message_index. Keep the saved date and time. This is an argument correction, not a failed lookup of the new place; do not ask the user to repeat it.",
+        };
+      }
+    }
     if (["self", "other"].includes(subject) && args.birth_fields !== undefined) {
       const fields = ["date", "time", "place"].map((field) => {
         const selected = args.birth_fields?.[field];
