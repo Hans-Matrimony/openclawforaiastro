@@ -226,3 +226,42 @@ void test("language rewrite uses a single isolated draft-only call with no tools
     assert.throws(() => validateRewriteInput(input, env));
   }
 });
+
+void test("a user clarification resolves an unsupported birthplace without restarting collection", async () => {
+  let calls = 0;
+  const answer = await openCalculationAnswer(
+    {
+      ...value,
+      query: "Birthplace: Aligarh, Uttar Pradesh",
+      birth: { ...value.birth, location_name: "Unlisted Village" },
+    },
+    {
+      env,
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        if (++calls === 1) {
+          return Response.json({
+            choices: [
+              chartCall({
+                birth_fields: { place: { message_index: -1, text: "Aligarh, Uttar Pradesh" } },
+              }),
+            ],
+          });
+        }
+        if (!body.response_format) {
+          assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+        }
+        return Response.json({
+          choices: [
+            stop(
+              body.response_format
+                ? '{"ok":true,"issues":[],"outcome":"answered"}'
+                : "Here is the calculated reading.",
+            ),
+          ],
+        });
+      },
+    },
+  );
+  assert.deepEqual(answer.answer_reading_tools, ["get_horoscope_predictions"]);
+});

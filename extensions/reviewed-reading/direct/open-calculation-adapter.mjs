@@ -161,12 +161,34 @@ export async function openCalculationAnswer(
     }
     // This only repairs unusable saved values from source-backed dialogue; the
     // canonical app profile is never changed by the calculation endpoint.
-    if (subject === "self" && birthKey(value.birth) && Object.keys(copiedFields).length) {
-      return {
-        status: "confirmation_required",
-        reason:
-          "The saved self profile is valid. Birth changes must use the app's confirmed profile update, not a relative's or unconfirmed values.",
-      };
+    if (subject === "self" && Object.keys(copiedFields).length) {
+      for (const [field, selected] of Object.entries(copiedFields)) {
+        let originalValid = false,
+          unchanged = false;
+        try {
+          if (field === "date") {
+            originalValid = !!sourceDate(value.birth?.date);
+            unchanged = sourceDate(value.birth.date) === sourceDate(selected);
+          } else if (field === "time") {
+            originalValid = !!sourceTime(value.birth?.time);
+            unchanged = sourceTime(value.birth.time) === sourceTime(selected);
+          } else {
+            const { geocode } = await import("./assets/dev-v2/engine.mjs");
+            originalValid = !!geocode(value.birth?.location_name);
+            unchanged =
+              value.birth?.location_name?.trim().toLowerCase() === selected.trim().toLowerCase();
+          }
+        } catch {
+          // A malformed stored field may be repaired from exact user evidence.
+        }
+        if (originalValid && !unchanged) {
+          return {
+            status: "confirmation_required",
+            reason:
+              "This saved self birth field is valid. Changes require the app's confirmed profile update; do not replace it from a relative's or unconfirmed values.",
+          };
+        }
+      }
     }
     const birth =
       subject === "other" ? confirmedFormBirth(proof) : { ...value.birth, ...copiedFields };
