@@ -20,6 +20,9 @@ void test("unlisted birth towns resolve from source data without a nearby-city s
   assert.equal(marathi.name, "Dombivali");
   assert.equal(marathi.latitude, 19.21667);
   assert.equal(indiaPlace("डोंबिवली बिहार भारत"), null);
+  assert.equal(geocode("Banki Mogra, Korba, Chhattisgarh").latitude, 22.40702);
+  assert.equal(geocode("Banki Mongra Korba").longitude, 82.60867);
+  assert.equal(geocode("Banki Mogra, Odisha"), null);
 });
 
 void test("contradictory states and unsupported places do not become guessed coordinates", () => {

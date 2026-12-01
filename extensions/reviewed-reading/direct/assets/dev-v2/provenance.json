@@ -59,8 +59,8 @@
     },
     {
       "path": "city-locations.mjs",
-      "source": "GeoNames CC BY 4.0 and district government geographic references; exact locality inputs only",
-      "sha256": "d2b96d8f4f118f07c0d35bc854ee8ada9165d8b056ff56c3708a3bc598e1d812"
+      "source": "GeoNames CC BY 4.0 and district government geographic references; exact locality inputs only; CGWB Korba locality reference and SBI spelling for Banki Mongra/Mogra",
+      "sha256": "1097c984d8a1b324a9bd8dff7514377dca71973cda56d88398bf44764379870a"
     },
     {
       "path": "india-place-lookup.mjs",

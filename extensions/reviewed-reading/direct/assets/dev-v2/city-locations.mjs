@@ -3,7 +3,13 @@
 // https://www.geonames.org/1279017/aligarh.html
 // Sagar city centre: https://sagar.nic.in/en/tourist-place/sagarlake/
 // Andheri West tahsil reference: https://mumbaisuburban.gov.in/en/32227-2/
+// Banki Mongra locality reference: CGWB Korba aquifer plan, Annexure II/III,
+// https://cgwb.gov.in/cgwbpnm/public/uploads/documents/17450213821162590693file.pdf
+// SBI branch directory uses the alternate spelling Banki Mogra:
+// https://sbi.bank.in/documents/136/1364568/Working%2BBranches%2B15042020.pdf/b0771189-c605-0a6d-f056-bdf5523bd272
 const locations = [
+  { name: "Banki Mongra", latitude: 22.40702, longitude: 82.60867, regions: ["Korba", "Chhattisgarh", "Korba Chhattisgarh", "CG"] },
+  { name: "Banki Mogra", latitude: 22.40702, longitude: 82.60867, regions: ["Korba", "Chhattisgarh", "Korba Chhattisgarh", "CG"] },
   { name: "Hassan", latitude: 13.00715, longitude: 76.0962, regions: ["Karnataka"] },
   { name: "Aligarh", latitude: 27.88145, longitude: 78.07464, regions: ["Uttar Pradesh", "UP"] },
   { name: "Sagar", latitude: 23 + 50 / 60, longitude: 78.75, regions: ["Madhya Pradesh", "MP"], qualified: true },
