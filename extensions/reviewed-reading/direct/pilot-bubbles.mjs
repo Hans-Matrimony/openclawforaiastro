@@ -72,12 +72,20 @@ export function splitReadingBubbles(reply, maxWords = 35, maxCharacters = Infini
       let current = "";
       for (const { segment } of sentences) {
         const sentence = segment.trim();
-        // The compact chat caller also bounds oversized single sentences. Split
-        // only between words; preserve every fact, number and qualification.
-        const oversized =
-          sentence.length > maxCharacters || sentence.split(/\s+/u).length > maxWords;
-        const pieces =
-          Number.isFinite(maxCharacters) && oversized ? sentence.split(/\s+/u) : [sentence];
+        // The word count is a packing target, not a reason to break a short
+        // complete sentence. Oversized sentences prefer clause boundaries.
+        const oversized = Number.isFinite(maxCharacters) && sentence.length > maxCharacters;
+        if (oversized && current) {
+          bubbles.push(current);
+          current = "";
+        }
+        const pieces = oversized
+          ? sentence
+              .split(/(?<=[,;:])\s+/u)
+              .flatMap((clause) =>
+                clause.length > maxCharacters ? clause.split(/\s+/u) : [clause],
+              )
+          : [sentence];
         for (const piece of pieces) {
           const next = current ? `${current} ${piece}` : piece;
           if (current && (next.split(/\s+/u).length > maxWords || next.length > maxCharacters)) {

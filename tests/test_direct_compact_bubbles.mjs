@@ -38,6 +38,16 @@ void test("compact bubbles move a complete sentence rather than splitting it to 
   assert.equal(splitReadingBubbles(first + " " + second, 25, 180), first + "\n\n" + second);
 });
 
+void test("short complete regional sentences can exceed the word target without dangling fragments", () => {
+  const first =
+    "Tamari kundalima careerma mehnat ane discipline sara paksh chhe; Shani majboot hovathi dheerajthi kaam karvani kshamata dekhay chhe.";
+  const second =
+    "Mushkel paksh e chhe ke Budh careerna kshetre nablo chhe, etle nirnay levama ke potani vaat spasht karvama munjavan thai shake; pragati ane faydana sanket mishrit chhe.";
+  assert.ok(tokens(second).length > 25);
+  assert.ok(second.length <= 180);
+  assert.equal(splitReadingBubbles(first + " " + second, 25, 180), first + "\n\n" + second);
+});
+
 void test("structured and linked content is not split into prose bubbles", () => {
   for (const reply of [
     '{"reply":"preserve this payload"}',
