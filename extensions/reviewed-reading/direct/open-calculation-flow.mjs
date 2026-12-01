@@ -1,6 +1,6 @@
 import { conversationRepairInstruction } from "./companion-style.mjs";
 import { personaInstruction } from "./persona.mjs";
-import { automaticLanguageInstruction } from "./response-language.mjs";
+import { automaticLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
 
 const chartNames = new Set([
@@ -61,7 +61,8 @@ const birthFieldsSchema = {
           },
           text: {
             type: "string",
-            description: "Exact user-written field value, without labels or surrounding prose.",
+            description:
+              "Exact user-written field value, without labels or surrounding prose. For place, omit conversational endings such as me, mein, hai or a trailing question; for example select Mumbai Maharashtra from Mumbai Maharashtra me. Keep the actual locality and its district/state qualifiers.",
           },
         },
         required: ["message_index", "text"],
@@ -290,7 +291,7 @@ export async function openCalculationFlow(
         {
           role: "system",
           content:
-            'Review factual grounding and whether the reply answers the latest question using its actual context. Return JSON {"ok":true,"issues":[],"needs_calculation":false,"outcome":"answered"}. outcome is answered, needs_details, or calculation_unavailable. Reject invented chart facts/dates, wrong person, mislabeled D1/divisional data, lost timing bounds, unsupported save claims, wrong language or ignored parts. A personal astrology request with usable birth details must attempt the relevant calculation: if it skipped this, set ok false and needs_calculation true. A claim that calculation is not loading or unavailable requires an actual failed tool result; do not accept an unattempted calculation as an outage. A needs_birth_details result requires only its listed fields, never the whole form or fields already supplied. A tool failure is calculation_unavailable, not an answered reading; a genuine clarification is needs_details. General conversation needs no calculation. Follow-ups must use details already present, including stated times; reject redundant questions and repeated apology/promise loops that do not address the latest request. Infer response language from the latest meaningful user message; the supplied language hint applies only to neutral fragments, not complete English or regional-language sentences. Month/year summaries of calculated start and end dates are acceptable estimates; exact days are not supported event precision. General relationship periods do not establish a specific partner reconnecting, and cannot be called reunion windows. A personal chart claim requires relevant successful tool evidence. Explaining an earlier answer may reference it explicitly as a previous statement, without claiming it is newly verified. Do not reject optional wording preferences or demand a prediction where the tool supplied none. No extra questions or ritual advice are mandatory.' +
+            'Review factual grounding and whether the reply answers the latest question using its actual context. Report ALL independent issues in this review, including grounding when the language or script is also wrong, so one correction can address them together. Return JSON {"ok":true,"issues":[],"needs_calculation":false,"outcome":"answered"}. Also include response_language, inferred using the language rules below, in the JSON result. outcome is answered, needs_details, or calculation_unavailable. Reject invented chart facts/dates, wrong person, mislabeled D1/divisional data, lost timing bounds, unsupported save claims, wrong language or ignored parts. A personal astrology request with usable birth details must attempt the relevant calculation: if it skipped this, set ok false and needs_calculation true. A claim that calculation is not loading or unavailable requires an actual failed tool result; do not accept an unattempted calculation as an outage. A needs_birth_details result requires only its listed fields, never the whole form or fields already supplied. A tool failure is calculation_unavailable, not an answered reading; a genuine clarification is needs_details. General conversation needs no calculation. Follow-ups must use details already present, including stated times; reject redundant questions and repeated apology/promise loops that do not address the latest request. Infer response language from the latest meaningful user message; the supplied language hint applies only to neutral fragments, not complete English or regional-language sentences. Month/year summaries of calculated start and end dates are acceptable estimates; exact days are not supported event precision. General relationship periods do not establish a specific partner reconnecting, and cannot be called reunion windows. A personal chart claim requires relevant successful tool evidence. Explaining an earlier answer may reference it explicitly as a previous statement, without claiming it is newly verified. Do not reject optional wording preferences or demand a prediction where the tool supplied none. No extra questions or ritual advice are mandatory.' +
             automaticLanguageInstruction,
         },
         { role: "user", content: redact(JSON.stringify({ context: envelope, evidence, reply })) },
@@ -302,6 +303,17 @@ export async function openCalculationFlow(
       throw Error("Incomplete open calculation review");
     }
     const review = JSON.parse(reviewed.message?.content ?? "{}");
+    // Reuse the existing script check with the reviewer's detected language,
+    // never the possibly stale app hint. Include this in the same correction
+    // as factual issues so a missed mixed-script word cannot consume a turn.
+    const scriptIssue = responseScriptIssue(reply, {
+      ...value,
+      language: review.response_language,
+    });
+    if (scriptIssue && Array.isArray(review.issues)) {
+      review.issues.push(scriptIssue);
+      review.ok = false;
+    }
     const unattemptedFailure =
       evidence.length === 0 &&
       /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart/iu.test(
@@ -357,7 +369,7 @@ export async function openCalculationFlow(
               ]
             : review.issues,
           instruction:
-            "Replace the unseen draft with a complete standalone answer to every part of the latest question. Do not mention the review, repair, or apologize for a draft the user never saw. Retain supported chart factors and correct only the identified errors.",
+            "Replace the unseen draft with a complete standalone answer to every part of the latest question. Do not mention the review, repair, or apologize for a draft the user never saw. Recheck the complete answer against the tool evidence as well as every identified issue. Retain supported chart factors, but remove unsupported claims even when the issue list mentions only wording or script. A general relationship period must remain general; it does not establish renewed contact, closeness or return by this partner. When correcting script, rewrite each affected word completely in the requested script; never leave native-script suffixes inside Latin words.",
         }),
       },
     );

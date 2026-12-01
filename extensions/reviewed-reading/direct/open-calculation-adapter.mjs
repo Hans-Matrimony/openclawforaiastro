@@ -170,10 +170,12 @@ export async function openCalculationAnswer(
       }
     }
     if (["self", "other"].includes(subject) && args.birth_fields !== undefined) {
-      const fields = ["date", "time", "place"].map((field) => {
+      const fields = [];
+      for (const field of ["date", "time", "place"]) {
         const selected = args.birth_fields?.[field];
         if (subject === "self" && selected === undefined) {
-          return null;
+          fields.push(null);
+          continue;
         }
         const source =
           selected?.message_index === -1 ||
@@ -192,13 +194,18 @@ export async function openCalculationAnswer(
             source.text,
           )
         ) {
-          throw Object.assign(Error("Birth field must be copied from a user answer"), {
-            code: "birth_details_required",
-          });
+          return {
+            status: "retry_arguments",
+            field,
+            reason:
+              "The selected birth field is not an exact substring of the selected user message, or that message is not usable evidence. Correct birth_fields." +
+              field +
+              " with its exact text and the index of the user message that actually contains it. Do not combine different messages into one field. This is a tool argument error, not evidence that the user omitted the detail; inspect the supplied conversation before asking them anything.",
+          };
         }
         copiedFields[field === "place" ? "location_name" : field] = selected.text.trim();
-        return selected.text.trim();
-      });
+        fields.push(selected.text.trim());
+      }
       if (subject === "other") {
         proof = matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`);
       }

@@ -584,7 +584,7 @@ for (const mode of ["app", "web", "whatsapp", "invented", "assistant"]) {
           }
           if (!body.response_format) {
             const evidence = JSON.parse(body.messages.at(-1).content);
-            assert.equal(evidence.status === "unavailable", !valid);
+            assert.equal(evidence.status === "retry_arguments", !valid);
             if (valid) {
               assert.ok(evidence.event_timing);
             }
@@ -649,6 +649,63 @@ void test("an unresolved saved place requests source arguments then calculates t
     "Unresolved Fictional Village",
     "calculation does not write the profile",
   );
+  assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
+});
+
+void test("a mismatched source index requests corrected arguments rather than repeated birth details", async () => {
+  let calls = 0,
+    readings = 0;
+  const result = await openCalculationAnswer(
+    {
+      ...value,
+      birth: null,
+      query: "Mumbai Maharashtra me",
+      history: [{ role: "user", text: "15031992 12.12 pm Mumbai Maharashtra" }],
+    },
+    {
+      env,
+      makeTools: (options) =>
+        createTools({
+          ...options,
+          reading: async (name, args) => {
+            readings++;
+            assert.equal(args.location_name, "Mumbai Maharashtra");
+            return sourceReading(name, args, null, { rawSource: true });
+          },
+        }),
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        calls++;
+        if (calls <= 2) {
+          if (calls === 2) {
+            const evidence = JSON.parse(body.messages.at(-1).content);
+            assert.equal(evidence.status, "retry_arguments");
+            assert.equal(evidence.field, "place");
+            assert.match(evidence.reason, /not evidence that the user omitted/);
+            assert.equal(readings, 0);
+          }
+          return response(
+            selected("self", {
+              birth_fields: {
+                date: { message_index: 0, text: "15031992" },
+                time: { message_index: 0, text: "12.12 pm" },
+                place: {
+                  message_index: calls === 1 ? 1 : 0,
+                  text: calls === 1 ? "Mumbai Maharashtra India" : "Mumbai Maharashtra",
+                },
+              },
+            }),
+          );
+        }
+        return response(
+          choice(
+            body.response_format ? '{"ok":true,"issues":[]}' : "Here is the calculated reading.",
+          ),
+        );
+      },
+    },
+  );
+  assert.equal(readings, 1);
   assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
 });
 

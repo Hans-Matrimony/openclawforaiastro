@@ -319,3 +319,51 @@ void test("a failed place lookup is a calculation limitation and never a missing
   assert.equal(result.outcome, "calculation_unavailable");
   assert.deepEqual(result.tools, []);
 });
+
+void test("detected Roman script issues join factual issues in the same correction", async () => {
+  let reviews = 0,
+    drafts = 0;
+  const result = await openCalculationFlow(
+    { ...value, query: "Majha breakup zala, ti parat yeil ka?", language: "english" },
+    {
+      execute: () => assert.fail("No test calculation required"),
+      generate: async (body) => {
+        if (body.review) {
+          return reply(
+            JSON.stringify(
+              ++reviews === 1
+                ? {
+                    ok: false,
+                    issues: ["Do not promise partner return"],
+                    response_language: "marathish",
+                  }
+                : { ok: true, issues: [], response_language: "marathish" },
+            ),
+          );
+        }
+        if (++drafts === 1) return reply("Ti parat yeil ase dis\u0924\u094b.");
+        const correction = JSON.parse(body.messages.at(-1).content);
+        assert.ok(correction.correction_required.includes("Do not promise partner return"));
+        assert.ok(correction.correction_required.some((issue) => /Roman-script/.test(issue)));
+        return reply("Tumhala tichi athavan yet asel. Ticha nirnay chartvarun tharavta yet nahi.");
+      },
+    },
+  );
+  assert.equal(reviews, 2);
+  assert.match(result.reply, /Tumhala/);
+});
+
+void test("a detected native language is preserved despite a stale English app hint", async () => {
+  const native =
+    "\u0924\u0941\u092e\u091a\u0947 \u092e\u094d\u0939\u0923\u0923\u0947 \u092e\u0940 \u0910\u0915\u0924 \u0906\u0939\u0947.";
+  const result = await openCalculationFlow(
+    { ...value, query: native },
+    {
+      execute: () => assert.fail("No calculation for conversation"),
+      generate: async (body) =>
+        reply(body.review ? '{"ok":true,"issues":[],"response_language":"marathi"}' : native),
+    },
+  );
+  assert.equal(result.reply, native);
+  assert.equal(result.modelCalls, 2);
+});

@@ -118,7 +118,7 @@ void test("a calculation-unavailable draft cannot pass review without a tool att
   assert.deepEqual(result.tools, ["get_horoscope_predictions"]);
 });
 
-void test("missing place and ambiguous year return only that field, never a successful chart", async () => {
+void test("unresolved supplied place and ambiguous year retain distinct non-reading outcomes", async () => {
   for (const [birth, expected] of [
     [{ ...value.birth, location_name: "Unlisted Village" }, "place"],
     [{ ...value.birth, date: "27 08 94" }, "date"],
@@ -135,22 +135,34 @@ void test("missing place and ambiguous year return only that field, never a succ
           }
           if (!body.response_format) {
             const result = JSON.parse(body.messages.at(-1).content);
-            assert.equal(result.status, "needs_birth_details");
-            assert.deepEqual(result.fields, [expected]);
+            assert.equal(
+              result.status,
+              expected === "place" ? "unavailable" : "needs_birth_details",
+            );
+            assert.deepEqual(result.fields, expected === "place" ? undefined : [expected]);
           }
           return Response.json({
             choices: [
               stop(
                 body.response_format
-                  ? '{"ok":true,"issues":[],"outcome":"needs_details"}'
-                  : "Please clarify the single birth field.",
+                  ? JSON.stringify({
+                      ok: true,
+                      issues: [],
+                      outcome: expected === "place" ? "calculation_unavailable" : "needs_details",
+                    })
+                  : expected === "place"
+                    ? "The provided place lookup is unavailable."
+                    : "Please clarify the single birth field.",
               ),
             ],
           });
         },
       },
     );
-    assert.equal(answer.answer_outcome, "needs_details");
+    assert.equal(
+      answer.answer_outcome,
+      expected === "place" ? "calculation_unavailable" : "needs_details",
+    );
     assert.deepEqual(answer.answer_reading_tools, []);
   }
 });
