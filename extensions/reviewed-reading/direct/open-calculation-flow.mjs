@@ -161,6 +161,7 @@ export async function openCalculationFlow(
   value,
   {
     generate,
+    getModelCalls,
     execute,
     savedContext = [],
     memoryUpdateStatus = null,
@@ -219,7 +220,11 @@ export async function openCalculationFlow(
     if (++modelCalls > 8) {
       throw Error("Open calculation model-call limit");
     }
-    return generate(body);
+    try {
+      return await generate(body);
+    } finally {
+      if (getModelCalls) modelCalls = getModelCalls();
+    }
   };
   while (modelCalls < 7) {
     // Keep a final answer, factual review and one correction pair inside the

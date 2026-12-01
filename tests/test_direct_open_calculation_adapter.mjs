@@ -534,8 +534,34 @@ test("provider errors do not enter the legacy unreviewed path", async () => {
         return new Response(JSON.stringify({ error: { message: "unavailable" } }), { status: 503 });
       },
     }),
-    { code: "open_calculation_failed" },
+    { code: "model_http_503" },
   );
+  assert.equal(calls, 2);
+});
+
+for (const status of [429, 503]) {
+  test(`open calculation recovers a transient ${status} and counts the retry`, async () => {
+    let calls = 0;
+    const result = await openCalculationAnswer(value, {
+      env,
+      fetchImpl: async () => {
+        calls++;
+        if (calls === 1) return new Response('temporarily unavailable', {status, headers: {'retry-after': '0'}});
+        return Response.json({choices: [choice(calls === 2 ? 'Take one small step today.' : '{"ok":true,"issues":[],"outcome":"answered"}')]});
+      },
+    });
+    assert.equal(calls, 3);
+    assert.equal(result.answer_model_calls, calls);
+    assert.match(result.reply, /small step/);
+  });
+}
+
+test('non-transient and non-JSON provider errors retain safe status without replay', async () => {
+  let calls = 0;
+  await assert.rejects(openCalculationAnswer(value, {env, fetchImpl: async () => {
+    calls++;
+    return new Response('<html>upstream auth problem</html>', {status: 401});
+  }}), {code: 'model_http_401'});
   assert.equal(calls, 1);
 });
 

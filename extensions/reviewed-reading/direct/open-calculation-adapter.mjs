@@ -8,6 +8,7 @@ import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { sourceDate, sourceTime } from "./source-engine.mjs";
 import { createTools } from "./tools.mjs";
+import { createModelRequest } from "./model-request.mjs";
 
 // Fixed categories only: never log provider bodies, drafts or birth details.
 export function openCalculationFailureStage(error) {
@@ -77,6 +78,17 @@ export async function openCalculationAnswer(
 ) {
   const usage = [],
     toolRunners = new Map();
+  let transportCalls = 0;
+  const requestModel = createModelRequest({
+    fetchImpl,
+    enabled: true,
+    takeCall: () => {
+      if (transportCalls >= 8) throw Error("Open calculation model-call limit");
+      transportCalls++;
+    },
+    // Reserve room for final drafting/review after a single transient rejection.
+    canCall: () => transportCalls < 6,
+  });
   // Retain source-checked fragments only for this request. Completing the time
   // in a later tool call must not discard an already checked date.
   const selfBirth = { ...value.birth };
@@ -354,6 +366,7 @@ export async function openCalculationAnswer(
   };
   try {
     const result = await openCalculationFlow(value, {
+      getModelCalls: () => transportCalls,
       savedContext,
       memoryUpdateStatus,
       signal,
@@ -362,7 +375,7 @@ export async function openCalculationAnswer(
       execute: run,
       generate: async ({ review, ...body }) => {
         const selected = review ? env.ASTROFRIEND_REVIEW_MODEL || model : model;
-        const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
+        const response = await requestModel("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
           signal,
           headers: {
@@ -387,6 +400,12 @@ export async function openCalculationAnswer(
             },
           }),
         });
+        if (!response.ok) {
+          await response.body?.cancel();
+          throw Object.assign(Error("Open calculation model unavailable"), {
+            code: `model_http_${response.status}`,
+          });
+        }
         const data = await response.json();
         usage.push({
           generation_id: data.id,
@@ -415,7 +434,9 @@ export async function openCalculationAnswer(
     };
   } catch (error) {
     console.warn("[open-calculation] " + openCalculationFailureStage(error));
-    error.code = "open_calculation_failed";
+    if (!/^model_http_[45][0-9]{2}$/.test(error.code ?? "")) {
+      error.code = "open_calculation_failed";
+    }
     error.answer_usage = usage;
     throw error;
   }
