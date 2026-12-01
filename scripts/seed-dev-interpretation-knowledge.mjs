@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import {
   featureVector,
   FEATURES,
@@ -20,7 +21,8 @@ export async function seedDevKnowledge({ env = process.env, fetchImpl = fetch } 
   );
   if (
     !Array.isArray(examples) ||
-    examples.length > 64 ||
+    examples.length === 0 ||
+    examples.length > 32 ||
     examples.some(
       (x) => !FEATURES.includes(x.condition) || typeof x.text !== "string" || x.text.length > 1800,
     )
@@ -74,7 +76,10 @@ export async function seedDevKnowledge({ env = process.env, fetchImpl = fetch } 
   });
   if (
     verified.result?.length !== points.length ||
-    verified.result.some((x) => x.payload?.version !== KNOWLEDGE_VERSION)
+    verified.result.some(
+      (x) => !isDeepStrictEqual(x.payload, points.find((point) => point.id === x.id)?.payload),
+    ) ||
+    new Set(verified.result.map((x) => x.id)).size !== points.length
   ) {
     throw new Error("Dev knowledge readback failed");
   }

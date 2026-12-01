@@ -90,8 +90,10 @@ export function interpretationFeatures(data) {
       return { area: String(area.area ?? "").slice(0, 80), tags };
     })
     .filter((x) => x.tags.length);
-  if (data?.interpretation_timing?.classification === "experimental_astrological_estimate" &&
-      !data.interpretation_timing.selected) {
+  if (
+    data?.interpretation_timing?.classification === "experimental_astrological_estimate" &&
+    !data.interpretation_timing.selected
+  ) {
     features.push({ area: "timing", tags: ["no_window"] });
   }
   return features;
@@ -124,7 +126,10 @@ export async function interpretationKnowledge(
             headers: { "content-type": "application/json", "api-key": config.key },
             body: JSON.stringify({
               vector: featureVector(tags),
-              limit: 4,
+              // This dev corpus is capped at 32 passages. Fetch the bounded
+              // candidate set before balancing; equal cosine scores otherwise
+              // let repeated support/pressure examples hide mixed conditions.
+              limit: 32,
               with_payload: true,
               filter: {
                 must: [
@@ -147,7 +152,7 @@ export async function interpretationKnowledge(
         if (!Array.isArray(result)) {
           throw new Error("Invalid knowledge result");
         }
-        return result.slice(0, 4).flatMap((row) => {
+        return result.slice(0, 32).flatMap((row) => {
           const p = row.payload;
           if (
             !p ||
@@ -173,7 +178,28 @@ export async function interpretationKnowledge(
         });
       }),
     );
-    const sources = [...new Map(groups.flat().map((x) => [x.id, x])).values()].slice(0, 8);
+    const unique = [...new Map(groups.flat().map((x) => [x.id, x])).values()];
+    const buckets = new Map();
+    for (const passage of unique) {
+      const bucket = buckets.get(passage.condition) ?? [];
+      bucket.push(passage);
+      buckets.set(passage.condition, bucket);
+    }
+    // Include each applicable condition before a second example of any one
+    // condition. This changes explanation coverage, never calculated verdicts.
+    const sources = [];
+    for (let index = 0; sources.length < 8; index++) {
+      let added = false;
+      for (const bucket of buckets.values()) {
+        if (bucket[index] && sources.length < 8) {
+          sources.push(bucket[index]);
+          added = true;
+        }
+      }
+      if (!added) {
+        break;
+      }
+    }
     return { status: sources.length ? "available" : "empty", features, sources };
   } catch {
     return { status: "unavailable", sources: [] };

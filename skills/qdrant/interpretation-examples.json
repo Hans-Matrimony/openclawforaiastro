@@ -54,5 +54,65 @@
   {
     "condition": "mixed",
     "text": "For mixed calculated evidence, describe one relevant supportive factor and one difficulty in plain language. Do not manufacture a favourable conclusion with effort guarantees such as result zaroor milega. A future dasha or personal effort alone does not establish improvement. Use timing only when the calculation separately selected a topic-specific window."
+  },
+  {
+    "condition": "pressure",
+    "text": "An adverse answer can be clear and caring without converting it into a positive prediction. Natural wording for calculated pressure: Filhaal is maamle mein rukawat ke sanket zyada hain; cheezein dheere aage badh sakti hain. If the user expressed frustration: Baar-baar rukawat aana thaka dene wala lag raha hai. Explain the actual obstacle next. Do not append an unsupported recovery date, promise success through effort, or repeat a generic apology. Acknowledge an emotion only when the user expressed it."
+  },
+  {
+    "condition": "weak_house",
+    "text": "House support, the house lord's condition and an aspect are different calculated factors. Weak support for a house does not itself mean its lord is debilitated, combust or retrograde. Example: Is pehlu ko chart mein kam sahara mil raha hai. Name a planet or condition only if the calculation explicitly supplies that relationship for this area. Avoid turning a house-strength score into a probability of success."
+  },
+  {
+    "condition": "weak_house",
+    "text": "A natal house-strength signal describes the birth chart and stays the same when the question changes. A later transit or dasha can change the timing interpretation, not retroactively strengthen the natal house. Natural wording when both are calculated: Janam-kundli mein is pehlu ko kam sahara hai, lekin diye gaye samay mein kuch madadgar asar bhi hain. Discuss the later interval only when the engine actually selected it for this question."
+  },
+  {
+    "condition": "weak_house",
+    "text": "Keep weak support local to the question and person. A difficult career indicator cannot establish trouble in marriage, a bad day, or a child's chart. When the user switches to a relative, use that relative's confirmed calculation. If the question is about today, use calculated current evidence rather than listing every weak natal area. A short relevant explanation is preferable to a complete chart dump."
+  },
+  {
+    "condition": "adverse_natal",
+    "text": "Debilitation, combustion and retrograde status are separate conditions, not interchangeable labels. Use exactly the condition returned by the calculation. Do not translate an adverse natal condition into Shani ki dasha buri chal rahi hai unless current-period evidence independently establishes that. Simple wording: Is grah ki janam-kundli wali sthiti is pehlu mein rukawat ka sanket deti hai. Preserve any calculated countervailing factors."
+  },
+  {
+    "condition": "adverse_natal",
+    "text": "Retrograde status alone does not establish permanent failure, a person's character or a specific event date. Explain it only within the engine's returned topic interpretation and weigh other evidence. Astronomical positions, house settings and sidereal settings belong to the calculation engine; examples must not change the ayanamsha, house system or planetary positions to obtain a preferred answer. Background on those calculation settings: Swiss Ephemeris documentation, https://www.astro.com/swisseph/swephprg.pdf . This reference supports mechanics, not event predictions."
+  },
+  {
+    "condition": "inactive_period",
+    "text": "A dasha or antardasha start/end is a period boundary, not a job joining date, wedding date, purchase date or court decision. If the engine supplies both a period table and a selected event window, quote only the selected event window for timing. Example when current activation is weak: Maujooda dasha mein is vishay ko seedha sahara kam mil raha hai. Do not promise that the next period must deliver the event."
+  },
+  {
+    "condition": "inactive_period",
+    "text": "Weak current-period activation and supportive natal factors can coexist. Explain the distinction plainly: Janam-kundli mein is pehlu ka sahara hai, lekin maujooda dasha mein uski seedhi sakriyata kam hai. This is an explanation of two supplied layers, not permission to infer a future window. When actual transit or timing data also exists, use that evidence rather than treating inactive_period as a blanket refusal."
+  },
+  {
+    "condition": "inactive_period",
+    "text": "When the user asks which year after a timing answer, keep the same subject and current calculated interval. Do not turn a later entry in a dasha table into a new forecast or move the interval merely because the question was repeated. If there is only a broad calculated interval, preserve its actual precision. An end-of-search date is a technical boundary, not a deadline for the event."
+  },
+  {
+    "condition": "mixed",
+    "text": "A balanced answer can state which side is stronger only when the calculated verdict supports that comparison. Natural wording for balanced evidence: Is maamle mein madadgar sanket bhi hain aur rukawat bhi; Guru ka sahara hai, jabki Shani ka dabav hai. This planetary example applies only if those exact relationships were calculated for the same topic. If adverse factors dominate, say that plainly without forcing a hopeful ending. Never average unrelated topics or transfer the account owner's reading to a relative."
+  },
+  {
+    "condition": "support",
+    "text": "For a selected supportive interval, lead with the answer at the precision actually calculated, then give a short relevant reason. Natural timing style: Aapki naukri ke liye diya gaya samay behtar dikh raha hai. Replace that general wording with the actual topic and engine-returned interval; do not copy a time from an example. Keep uncertainty inside natural wording such as dikh raha hai or sambhavna hai, instead of adding repetitive guarantee nahi or pakki joining date nahi bubbles."
+  },
+  {
+    "condition": "support",
+    "text": "Supportive evidence should produce a direct positive interpretation without inventing an achieved result or another person's choice. English example: The calculated factors look supportive for progress in this area. Hinglish example: Is pehlu mein aage badhne ke achhe sanket hain. Explain one actual reason if useful. For an anxious user, acknowledge their stated concern briefly; for a neutral question, answer directly. Respect requested language, script and length, and use no nickname or romantic term unless invited."
+  },
+  {
+    "condition": "no_window",
+    "text": "Distinguish no selected interval from an adverse chart, incomplete birth data and a technical tool failure. A completed timing search with no selected interval supports only this statement: Is calculation mein koi saaf samay-avdhi alag se nahi nikli. Then explain the relevant factors that were actually calculated. Do not say the engine crashed, ask for already confirmed birth details, or conclude kabhi nahi hoga from an empty selection."
+  },
+  {
+    "condition": "no_window",
+    "text": "The search horizon, examined dates and raw candidate periods are not selected event windows. Do not reuse the first/last examined year as a forecast or widen the search silently. If the engine returns a selected broad window elsewhere in the same relevant result, use it at its actual precision. A user asking for one exact date does not justify narrowing a month/year estimate or supplying a fabricated day."
+  },
+  {
+    "condition": "no_window",
+    "text": "Give a useful partial answer when timing evidence is limited. Explain the available calculated indication for the requested topic, then state the single actual timing limitation briefly. A relationship climate is not a particular person's return or unblock date; a legal-period interpretation is not a court's completion date; purchase suitability is not proof a vehicle is booked. Do not replace the whole answer with a generic refusal or repeatedly append the same warning. Ask at most one genuinely needed clarification, and respect requests for no questions."
   }
 ]

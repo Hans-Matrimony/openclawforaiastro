@@ -1,5 +1,19 @@
 # Development interpretation retrieval
 
+## Current corpus and retrieval, 1 December 2026
+
+The dev corpus now contains **29 original editorial passages**, expanded from 14. There are four passages each for supportive evidence, pressure, weak-house support, adverse natal conditions, inactive periods, mixed evidence and no selected timing window, plus one missing-data explanation. These are authored interpretation examples, not a comprehensive astrology textbook, classical quotations or independently validated predictive rules.
+
+The additions cover direct positive and difficult wording, emotion-sensitive explanations, house versus planet strength, natal versus period/transit evidence, distinct adverse conditions, dasha boundaries versus event windows, topic/person separation, ordinary follow-up continuity and partial answers when no interval was selected. Natural uncertainty stays in the main sentence instead of repetitive guarantee warnings. Emotional support follows the user's stated feeling and requested tone; examples do not establish other people's choices or legal outcomes.
+
+An audit found that a mixed six-condition calculation retrieved only support and pressure: equal cosine scores and the old four-candidate limit hid the other applicable conditions. The lookup now fetches at most 32 candidates per existing feature signature and selects at most eight passages, including each available condition before a second example of one condition. The 1.8-second shared deadline, original calculation facts, no-personal-data queries, dev-only filter and no-extra-model-call design are preserved. The seeder caps this collection at 32 examples and verifies exact payloads and unique IDs after ingestion. Updating knowledge remains an explicit operation; ordinary chat never seeds the corpus.
+
+The missing-data passage is stored guidance; failed or absent calculations do not automatically trigger successful-chart enrichment. Corpus entries cannot add missing dates, positions, a person or a new calculation capability. Unknown questions still depend on the engine's available tools.
+
+Technical background for calculation settings is the [Swiss Ephemeris programming manual](https://www.astro.com/swisseph/swephprg.pdf). This source documents astronomical interfaces and settings, not the truth of event predictions. Retrieval isolation uses [Qdrant payload filters](https://qdrant.tech/documentation/search/filtering/). No external book text was copied into the collection.
+
+The notes below describe earlier implementation and verification stages. For the current deployment and verification receipt, see the dev release record for this update.
+
 The development calculation adapter now uses the main open-calculation flow from f58da52da. It runs the existing Swiss Ephemeris calculation first, retrieves matching explanatory examples from Qdrant, then passes both to the same answer writer and factual review used by main. Ordinary conversation remains on its existing path. Production cannot enable this integration: it requires `VEDASTRO_DIRECT_ENVIRONMENT=development` and an explicitly named `dev_` collection.
 
 Configuration:
