@@ -70,7 +70,7 @@
     {
       "path": "india-places.json",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "bfcc0ecb63d46fb0f2d4d19299cb750e5c3278b98242c1dd2d0b9edc7db8c7b8"
+      "sha256": "ed6bf693aa01f4e118149750cacb5ee8c07077a56f5ea394ba7a58a7c752d252"
     },
     {
       "path": "india-places.LICENSE.txt",
