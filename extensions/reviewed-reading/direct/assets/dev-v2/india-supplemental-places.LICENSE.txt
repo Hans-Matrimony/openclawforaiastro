@@ -1,0 +1,14 @@
+Supplemental village reference, retrieved 2026-12-01.
+Coordinates and village name: OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://api.openstreetmap.org/api/0.6/node/9499278542.json
+Node version 1, timestamp 2022-02-11T21:45:31Z.
+This is a mapped village point, not a verified individual birth address.
+
+Administrative identity and Gundlavda alias: census village code 472192.
+https://www.slbcmadhyapradesh.in/frontmarquee/a02fae0d-6603-4991-b50e-7bf8d9f94f0b-URC_28082024_FINAL_FOR_UPLOAD.pdf
+Historical Shajapur district identity:
+https://censusindia.gov.in/nada/index.php/catalog/754/download/2666/DH_2011_2319_PART_A_DCHB_SHAJAPUR.pdf
+Fields: source ID, name, latitude, longitude, state, district, name aliases,
+record-specific administrative qualifiers. No nearby-city substitution.

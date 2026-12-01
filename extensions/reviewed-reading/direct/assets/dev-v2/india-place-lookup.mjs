@@ -1,10 +1,11 @@
 import places from "./india-places.json" with { type: "json" };
 import regions from "./india-regions.json" with { type: "json" };
+import supplementalPlaces from "./india-supplemental-places.json" with { type: "json" };
 
 const normalize = (text) => String(text ?? "").normalize("NFKD")
   .replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const index = new Map();
-for (const row of places) {
+for (const row of [...places, ...supplementalPlaces]) {
   for (const alias of row[6]) {
     const key = normalize(alias);
     if (!key) continue;
@@ -24,7 +25,7 @@ const stateAliases = {
 function qualifiersMatch(text, row) {
   const state = normalize(row[4]), district = normalize(row[5]);
   const abbreviations = stateAliases[state] ?? [];
-  const phrases = [state, district, ...abbreviations,
+  const phrases = [state, district, ...(row[7] ?? []), ...abbreviations,
     ...abbreviations.filter(alias => /^[a-z]{2}$/.test(alias)).map(alias => alias.split("").join(" ")),
     ...(regions.states[row[4]] ?? []), ...(regions.districts[row[4]]?.[row[5]] ?? []),
     ...regions.country]
