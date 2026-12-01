@@ -4,12 +4,12 @@
   "files": [
     {
       "path": "engine.mjs",
-      "sha256": "78c0e31504c6a2f5a6a172e61839a76ec648a4ac6f95c8d5b749834baf94632b",
+      "sha256": "f04c783e057880db946b8bedbea321d74052522bbc880458c851ce05681ef691",
       "source_revision": "fb060c30c10568ab9d954b9e990ba4696528e1a9",
       "upstream_sha256": "e3ab64bc053e6236b7da7c25bce75065aab0aac8a91da206d1a3a8430d2fee86",
       "adaptation_revision": "f9b80ebfff197c284b03a24d85106e99dd094652",
-      "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested. Added a bounded, source-attributed supplementary locality lookup and a typed unresolved-place error at the input boundary; ephemeris and natal/transit calculation bodies are unchanged.",
-      "non_instruction_lf_sha256": "193b3fcfae526a1bfb1fd66e952990ff3a8b8b2a6418e6d30209639118c9165f",
+      "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested. Added a bounded, source-attributed supplementary locality lookup and a typed unresolved-place error at the input boundary; ephemeris and natal/transit calculation bodies are unchanged. Added a source-attributed offline India populated-place reference for exact unlisted city/alias names and checked regional qualifiers; established exact cities and ephemeris calculation bodies are preserved.",
+      "non_instruction_lf_sha256": "0f5b054ae21b5a38ac0c3c1464636c4869b9cf9610849033f8881c3d30578c1a",
       "natal_core_lf_sha256": "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
       "matching_ruleset": "astrofriend-north-base-v1",
       "matching_adaptation_revision": "00091fa90bd897ce13978dd0bf809b92e7e3052d"
@@ -61,6 +61,21 @@
       "path": "city-locations.mjs",
       "source": "GeoNames CC BY 4.0 and district government geographic references; exact locality inputs only",
       "sha256": "d2b96d8f4f118f07c0d35bc854ee8ada9165d8b056ff56c3708a3bc598e1d812"
+    },
+    {
+      "path": "india-place-lookup.mjs",
+      "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
+      "sha256": "f8cab114b4c6a146c248a93b82fcbd9b59586e1480204c201fee87116f6790e5"
+    },
+    {
+      "path": "india-places.json",
+      "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
+      "sha256": "bfcc0ecb63d46fb0f2d4d19299cb750e5c3278b98242c1dd2d0b9edc7db8c7b8"
+    },
+    {
+      "path": "india-places.LICENSE.txt",
+      "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
+      "sha256": "9f582202905269a7083a308e1ce78eae0aca2dfefe00da0dd1158957666b643f"
     }
   ]
 }
