@@ -355,7 +355,7 @@ export async function openCalculationAnswer(
     });
     return {
       schema: "vedastro-direct-reply-v1",
-      reply: splitReadingBubbles(result.reply),
+      reply: splitReadingBubbles(result.reply, 25, 180),
       answer_model_calls: result.modelCalls,
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,

@@ -26,6 +26,18 @@ test("redundant timing suffix is removed without changing uncertainty or specifi
     base,
   );
   assert.equal(removeRedundantTimingDisclaimer(base + "\n\nGuarantee nahi."), base);
+  const marriage = "December 2026 se January 2027 tak ka samay anukool dikh raha hai.";
+  assert.equal(
+    removeRedundantTimingDisclaimer(
+      marriage + " Ise sambhavit samay samjhein, pakki shaadi ki tareekh nahi.",
+    ),
+    marriage,
+  );
+  const specificReturn = marriage + " Yeh aapki girlfriend ke lautne ki tareekh nahi batati.";
+  assert.equal(removeRedundantTimingDisclaimer(specificReturn), specificReturn);
+  const unsupportedCertainty =
+    "December 2026 mein shaadi hogi. Ise sambhavit samay samjhein, pakki shaadi ki tareekh nahi.";
+  assert.equal(removeRedundantTimingDisclaimer(unsupportedCertainty), unsupportedCertainty);
   assert.equal(
     removeRedundantTimingDisclaimer(
       base +
