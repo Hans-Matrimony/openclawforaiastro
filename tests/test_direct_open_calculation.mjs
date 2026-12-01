@@ -72,6 +72,39 @@ const tool = (id, name, args) => ({
   function: { name, arguments: JSON.stringify(args) },
 });
 
+void test("reviewed Roman language repairs mixed-script words without changing names or facts", async () => {
+  let drafts = 0;
+  const result = await openCalculationFlow(
+    {
+      ...value,
+      query: "Mane interview pahela ghabrahat thay chhe.",
+      language: "hinglish",
+      user_name: "નીલ",
+    },
+    {
+      execute: () => assert.fail("Emotional support needs no chart"),
+      generate: async (body) => {
+        if (body.review) {
+          return reply('{"ok":true,"issues":[],"response_language":"gujjarish"}');
+        }
+        if (++drafts === 1) {
+          return reply(
+            "નીલ, interview pahela gunchવણ ane ghabrahat thavi samajay chhe, hu tamari vaat sambhalu chhu.",
+          );
+        }
+        assert.match(body.messages.at(-1).content, /Roman-script language consistently/u);
+        return reply(
+          "નીલ, interview pahela gunchvan ane ghabrahat thavi samajay chhe, hu tamari vaat sambhalu chhu.",
+        );
+      },
+    },
+  );
+  assert.equal(drafts, 2);
+  assert.match(result.reply, /gunchvan/u);
+  assert.ok(result.reply.startsWith("નીલ"));
+  assert.equal(result.modelCalls, 4);
+});
+
 test("unlisted practical questions need no category or chart", async () => {
   let calls = 0;
   const result = await openCalculationFlow(value, {
