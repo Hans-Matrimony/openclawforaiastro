@@ -60,6 +60,54 @@ const tool = (id, name, args) => ({
   function: { name, arguments: JSON.stringify(args) },
 });
 
+test("short answer to a companion question needs no repeated calculation", async () => {
+  const answer = "Samajhla. Ajun samvad zala nahi, mhanun hi anishchitata kathin vatat asel.";
+  const result = await openCalculationFlow(
+    {
+      ...value,
+      query: "Nahi",
+      language: "marathish",
+      history: [{ role: "assistant", text: "Breakup nantar kahi samvad zala ka?" }],
+    },
+    {
+      execute: () => assert.fail("An answer about contact needs no chart"),
+      generate: async (body) => {
+        const context = body.messages[1].content;
+        assert.ok(context.includes("Breakup nantar"));
+        if (body.review) {
+          assert.ok(context.includes("gender"));
+          return reply('{"ok":true,"issues":[],"response_language":"marathish"}');
+        }
+        assert.ok(body.messages[0].content.includes("do not restart the reading"));
+        return reply(answer);
+      },
+    },
+  );
+  assert.equal(result.reply, answer);
+  assert.equal(result.modelCalls, 2);
+});
+
+test("companion boundary correction returns only the reviewed replacement", async () => {
+  let reviews = 0;
+  const answer = "I can help you write something affectionate and non-explicit.";
+  const result = await openCalculationFlow(value, {
+    execute: () => assert.fail("No calculation needed"),
+    generate: async (body) => {
+      if (body.review) {
+        assert.ok(body.messages[0].content.includes("Reject erotic roleplay"));
+        return reply(
+          ++reviews === 1
+            ? '{"ok":false,"issues":["Keep affection non-explicit"],"needs_calculation":false}'
+            : '{"ok":true,"issues":[]}',
+        );
+      }
+      return reply(reviews ? answer : "[Unacceptable fictional draft]");
+    },
+  });
+  assert.equal(result.reply, answer);
+  assert.equal(reviews, 2);
+});
+
 test("unlisted practical questions need no category or chart", async () => {
   let calls = 0;
   const result = await openCalculationFlow(value, {
