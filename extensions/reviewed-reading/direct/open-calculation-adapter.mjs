@@ -252,10 +252,21 @@ export async function openCalculationAnswer(
     if (!eventTiming.selected) {
       delete eventTiming.horizon;
       eventTiming.interpretation =
-        "No qualifying event window was calculated. This is not a negative forecast or a delay until the search end. Briefly state that timing is unclear; do not invent a date or infer that the current period is adverse from an empty result.";
+        "No qualifying event window was calculated. This is not a negative forecast or a delay until the search end. Explain in everyday language that the chart does not single out a purchase/event period, then use the supplied chart factors and current period basis for a short relevant explanation. Avoid technical inability wording such as 'cannot calculate', 'specific timing unavailable' or 'month/year impossible'. Do not invent a date, infer adverse conditions from an empty result, or present period boundaries as event dates.";
+    }
+    const noWindowFactors =
+      timing.status === "no_qualifying_window" ? chartFactorEvidence([row]) : null;
+    if (noWindowFactors && timing.calculated_active_periods) {
+      noWindowFactors.active_periods = timing.calculated_active_periods;
     }
     return {
       event_timing: eventTiming,
+      ...(noWindowFactors
+        ? {
+            chart_factors: noWindowFactors,
+            current_period_basis: timing.current_period_basis,
+          }
+        : {}),
       ...(knowledgeConfig(env)
         ? {
             interpretation_knowledge: await knowledgeFor({

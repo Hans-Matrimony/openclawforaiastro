@@ -153,6 +153,12 @@ test("car argument errors are retryable and corrected purchase reaches the real 
           if (!evidence.event_timing.selected) {
             assert.equal(evidence.event_timing.horizon, undefined);
             assert.match(evidence.event_timing.interpretation, /not a negative forecast/);
+            assert.equal(evidence.chart_factors.chart_type, "Rasi/D1");
+            assert.equal(evidence.chart_factors.planets.length, 9);
+            assert.ok(evidence.chart_factors.active_periods.major.lord);
+            assert.ok(evidence.current_period_basis.major);
+            assert.ok(evidence.current_period_basis.minor);
+            assert.match(evidence.event_timing.interpretation, /period boundaries as event dates/);
           }
           assert.ok(
             !["unsupported_topic", "unsupported_event"].includes(evidence.event_timing.status),
