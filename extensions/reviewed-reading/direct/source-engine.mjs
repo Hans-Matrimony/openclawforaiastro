@@ -1,21 +1,49 @@
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
 export function sourceDate(value) {
   const text = String(value ?? "").trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+  const dmy = /^(\d{1,2})([/. -])(\d{1,2})\2(\d{4})$/.exec(text);
+  const compact = /^(\d{2})(\d{2})(\d{4})$/.exec(text);
   // WhatsApp stores user-authored month names verbatim. Normalize only an
   // explicit complete date; Date.parse would guess locale/roll invalid days.
-  const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
-  const monthNumber = name => {
-    const token = String(name).toLowerCase().replace(/\.$/, '');
-    return months.findIndex(month => token === month || token === month.slice(0,3) || (month === 'september' && token === 'sept')) + 1;
+  const months = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+  ];
+  const monthNumber = (name) => {
+    const token = String(name).toLowerCase().replace(/\.$/, "");
+    return (
+      months.findIndex(
+        (month) =>
+          token === month ||
+          token === month.slice(0, 3) ||
+          (month === "september" && token === "sept"),
+      ) + 1
+    );
   };
   const namedDmy = /^(\d{1,2})(?:st|nd|rd|th)?[\s/-]+([a-z]+\.?)[\s,/-]+(\d{4})$/i.exec(text);
   const namedMdy = /^([a-z]+\.?)\s+(\d{1,2})(?:st|nd|rd|th)?[\s,]+(\d{4})$/i.exec(text);
-  const parts = iso ? [+iso[1], +iso[2], +iso[3]]
-    : dmy ? [+dmy[3], +dmy[2], +dmy[1]]
-    : namedDmy ? [+namedDmy[3], monthNumber(namedDmy[2]), +namedDmy[1]]
-    : namedMdy ? [+namedMdy[3], monthNumber(namedMdy[1]), +namedMdy[2]] : [];
+  const parts = iso
+    ? [+iso[1], +iso[2], +iso[3]]
+    : dmy
+      ? [+dmy[4], +dmy[3], +dmy[1]]
+      : compact
+        ? [+compact[3], +compact[2], +compact[1]]
+        : namedDmy
+          ? [+namedDmy[3], monthNumber(namedDmy[2]), +namedDmy[1]]
+          : namedMdy
+            ? [+namedMdy[3], monthNumber(namedMdy[1]), +namedMdy[2]]
+            : [];
   const [year, month, day] = parts;
   const date = new Date(Date.UTC(year, month - 1, day));
   if (
@@ -28,7 +56,7 @@ export function sourceDate(value) {
   return `${day}/${month}/${year}`;
 }
 
-function sourceTime(value) {
+export function sourceTime(value) {
   const match = /^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i.exec(String(value ?? "").trim());
   if (!match) {
     throw new Error("Invalid birth time");
@@ -97,7 +125,8 @@ export async function sourceReading(
         ? sourceStyle
         : "Use verdict_signals and the calculated chart to explain this question's positive, negative or mixed indication. For timing, consider upcoming_antardashas and next_mahadasha; do not default to the current antardasha end year or reuse another topic's date. These are period boundaries, not guaranteed event dates or automatically favorable windows. Name a month-year window only when the chart supports its relevance to this topic; explain the specific supporting reason. Do not invent missing dates or a favorable period. Follow the existing two-part reading format and display terminology rules. Reuse this tool result for the same birth inputs in this turn; call another tool only for genuinely missing evidence. Do not generate the companion follow-up here.";
       data.evidence_scope = {
-        coverage: "Selected factors are not an exhaustive assessment: do not claim an only supportive factor. Natal placement does not mean a planet enters that house once during its antardasha. Use complete plain-language sentences; preserve the supported period and mixed/negative conditions.",
+        coverage:
+          "Selected factors are not an exhaustive assessment: do not claim an only supportive factor. Natal placement does not mean a planet enters that house once during its antardasha. Use complete plain-language sentences; preserve the supported period and mixed/negative conditions.",
         placements:
           "birth_chart contains natal placements only; current house transits require get_current_transits",
         timing:

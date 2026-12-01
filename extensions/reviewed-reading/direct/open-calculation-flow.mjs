@@ -1,3 +1,4 @@
+import { conversationRepairInstruction } from "./companion-style.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { automaticLanguageInstruction } from "./response-language.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
@@ -68,7 +69,7 @@ const birthFieldsSchema = {
       },
     ]),
   ),
-  required: ["date", "time", "place"],
+  required: [],
   additionalProperties: false,
 };
 export const openCalculationTools = SOURCE_TOOLS.filter((t) =>
@@ -190,7 +191,12 @@ export async function openCalculationFlow(
   const messages = [
     {
       role: "system",
-      content: instruction + personaInstruction(value) + automaticLanguageInstruction,
+      content:
+        instruction +
+        "\nIf a stored self birth field is invalid but the same user already supplied its complete correction in user-authored history, use birth_fields for ONLY that field, copying the exact source substring and index. Never infer a two-digit year's century. All three birth_fields are required for another person. An invalid self field does not make the other saved fields missing. Never mix people or change a valid self profile from a relative's details.\n" +
+        personaInstruction(value) +
+        conversationRepairInstruction +
+        automaticLanguageInstruction,
     },
     { role: "user", content: JSON.stringify(envelope) },
   ];
@@ -199,7 +205,8 @@ export async function openCalculationFlow(
     names = new Set(openCalculationTools.map((t) => t.function.name));
   let modelCalls = 0,
     toolCalls = 0,
-    repairs = 0;
+    repairs = 0,
+    requireCalculation = false;
   const call = async (body) => {
     signal?.throwIfAborted();
     if (++modelCalls > 8) {
@@ -208,7 +215,12 @@ export async function openCalculationFlow(
     return generate(body);
   };
   while (modelCalls < 7) {
-    const response = await call({ messages, tools: openCalculationTools, tool_choice: "auto" });
+    const response = await call({
+      messages,
+      tools: openCalculationTools,
+      tool_choice: requireCalculation ? "required" : "auto",
+    });
+    requireCalculation = false;
     if (response.finish_reason !== "stop" && response.finish_reason !== "tool_calls") {
       throw Error("Incomplete open calculation response");
     }
@@ -242,11 +254,14 @@ export async function openCalculationFlow(
         } catch (error) {
           signal?.throwIfAborted();
           result = {
-            status: "unavailable",
+            status: error.code === "birthplace_unresolved" ? "needs_birth_details" : "unavailable",
+            ...(error.code === "birthplace_unresolved" ? { fields: ["place"] } : {}),
             reason:
-              error.code === "birth_details_required"
-                ? "Confirmed birth details are missing for the requested person."
-                : "The requested calculation failed; no event or chart fact is established.",
+              error.code === "birthplace_unresolved"
+                ? "The supplied birthplace could not be resolved. Ask only for its city and state/country; keep the existing date, time and pending question. Do not claim the date or time are missing."
+                : error.code === "birth_details_required"
+                  ? "Confirmed birth details are missing for the requested person."
+                  : "The requested calculation failed; no event or chart fact is established.",
           };
         }
         evidence.push({ name: tool.function.name, result });
@@ -267,7 +282,7 @@ export async function openCalculationFlow(
         {
           role: "system",
           content:
-            'Review factual grounding and whether the reply answers the latest question using its actual context. Return JSON {"ok":true,"issues":[]}. Reject invented chart facts/dates, wrong person, mislabeled D1/divisional data, lost timing bounds, unsupported save claims, wrong language or ignored parts. Infer response language from the latest meaningful user message; the supplied language hint applies only to neutral fragments, not complete English or regional-language sentences. Month/year summaries of calculated start and end dates are acceptable estimates; exact days are not supported event precision. General relationship periods do not establish a specific partner reconnecting, and cannot be called reunion windows. General conversation needs no calculation. A personal chart claim requires relevant successful tool evidence. Explaining an earlier answer may reference it explicitly as a previous statement, without claiming it is newly verified. Do not reject optional wording preferences or demand a prediction where the tool supplied none. No extra questions or ritual advice are mandatory.',
+            'Review factual grounding and whether the reply answers the latest question using its actual context. Return JSON {"ok":true,"issues":[],"needs_calculation":false,"outcome":"answered"}. outcome is answered, needs_details, or calculation_unavailable. Reject invented chart facts/dates, wrong person, mislabeled D1/divisional data, lost timing bounds, unsupported save claims, wrong language or ignored parts. A personal astrology request with usable birth details must attempt the relevant calculation: if it skipped this, set ok false and needs_calculation true. A claim that calculation is not loading or unavailable requires an actual failed tool result; do not accept an unattempted calculation as an outage. A needs_birth_details result requires only its listed fields, never the whole form or fields already supplied. A tool failure is calculation_unavailable, not an answered reading; a genuine clarification is needs_details. General conversation needs no calculation. Follow-ups must use details already present, including stated times; reject redundant questions and repeated apology/promise loops that do not address the latest request. Infer response language from the latest meaningful user message; the supplied language hint applies only to neutral fragments, not complete English or regional-language sentences. Month/year summaries of calculated start and end dates are acceptable estimates; exact days are not supported event precision. General relationship periods do not establish a specific partner reconnecting, and cannot be called reunion windows. A personal chart claim requires relevant successful tool evidence. Explaining an earlier answer may reference it explicitly as a previous statement, without claiming it is newly verified. Do not reject optional wording preferences or demand a prediction where the tool supplied none. No extra questions or ritual advice are mandatory.',
         },
         { role: "user", content: redact(JSON.stringify({ context: envelope, evidence, reply })) },
       ],
@@ -278,27 +293,57 @@ export async function openCalculationFlow(
       throw Error("Incomplete open calculation review");
     }
     const review = JSON.parse(reviewed.message?.content ?? "{}");
-    if (review.ok === true && Array.isArray(review.issues) && review.issues.length === 0) {
+    const unattemptedFailure =
+      evidence.length === 0 &&
+      /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart/iu.test(
+        reply,
+      );
+    if (
+      review.ok === true &&
+      review.needs_calculation !== true &&
+      !unattemptedFailure &&
+      Array.isArray(review.issues) &&
+      review.issues.length === 0
+    ) {
+      const successful = evidence.filter(
+        (e) =>
+          !["unavailable", "needs_birth_details", "confirmation_required"].includes(
+            e.result?.status,
+          ),
+      );
+      const outcome =
+        evidence.length && !successful.length
+          ? evidence.some((e) =>
+              ["needs_birth_details", "confirmation_required"].includes(e.result?.status),
+            )
+            ? "needs_details"
+            : "calculation_unavailable"
+          : ["answered", "needs_details", "calculation_unavailable"].includes(review.outcome)
+            ? review.outcome
+            : "answered";
       return {
         reply,
         modelCalls,
-        tools: [
-          ...new Set(
-            evidence.filter((e) => e.result?.status !== "unavailable").map((e) => bare(e.name)),
-          ),
-        ],
+        outcome,
+        tools: [...new Set(successful.map((e) => bare(e.name)))],
         evidence,
       };
     }
     if (repairs++ >= 1 || !Array.isArray(review.issues)) {
       throw Error("Open calculation factual review failed");
     }
+    requireCalculation = review.needs_calculation === true || unattemptedFailure;
     messages.push(
       { role: "assistant", content: reply },
       {
         role: "user",
         content: JSON.stringify({
-          correction_required: review.issues,
+          correction_required: unattemptedFailure
+            ? [
+                ...review.issues,
+                "No calculation has been attempted. Call the relevant tool before claiming a calculation failure.",
+              ]
+            : review.issues,
           instruction:
             "Replace the unseen draft with a complete standalone answer to every part of the latest question. Do not mention the review, repair, or apologize for a draft the user never saw. Retain supported chart factors and correct only the identified errors.",
         }),

@@ -1,0 +1,29 @@
+// City/locality reference points, not guessed nearby-city substitutions.
+// GeoNames (CC BY 4.0): https://www.geonames.org/1270239/hassan.html
+// https://www.geonames.org/1279017/aligarh.html
+// Sagar city centre: https://sagar.nic.in/en/tourist-place/sagarlake/
+// Andheri West tahsil reference: https://mumbaisuburban.gov.in/en/32227-2/
+const locations = [
+  { name: "Hassan", latitude: 13.00715, longitude: 76.0962, regions: ["Karnataka"] },
+  { name: "Aligarh", latitude: 27.88145, longitude: 78.07464, regions: ["Uttar Pradesh", "UP"] },
+  { name: "Sagar", latitude: 23 + 50 / 60, longitude: 78.75, regions: ["Madhya Pradesh", "MP"], qualified: true },
+  { name: "Andheri West", latitude: 19.1245671658262, longitude: 72.8399989223332, regions: ["Maharashtra", "Mumbai", "Mumbai Maharashtra"] },
+];
+
+export function supplementalLocation(value) {
+  // Older extraction stored a labelled birth-place sentence, including the
+  // name suffix. Strip only that closed wrapper; never select a city from
+  // arbitrary prose or silently modify the saved profile itself.
+  const text = String(value ?? "").trim().replace(/\s+/gu, " ")
+    .replace(/^(?:place\s*of\s*birth|off\s*birth|birth\s*place)\s*(?:is|hai|:)\s*/iu, "")
+    .replace(/\s+naam\s+hai\s+[\p{L}\p{M} .'’-]+$/iu, "");
+  const lower = text.toLowerCase();
+  const row = locations.find(loc => lower === loc.name.toLowerCase() || lower.startsWith(loc.name.toLowerCase() + ",") || lower.startsWith(loc.name.toLowerCase() + " "));
+  if (!row) return undefined; // Existing cities retain their calculation path.
+  const remainder = text.slice(row.name.length).replace(/^\s*,?\s*/u, "");
+  const parts = remainder ? remainder.split(",").map(p => p.trim().toLowerCase()) : [];
+  const allowed = [...row.regions, "India", "IN"].map(p => p.toLowerCase());
+  if (parts.length > 3 || parts.some(p => !allowed.includes(p)) ||
+      (row.qualified && !parts.some(p => row.regions.some(r => r.toLowerCase() === p)))) return null;
+  return { name: row.name, latitude: row.latitude, longitude: row.longitude, tzOffset: "+05:30" };
+}

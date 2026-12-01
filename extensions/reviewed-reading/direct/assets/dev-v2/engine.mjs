@@ -4,6 +4,7 @@
 import sweph from "sweph";
 import { gunaMilan } from "./guna-milan.mjs";
 import { matchingBirth } from "./matching-birth.mjs";
+import { supplementalLocation } from "./city-locations.mjs";
 
 const C = sweph.constants;
 sweph.set_sid_mode(C.SE_SIDM_LAHIRI, 0, 0);
@@ -301,6 +302,8 @@ const CITIES = [
 ];
 
 export function geocode(name) {
+  const supplemental = supplementalLocation(name);
+  if (supplemental !== undefined) return supplemental;
   const q = String(name || "").trim().toLowerCase();
   if (!q) return null;
   const exact = CITIES.find(c => c[0].toLowerCase() === q);
@@ -312,7 +315,7 @@ export function geocode(name) {
 
 function parseBirth(dateStr, timeStr, locationName) {
   const loc = geocode(locationName);
-  if (!loc) throw new Error("Location not found in city database: " + locationName + " — ask user for nearest big city");
+  if (!loc) throw Object.assign(new Error("Birthplace could not be resolved"), {code: "birthplace_unresolved"});
   const m = String(dateStr).match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
   const t = String(timeStr).match(/(\d{1,2}):(\d{2})/);
   if (!m || !t) throw new Error("Bad date/time format (need DD/MM/YYYY and HH:MM)");

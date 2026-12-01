@@ -6,6 +6,7 @@ import { matchingFormText } from "./matching-text.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
+import { sourceDate, sourceTime } from "./source-engine.mjs";
 import { createTools } from "./tools.mjs";
 
 export async function openCalculationWithMemory(value, options) {
@@ -123,9 +124,13 @@ export async function openCalculationAnswer(
       }
       proof = matchingFormText(proof);
     }
-    if (subject === "other" && args.birth_fields !== undefined) {
+    const copiedFields = {};
+    if (["self", "other"].includes(subject) && args.birth_fields !== undefined) {
       const fields = ["date", "time", "place"].map((field) => {
         const selected = args.birth_fields?.[field];
+        if (subject === "self" && selected === undefined) {
+          return null;
+        }
         const source =
           selected?.message_index === -1 ||
           selected?.message_index === (value.history ?? []).slice(-20).length
@@ -147,15 +152,47 @@ export async function openCalculationAnswer(
             code: "birth_details_required",
           });
         }
+        copiedFields[field === "place" ? "location_name" : field] = selected.text.trim();
         return selected.text.trim();
       });
-      proof = matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`);
+      if (subject === "other") {
+        proof = matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`);
+      }
     }
-    const birth = subject === "other" ? confirmedFormBirth(proof) : value.birth;
+    // This only repairs unusable saved values from source-backed dialogue; the
+    // canonical app profile is never changed by the calculation endpoint.
+    if (subject === "self" && birthKey(value.birth) && Object.keys(copiedFields).length) {
+      return {
+        status: "confirmation_required",
+        reason:
+          "The saved self profile is valid. Birth changes must use the app's confirmed profile update, not a relative's or unconfirmed values.",
+      };
+    }
+    const birth =
+      subject === "other" ? confirmedFormBirth(proof) : { ...value.birth, ...copiedFields };
     if (subject && !birthKey(birth)) {
-      throw Object.assign(Error("Confirmed birth details required"), {
-        code: "birth_details_required",
-      });
+      const fields = [];
+      try {
+        sourceDate(birth?.date);
+      } catch {
+        fields.push("date");
+      }
+      try {
+        sourceTime(birth?.time);
+      } catch {
+        fields.push("time");
+      }
+      if (!birth?.location_name?.trim() || birth.location_name.toLowerCase() === "unknown") {
+        fields.push("place");
+      }
+      return {
+        status: "needs_birth_details",
+        fields,
+        reason:
+          "Only these missing or invalid birth fields need clarification: " +
+          fields.join(", ") +
+          ". A date needs a complete four-digit year; never guess its century. If the same user already supplied its full correction in user-authored history, retry using birth_fields for that field and source index. Otherwise ask only for that field. Keep the other supplied fields and the pending question. Do not restart the form.",
+      };
     }
     const key = JSON.stringify([subject ?? "matching", birth, proof]);
     if (!toolRunners.has(key)) {
@@ -295,6 +332,7 @@ export async function openCalculationAnswer(
       answer_usage: usage,
       answer_validation: ["open_calculation_evidence_reviewed"],
       answer_response_flow: "open_calculation",
+      answer_outcome: result.outcome,
     };
   } catch (error) {
     error.code = "open_calculation_failed";

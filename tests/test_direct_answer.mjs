@@ -64,7 +64,7 @@ void test("asset provenance records the matching adaptation and preserves the na
     fs.readFileSync(new URL("provenance.json", assets), "utf8").replace(/^\uFEFF/, ""),
   );
   assert.equal(provenance.source_revision, "c7d63bb92bfb35bf11a8a4748b40a9afd22cc742");
-  assert.equal(provenance.files.length, 9);
+  assert.equal(provenance.files.length, 10);
   assert.equal(
     provenance.files.find((file) => file.path === "engine.mjs").source_revision,
     "fb060c30c10568ab9d954b9e990ba4696528e1a9",
@@ -83,6 +83,9 @@ void test("asset provenance records the matching adaptation and preserves the na
     .split("export function get_match_report")[0]
     .replace('import { gunaMilan } from "./guna-milan.mjs";\n', "")
     .replace('import { matchingBirth } from "./matching-birth.mjs";\n', "")
+    .replace('import { supplementalLocation } from "./city-locations.mjs";\n', "")
+    .replace('  const supplemental = supplementalLocation(name);\n  if (supplemental !== undefined) return supplemental;\n', "")
+    .replace('if (!loc) throw Object.assign(new Error("Birthplace could not be resolved"), {code: "birthplace_unresolved"});', 'if (!loc) throw new Error("Location not found in city database: " + locationName + " — ask user for nearest big city");')
     .replace("function runChart(dateStr, timeStr, locationName, checkedBirth) {", "function runChart(dateStr, timeStr, locationName) {")
     .replace("const { utc, loc } = checkedBirth || parseBirth(dateStr, timeStr, locationName);", "const { utc, loc } = parseBirth(dateStr, timeStr, locationName);");
   assert.equal(createHash("sha256").update(preservedNatalCore).digest("hex"),
@@ -433,7 +436,10 @@ void test('HTTP delivery preserves reviewed pilot wording and retains legacy for
     const response={setHeader(){},writeHead(status){this.status=status;},end(body){this.body=JSON.parse(body);}};
     await handler(request,response);
     assert.equal(response.status,200);
-    if(preserve)assert.equal(response.body.reply,expected);
-    else assert.doesNotMatch(response.body.reply,/retrograde/u);
+    if (preserve) {
+      assert.equal(response.body.reply, expected);
+    } else {
+      assert.doesNotMatch(response.body.reply, /retrograde/u);
+    }
   }
 });

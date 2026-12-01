@@ -63,6 +63,10 @@ fs.writeFileSync(
  if (address.startsWith('https://memory.invalid/')) return new Response(JSON.stringify({memories:[]}));
  if (address === 'https://openrouter.ai/api/v1/chat/completions') {
   const body = JSON.parse(options.body);
+  if (body.messages.some(m => m.role === 'system' && m.content.startsWith('Translate only'))) {
+   if (body.tools || body.messages.length !== 2) throw new Error('Language rewrite entered an agent/tool flow');
+   return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({reply:'The completed answer.'})}}]});
+  }
   if (body.messages.some(m => m.role === 'system' && m.content.startsWith('Extract profile updates,'))) {
    if (body.tools || body.user || body.messages.some(m => m.content.includes('919000000001'))) throw new Error('Profile extraction leaked tools or identity');
    return Response.json({choices:[{finish_reason:'stop',message:{content:JSON.stringify({intent:'other',reading_requested:false,profiles:[],uncertain:[]})}}]});
@@ -196,6 +200,26 @@ try {
   const profileResponse = await postProfile(profilePayload);
   assert.equal(profileResponse.status, 200, "Packaged profile route failed: " + logs.slice(-4000));
   assert.equal((await profileResponse.json()).schema, "profile-extraction-v1");
+  const postRewrite = (body, token = "synthetic-release-token") =>
+    fetch(`http://127.0.0.1:${port}/astrofriend/reply-language-repair`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: "Bearer " + token } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000),
+    });
+  const rewritePayload = {
+    user_id: "synthetic-release",
+    draft: "The completed answer.",
+    language: "english",
+  };
+  assert.equal((await postRewrite(rewritePayload, "")).status, 401);
+  assert.equal((await postRewrite({ ...rewritePayload, user_id: "not-in-pilot" })).status, 400);
+  const rewritten = await postRewrite(rewritePayload);
+  assert.equal(rewritten.status, 200, "Packaged rewrite route failed: " + logs.slice(-4000));
+  assert.equal((await rewritten.json()).schema, "reply-language-repair-v1");
   if (process.env.PWA_DIRECT_ADAPTER) {
     execFileSync(
       "python3",
