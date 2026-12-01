@@ -9,6 +9,16 @@ const chartNames = new Set([
   "get_horary_prediction",
 ]);
 const bare = (name) => name.replace(/^mcp__VedAstro__/u, "");
+export function plainChatFormatting(reply) {
+  // App bubbles display plain text. Preserve code, URLs, powers and globs while
+  // removing balanced Markdown emphasis that would otherwise appear literally.
+  return reply
+    .split(/(```[\s\S]*?```|`[^`\n]*`|https?:\/\/[^\s]+)/gu)
+    .map((part, index) =>
+      index % 2 ? part : part.replace(/\*\*([\p{L}\p{N}][^*\n]*?)\*\*/gu, "$1"),
+    )
+    .join("");
+}
 export function removeRedundantTimingDisclaimer(reply) {
   if (
     typeof reply !== "string" ||
@@ -265,7 +275,8 @@ export async function openCalculationFlow(
       }
       continue;
     }
-    const reply = removeRedundantTimingDisclaimer(message?.content?.trim());
+    const draft = message?.content?.trim();
+    const reply = draft ? removeRedundantTimingDisclaimer(plainChatFormatting(draft)) : draft;
     if (!reply) {
       throw Error("Empty open calculation answer");
     }

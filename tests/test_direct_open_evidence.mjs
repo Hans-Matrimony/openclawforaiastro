@@ -1,7 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openCalculationFlow } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
+import {
+  openCalculationFlow,
+  plainChatFormatting,
+} from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
 const response = (content) => ({ finish_reason: "stop", message: { content } });
+
+test("plain chat removes emphasis while preserving dates, scripts and literal syntax", () => {
+  assert.equal(
+    plainChatFormatting("Shaadi ke liye **November 2027 se February 2028** behtar hai."),
+    "Shaadi ke liye November 2027 se February 2028 behtar hai.",
+  );
+  assert.equal(plainChatFormatting("**आपकी बात समझ रही हूँ।**"), "आपकी बात समझ रही हूँ।");
+  for (const text of [
+    "2 ** 3 = 8",
+    "Use **/file/*.js",
+    "`**literal**`",
+    "```js\nconst s = '**literal**';\n```",
+    "https://example.invalid/**path**",
+    "**unfinished",
+  ]) {
+    assert.equal(plainChatFormatting(text), text);
+  }
+});
 test("factual review rejects missing personal evidence and receives the repair", async () => {
   let generations = 0,
     reviews = 0;
