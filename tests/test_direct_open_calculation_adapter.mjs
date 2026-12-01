@@ -50,7 +50,9 @@ for (const truncated of [false, true]) {
       fetchImpl: async (_url, options) => {
         const body = JSON.parse(options.body);
         calls++;
-        if (!body.response_format) return response(choice("Start with a short workshop outline."));
+        if (!body.response_format) {
+          return response(choice("Start with a short workshop outline."));
+        }
         assert.equal(body.max_tokens, 2000);
         return response({
           ...choice('{"ok":true,"issues":[]}'),
@@ -58,8 +60,11 @@ for (const truncated of [false, true]) {
         });
       },
     });
-    if (truncated) await assert.rejects(run, /Incomplete open calculation review/);
-    else assert.match((await run).reply, /workshop/);
+    if (truncated) {
+      await assert.rejects(run, /Incomplete open calculation review/);
+    } else {
+      assert.match((await run).reply, /workshop/);
+    }
     assert.equal(calls, 2);
   });
 }
@@ -578,41 +583,135 @@ for (const mode of ["app", "web", "whatsapp", "invented", "assistant"]) {
 }
 for (const outage of [false, true]) {
   test(`main calculation flow retrieves dev examples before writing and review; outage=${outage}`, async () => {
-    let calls=0, retrievals=0;
-    const devEnv={...env,ASTROFRIEND_DIRECT_MODE:undefined,ASTROFRIEND_DIRECT_ENVIRONMENT:undefined,
-      VEDASTRO_DIRECT_ENVIRONMENT:'development',ASTROFRIEND_DEV_INTERPRETATION_RAG:'1',
-      ASTROFRIEND_DEV_INTERPRETATION_COLLECTION:'dev_interpretation_examples_v1',
-      QDRANT_URL:'https://qdrant.invalid',QDRANT_API_KEY:'test'};
-    const result=await openCalculationAnswer({...value,query:'What are the strengths and difficulties in my career?'},{
-      env:devEnv,
-      makeTools:options=>createTools({...options,reading:async(name,args)=>sourceReading(name,args,null,{rawSource:true})}),
-      fetchImpl:async(url,options)=>{
-        const body=JSON.parse(options.body);
-        if(String(url).startsWith('https://qdrant.invalid/')){
-          retrievals++;
-          assert.ok(!options.body.includes(birth.date));
-          if(outage)return new Response('{}',{status:503});
-          const condition=body.filter.must.find(x=>x.key==='condition').match.any[0];
-          return new Response(JSON.stringify({result:[{id:'example',payload:{
-            version:'interpretation-examples-v1',environment:'development',condition,
-            kind:'authored_interpretation_example',text:'Mixed factors require a balanced explanation.',source:'Authored test example'
-          }}]}));
-        }
-        calls++;
-        if(calls===1)return response(selected('self'));
-        if(!body.response_format){
-          const evidence=JSON.parse(body.messages.at(-1).content);
-          assert.ok(evidence.chart_factors);
-          assert.equal(evidence.interpretation_knowledge.status,outage?'unavailable':'available');
-          assert.ok(retrievals>0);
-        } else {
-          const packet=JSON.parse(body.messages[1].content);
-          assert.equal(packet.evidence[0].result.interpretation_knowledge.status,outage?'unavailable':'available');
-        }
-        return response(choice(body.response_format?'{"ok":true,"issues":[]}':'The calculated factors are mixed.'));
-      }
-    });
-    assert.equal(result.reply,'The calculated factors are mixed.');
-    assert.equal(calls,3,'retrieval adds no separate model rewrite');
+    let calls = 0,
+      retrievals = 0;
+    const devEnv = {
+      ...env,
+      ASTROFRIEND_DIRECT_MODE: undefined,
+      ASTROFRIEND_DIRECT_ENVIRONMENT: undefined,
+      VEDASTRO_DIRECT_ENVIRONMENT: "development",
+      ASTROFRIEND_DEV_INTERPRETATION_RAG: "1",
+      ASTROFRIEND_DEV_INTERPRETATION_COLLECTION: "dev_interpretation_examples_v1",
+      QDRANT_URL: "https://qdrant.invalid",
+      QDRANT_API_KEY: "test",
+    };
+    const result = await openCalculationAnswer(
+      { ...value, query: "What are the strengths and difficulties in my career?" },
+      {
+        env: devEnv,
+        makeTools: (options) =>
+          createTools({
+            ...options,
+            reading: async (name, args) => sourceReading(name, args, null, { rawSource: true }),
+          }),
+        fetchImpl: async (url, options) => {
+          const body = JSON.parse(options.body);
+          if (String(url).startsWith("https://qdrant.invalid/")) {
+            retrievals++;
+            assert.ok(!options.body.includes(birth.date));
+            if (outage) {
+              return new Response("{}", { status: 503 });
+            }
+            const condition = body.filter.must.find((x) => x.key === "condition").match.any[0];
+            return new Response(
+              JSON.stringify({
+                result: [
+                  {
+                    id: "example",
+                    payload: {
+                      version: "interpretation-examples-v1",
+                      environment: "development",
+                      condition,
+                      kind: "authored_interpretation_example",
+                      text: "Mixed factors require a balanced explanation.",
+                      source: "Authored test example",
+                    },
+                  },
+                ],
+              }),
+            );
+          }
+          calls++;
+          if (calls === 1) {
+            return response(selected("self"));
+          }
+          if (!body.response_format) {
+            const evidence = JSON.parse(body.messages.at(-1).content);
+            assert.ok(evidence.chart_factors);
+            assert.equal(
+              evidence.interpretation_knowledge.status,
+              outage ? "unavailable" : "available",
+            );
+            assert.ok(retrievals > 0);
+          } else {
+            const packet = JSON.parse(body.messages[1].content);
+            assert.equal(
+              packet.evidence[0].result.interpretation_knowledge.status,
+              outage ? "unavailable" : "available",
+            );
+          }
+          return response(
+            choice(
+              body.response_format
+                ? '{"ok":true,"issues":[]}'
+                : "The calculated factors are mixed.",
+            ),
+          );
+        },
+      },
+    );
+    assert.equal(result.reply, "The calculated factors are mixed.");
+    assert.equal(calls, 3, "retrieval adds no separate model rewrite");
   });
 }
+
+test("repeated chart evidence reuses dev examples only within the current answer", async () => {
+  let retrievals = 0;
+  const devEnv = {
+    ...env,
+    VEDASTRO_DIRECT_ENVIRONMENT: "development",
+    ASTROFRIEND_DEV_INTERPRETATION_RAG: "1",
+    ASTROFRIEND_DEV_INTERPRETATION_COLLECTION: "dev_interpretation_examples_v1",
+    QDRANT_URL: "https://qdrant.invalid",
+    QDRANT_API_KEY: "test",
+  };
+  const run = async () => {
+    let calls = 0,
+      firstRetrievals = 0;
+    return openCalculationAnswer(
+      { ...value, query: "Explain my chart and period schedule." },
+      {
+        env: devEnv,
+        makeTools: (options) =>
+          createTools({
+            ...options,
+            reading: async (name, args) => sourceReading(name, args, null, { rawSource: true }),
+          }),
+        fetchImpl: async (url, options) => {
+          const body = JSON.parse(options.body);
+          if (String(url).startsWith("https://qdrant.invalid/")) {
+            retrievals++;
+            return new Response(JSON.stringify({ result: [] }));
+          }
+          calls++;
+          if (calls === 1) {
+            return response(selected("self"));
+          }
+          if (calls === 2) {
+            firstRetrievals = retrievals;
+            assert.ok(firstRetrievals > 0);
+            return response(selected("self", { include_dasha_schedule: true }));
+          }
+          assert.equal(retrievals, firstRetrievals, "second tool request should reuse examples");
+          return response(
+            choice(body.response_format ? '{"ok":true,"issues":[]}' : "Here is the explanation."),
+          );
+        },
+      },
+    );
+  };
+  await run();
+  const firstTurn = retrievals;
+  await run();
+  assert.equal(retrievals, firstTurn * 2, "a later answer gets a fresh retrieval");
+});

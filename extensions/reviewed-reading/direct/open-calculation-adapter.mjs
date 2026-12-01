@@ -7,7 +7,11 @@ import { openCalculationFlow } from "./open-calculation-flow.mjs";
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { createTools } from "./tools.mjs";
-import { interpretationKnowledge, knowledgeConfig } from "./interpretation-knowledge.mjs";
+import {
+  interpretationFeatures,
+  interpretationKnowledge,
+  knowledgeConfig,
+} from "./interpretation-knowledge.mjs";
 
 export async function openCalculationWithMemory(value, options) {
   const { env, makeMemory, fetchImpl, signal } = options;
@@ -55,7 +59,17 @@ export async function openCalculationAnswer(
   } = {},
 ) {
   const usage = [],
-    toolRunners = new Map();
+    toolRunners = new Map(),
+    knowledgeCache = new Map();
+  // Only editorial examples are reused, within this answer. Calculations and
+  // each area's applicability remain separate from the retrieval cache.
+  const knowledgeFor = (row) => {
+    const key = JSON.stringify(interpretationFeatures(row));
+    if (!knowledgeCache.has(key)) {
+      knowledgeCache.set(key, interpretationKnowledge(row, { env, fetchImpl, signal }));
+    }
+    return knowledgeCache.get(key);
+  };
   const model =
     env.ASTROFRIEND_READING_WRITER_MODEL ||
     env.ASTROFRIEND_CONVERSATION_MODEL ||
@@ -196,9 +210,11 @@ export async function openCalculationAnswer(
       return {
         subject,
         chart_factors: factors,
-        ...(knowledgeConfig(env) ? {
-          interpretation_knowledge: await interpretationKnowledge(row, { env, fetchImpl, signal }),
-        } : {}),
+        ...(knowledgeConfig(env)
+          ? {
+              interpretation_knowledge: await knowledgeFor(row),
+            }
+          : {}),
         ashtakavarga: row.ashtakavarga,
         sade_sati: row.sade_sati,
         ...(args.include_dasha_schedule === true
@@ -234,9 +250,14 @@ export async function openCalculationAnswer(
     }
     return {
       event_timing: eventTiming,
-      ...(knowledgeConfig(env) ? {
-        interpretation_knowledge: await interpretationKnowledge({ ...row, interpretation_timing: eventTiming }, { env, fetchImpl, signal }),
-      } : {}),
+      ...(knowledgeConfig(env)
+        ? {
+            interpretation_knowledge: await knowledgeFor({
+              ...row,
+              interpretation_timing: eventTiming,
+            }),
+          }
+        : {}),
       subject,
       calculation_scope: args.topic,
       requested_event: args.event,
