@@ -9,6 +9,10 @@ GeoNames: https://www.geonames.org/
 Selection: populated places in Asia/Kolkata with population at least 500 or
 administrative-centre feature codes PPLA*, plus the Benipati settlement record.
 Fields retained: GeoNames ID, name, latitude, longitude, state, district, aliases.
+india-regions.json retains GeoNames ADM1, ADM2 and PCLI multilingual name
+aliases for the same state, district and country qualifiers. It does not add
+coordinates or permit substitution with a nearby city. The common Roman
+spelling Gujrat is accepted only as a qualifier for a city in Gujarat, India.
 This is a bounded reference, not an exhaustive village or historical timezone database.
 Data is provided by GeoNames as-is, without warranty of accuracy or completeness.
 Source ZIP SHA-256: 8e127f4b73a977c64d0ccdb7bed97a66b1300cf927c4ffe27935fd09970b41a5

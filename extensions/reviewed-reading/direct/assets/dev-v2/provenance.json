@@ -65,7 +65,7 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "f8cab114b4c6a146c248a93b82fcbd9b59586e1480204c201fee87116f6790e5"
+      "sha256": "192ba35f776c71434cbadbeeea58a11ff46d27bfdeb5107a055d87fd881d94cc"
     },
     {
       "path": "india-places.json",
@@ -75,7 +75,12 @@
     {
       "path": "india-places.LICENSE.txt",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "9f582202905269a7083a308e1ce78eae0aca2dfefe00da0dd1158957666b643f"
+      "sha256": "5ae036dc2c723405b818aa91ba4e73ca66d98e2d9954d622663f51cd6850c565"
+    },
+    {
+      "path": "india-regions.json",
+      "sha256": "119cc578a8078e94e8433745da2eb5cae689ffd94e10de95814c5b49a4e3d3f4",
+      "source": "GeoNames India ADM1, ADM2 and PCLI multilingual aliases, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt"
     }
   ]
 }

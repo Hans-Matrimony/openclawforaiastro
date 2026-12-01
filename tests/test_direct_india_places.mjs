@@ -15,6 +15,11 @@ void test("unlisted birth towns resolve from source data without a nearby-city s
     assert.equal(result.tzOffset, "+05:30");
   }
   assert.ok(indiaPlace("Benipatti, Madhubani, Bihar"));
+  assert.ok(indiaPlace("Porbandar gujrat"));
+  const marathi = indiaPlace("डोंबिवली ठाणे महाराष्ट्र भारत");
+  assert.equal(marathi.name, "Dombivali");
+  assert.equal(marathi.latitude, 19.21667);
+  assert.equal(indiaPlace("डोंबिवली बिहार भारत"), null);
 });
 
 void test("contradictory states and unsupported places do not become guessed coordinates", () => {

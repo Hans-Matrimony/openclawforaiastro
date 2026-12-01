@@ -1,4 +1,5 @@
 import places from "./india-places.json" with { type: "json" };
+import regions from "./india-regions.json" with { type: "json" };
 
 const normalize = (text) => String(text ?? "").normalize("NFKD")
   .replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -17,12 +18,15 @@ const stateAliases = {
   "uttar pradesh": ["up"], "madhya pradesh": ["mp"], "west bengal": ["wb"],
   "bihar": ["br"], "chhattisgarh": ["cg"], "maharashtra": ["mh"],
   "uttarakhand": ["uttaranchal"], "odisha": ["orissa"], "tamil nadu": ["tn"],
+  "gujarat": ["gujrat"],
 };
 
 function qualifiersMatch(text, row) {
   const state = normalize(row[4]), district = normalize(row[5]);
-  const phrases = [state, district, ...(stateAliases[state] ?? []), "india", "in", "bharat"]
-    .filter(Boolean).sort((a, b) => b.length - a.length);
+  const phrases = [state, district, ...(stateAliases[state] ?? []),
+    ...(regions.states[row[4]] ?? []), ...(regions.districts[row[4]]?.[row[5]] ?? []),
+    ...regions.country]
+    .map(normalize).filter(Boolean).sort((a, b) => b.length - a.length);
   let remaining = text.replace(/\b(?:district|dist|state)\b/gu, "").replace(/\s+/gu, " ").trim();
   while (remaining) {
     const phrase = phrases.find(p => remaining === p || remaining.startsWith(p + " "));
