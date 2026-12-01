@@ -31,6 +31,13 @@ void test("legacy callers retain sentence-preserving defaults", () => {
   assert.equal(splitReadingBubbles(sentence), sentence);
 });
 
+void test("compact bubbles move a complete sentence rather than splitting it to fill space", () => {
+  const first = "Aapki mehnat aur tayari se naye mauke banne ki sambhavana dikh rahi hai.";
+  const second =
+    "Faisla lete waqt apni zarooraton aur kaam ki sharton ko bhi dhyan se dekhna madadgar rahega.";
+  assert.equal(splitReadingBubbles(first + " " + second, 25, 180), first + "\n\n" + second);
+});
+
 void test("structured and linked content is not split into prose bubbles", () => {
   for (const reply of [
     '{"reply":"preserve this payload"}',
