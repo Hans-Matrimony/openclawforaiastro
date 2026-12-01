@@ -665,6 +665,43 @@ for (const outage of [false, true]) {
   });
 }
 
+test("selected timing retains estimate precision without redundant boilerplate", async () => {
+  let calls = 0;
+  await openCalculationAnswer(
+    { ...value, birth: { date: "2002-01-03", time: "03:00", location_name: "Delhi" } },
+    {
+      env,
+      now: () => new Date("2026-12-01T03:00:00Z"),
+      makeTools: (options) =>
+        createTools({
+          ...options,
+          reading: async (name, args) => sourceReading(name, args, null, { rawSource: true }),
+        }),
+      fetchImpl: async (_url, options) => {
+        const body = JSON.parse(options.body);
+        if (++calls === 1) {
+          const tool = selected("self", { topic: "marriage" });
+          tool.message.tool_calls[0].function.name = "calculate_event_timing";
+          return response(tool);
+        }
+        if (!body.response_format) {
+          const { event_timing: timing } = JSON.parse(body.messages.at(-1).content);
+          assert.equal(timing.selected.estimated, true);
+          assert.equal(timing.selected.precision, "month");
+          assert.ok(timing.selected.basis);
+          assert.equal(timing.selected.qualification, undefined);
+          assert.equal(timing.limits, undefined);
+        }
+        return response(
+          choice(
+            body.response_format ? '{"ok":true,"issues":[]}' : "Here is the calculated outlook.",
+          ),
+        );
+      },
+    },
+  );
+});
+
 test("repeated chart evidence reuses dev examples only within the current answer", async () => {
   let retrievals = 0;
   const devEnv = {

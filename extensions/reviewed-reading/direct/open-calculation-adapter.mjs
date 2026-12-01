@@ -241,6 +241,12 @@ export async function openCalculationAnswer(
       status: timing.status,
       limits: timing.limits,
     };
+    if (eventTiming.selected) {
+      // The estimate and month precision are explicit structured facts. Avoid
+      // feeding old stock disclaimers back to the writer as extra instructions.
+      delete eventTiming.selected.qualification;
+      delete eventTiming.limits;
+    }
     // A search boundary is not an event date or a waiting period. When there
     // is no selected window, avoid handing the writer an unrelated end date.
     if (!eventTiming.selected) {
