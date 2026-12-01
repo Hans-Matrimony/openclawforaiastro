@@ -268,7 +268,7 @@ export async function openCalculationFlow(
             status: "unavailable",
             reason:
               error.code === "birthplace_unresolved"
-                ? "The supplied birthplace lookup failed. The user's supplied birthplace, date and time are not missing. Do not ask them to repeat these details or substitute a nearby city. This is a calculation limitation, not a missing birth form; answer any supported portion and state only the unavailable calculation."
+                ? "The supplied birthplace lookup failed. The user's supplied birthplace, date and time are not missing. Retain those details and the requested person's identity. Do not substitute a nearby city or repeat an identical failed lookup. Ask one targeted question for a NEW location identifier: the village's local-language spelling or its tehsil, whichever has not already been supplied. Do not ask again for the date, time, district or state already in context. If all these clarifications have already been supplied, briefly explain that exact-location resolution remains unavailable without repeating the questions. A targeted clarification is needs_details; this failure establishes no chart facts or timing."
                 : error.code === "birth_details_required"
                   ? "Confirmed birth details are missing for the requested person."
                   : "The requested calculation failed; no event or chart fact is established.",
@@ -342,7 +342,7 @@ export async function openCalculationFlow(
               ["needs_birth_details", "confirmation_required"].includes(e.result?.status),
             )
             ? "needs_details"
-            : "calculation_unavailable"
+            : review.outcome === "needs_details" ? "needs_details" : "calculation_unavailable"
           : ["answered", "needs_details", "calculation_unavailable"].includes(review.outcome)
             ? review.outcome
             : "answered";

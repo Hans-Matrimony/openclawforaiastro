@@ -335,7 +335,7 @@ void test("repeated tool requests reserve final drafting and factual correction 
   assert.equal(result.reply, "A grounded corrected answer.");
 });
 
-void test("a failed place lookup is a calculation limitation and never a missing birth form", async () => {
+void test("a failed place lookup requests a new identifier without repeating the birth form", async () => {
   let turn = 0;
   const result = await openCalculationFlow(value, {
     execute: async () => {
@@ -344,7 +344,7 @@ void test("a failed place lookup is a calculation limitation and never a missing
     generate: async (body) => {
       if (body.review) {
         assert.match(body.messages[0].content, /Latin-script regional message/);
-        return reply('{"ok":true,"issues":[],"outcome":"calculation_unavailable"}');
+        return reply('{"ok":true,"issues":[],"outcome":"needs_details"}');
       }
       if (++turn === 1)
         return {
@@ -359,12 +359,15 @@ void test("a failed place lookup is a calculation limitation and never a missing
       assert.equal(evidence.status, "unavailable");
       assert.equal(evidence.fields, undefined);
       assert.match(evidence.reason, /not missing/);
+      assert.match(evidence.reason, /NEW location identifier/);
+      assert.match(evidence.reason, /Do not substitute a nearby city/);
+      assert.match(evidence.reason, /without repeating the questions/);
       return reply(
-        "I have your supplied birth details. This locality lookup is unavailable at present.",
+        "I have your birth date and time. What is the village's local-language spelling?",
       );
     },
   });
-  assert.equal(result.outcome, "calculation_unavailable");
+  assert.equal(result.outcome, "needs_details");
   assert.deepEqual(result.tools, []);
 });
 
