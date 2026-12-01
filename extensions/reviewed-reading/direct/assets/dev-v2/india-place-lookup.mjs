@@ -23,7 +23,9 @@ const stateAliases = {
 
 function qualifiersMatch(text, row) {
   const state = normalize(row[4]), district = normalize(row[5]);
-  const phrases = [state, district, ...(stateAliases[state] ?? []),
+  const abbreviations = stateAliases[state] ?? [];
+  const phrases = [state, district, ...abbreviations,
+    ...abbreviations.filter(alias => /^[a-z]{2}$/.test(alias)).map(alias => alias.split("").join(" ")),
     ...(regions.states[row[4]] ?? []), ...(regions.districts[row[4]]?.[row[5]] ?? []),
     ...regions.country]
     .map(normalize).filter(Boolean).sort((a, b) => b.length - a.length);

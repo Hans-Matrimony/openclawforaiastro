@@ -31,3 +31,15 @@ void test("contradictory states and unsupported places do not become guessed coo
   assert.equal(indiaPlace("Madhubani Bihar Canada"), null);
   assert.equal(geocode("Jaipur").latitude, 26.9124, "established city reference stays unchanged");
 });
+
+void test("dotted state abbreviations resolve without weakening district or state checks", () => {
+  for (const [town, state, abbreviation] of [
+    ["Azamgarh", "Uttar Pradesh", "U.P."],
+    ["Bhopal", "Madhya Pradesh", "M.P."],
+  ]) {
+    assert.deepEqual(indiaPlace(`${town}, ${abbreviation}`), indiaPlace(`${town}, ${state}`));
+    assert.ok(indiaPlace(`${town}, ${abbreviation}`));
+  }
+  assert.equal(indiaPlace("Azamgarh M.P."), null);
+  assert.equal(indiaPlace("Gundlawada Agar Malwa M.P."), undefined);
+});
