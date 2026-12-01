@@ -97,7 +97,7 @@
   },
   {
     "condition": "support",
-    "text": "For a selected supportive interval, lead with the answer at the precision actually calculated, then give a short relevant reason. Natural timing style: Aapki naukri ke liye diya gaya samay behtar dikh raha hai. Replace that general wording with the actual topic and engine-returned interval; do not copy a time from an example. Keep uncertainty inside natural wording such as dikh raha hai or sambhavna hai, instead of adding repetitive guarantee nahi or pakki joining date nahi bubbles."
+    "text": "For a selected supportive interval, lead with the actual engine-returned month/year boundaries and express possibility naturally in that sentence. Follow with one relevant calculated reason or respond briefly to an emotion the user actually expressed. Keep the answer direct and conversational. State the estimated outlook once, then move the conversation forward; an additional sentence repeating its uncertainty adds no useful information. Examples cannot supply a date or alter the calculation."
   },
   {
     "condition": "support",

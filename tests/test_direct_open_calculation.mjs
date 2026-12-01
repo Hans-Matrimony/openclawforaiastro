@@ -59,6 +59,42 @@ test("redundant timing suffix is removed without changing uncertainty or specifi
     "June 2027 mein job milegi. Guarantee nahi.",
   );
 });
+
+void test("repeated date disclaimers leave the estimate and useful explanation intact", () => {
+  for (const warning of [
+    "Yeh pakki tareekh nahi hai.",
+    "Pakki tareek nahi hai.",
+    "Yeh pakki shaadi ki tareekh nahi.",
+  ]) {
+    const forecast = "Shaadi ke liye January se April 2027 ka samay behtar dikh raha hai.";
+    const reason = "Guru ka sahara hai, lekin Shani ka dabav bhi saath hai.";
+    const result = removeRedundantTimingDisclaimer(`${forecast}\n\n${warning}\n\n${reason}`);
+    assert.equal(result.replace(/\s+/gu, " "), `${forecast} ${reason}`);
+  }
+  const english =
+    "January to April 2027 may be favourable. This is not a guaranteed date. Some obstacles remain.";
+  assert.equal(
+    removeRedundantTimingDisclaimer(english),
+    "January to April 2027 may be favourable. Some obstacles remain.",
+  );
+  const hindi = "जनवरी से अप्रैल 2027 तक का समय बेहतर दिख रहा है। यह पक्की तारीख नहीं है। कुछ रुकावटें भी हैं।";
+  assert.equal(
+    removeRedundantTimingDisclaimer(hindi),
+    "जनवरी से अप्रैल 2027 तक का समय बेहतर दिख रहा है। कुछ रुकावटें भी हैं।",
+  );
+});
+
+void test("wording cleanup preserves quotations, definite claims and specific limits", () => {
+  for (const replyText of [
+    'January 2027 may be favourable. She wrote: "Yeh pakki tareekh nahi hai."',
+    "January 2027 may be favourable. `This is not a guaranteed date.`",
+    "January 2027 mein shaadi hogi. Yeh pakki tareekh nahi hai.",
+    "January 2027 ka samay behtar dikh raha hai. Yeh aapki girlfriend ke lautne ki tareekh nahi batati.",
+    "January 2027 may be favourable. This does not establish when the court will finish your case.",
+  ]) {
+    assert.equal(removeRedundantTimingDisclaimer(replyText), replyText);
+  }
+});
 const value = {
   query: "Could moving my workshop closer to home affect my plans?",
   history: [],
