@@ -84,6 +84,11 @@ void test("reviewed Roman language repairs mixed-script words without changing n
     {
       execute: () => assert.fail("Emotional support needs no chart"),
       generate: async (body) => {
+        assert.match(
+          body.messages[0].content,
+          /A Latin-script regional message must use its LATIN code/iu,
+        );
+        assert.match(body.messages[0].content, /Internal correction_required messages/iu);
         if (body.review) {
           return reply('{"ok":true,"issues":[],"response_language":"gujjarish"}');
         }
