@@ -15,7 +15,7 @@ export function birthKey(birth) {
   const parts = iso ? [+iso[1], +iso[2], +iso[3]] : dmy ? [+dmy[3], +dmy[2], +dmy[1]] : [];
   const [y, m, d] = parts;
   const day = new Date(Date.UTC(y, m - 1, d));
-  const clock = /^(\d{1,2}):(\d{2})(?:\s*(am|pm))?$/i.exec(String(birth?.time ?? "").trim());
+  const clock = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(am|pm))?$/i.exec(String(birth?.time ?? "").trim());
   if (
     !clock ||
     day.getUTCFullYear() !== y ||

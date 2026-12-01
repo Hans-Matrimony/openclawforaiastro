@@ -77,6 +77,9 @@ export async function openCalculationAnswer(
 ) {
   const usage = [],
     toolRunners = new Map();
+  // Retain source-checked fragments only for this request. Completing the time
+  // in a later tool call must not discard an already checked date.
+  const selfBirth = { ...value.birth };
   const model =
     env.ASTROFRIEND_READING_WRITER_MODEL ||
     env.ASTROFRIEND_CONVERSATION_MODEL ||
@@ -152,13 +155,13 @@ export async function openCalculationAnswer(
     // user-supplied place failed a lookup that never actually used it.
     if (
       subject === "self" &&
-      value.birth?.location_name &&
+      selfBirth.location_name &&
       !args.birth_fields?.place &&
       args.location_name &&
-      args.location_name !== value.birth?.location_name
+      args.location_name !== selfBirth.location_name
     ) {
       const { geocode } = await import("./assets/dev-v2/engine.mjs");
-      if (!geocode(value.birth?.location_name)) {
+      if (!geocode(selfBirth.location_name)) {
         return {
           status: "retry_arguments",
           reason:
@@ -208,16 +211,16 @@ export async function openCalculationAnswer(
           unchanged = false;
         try {
           if (field === "date") {
-            originalValid = !!sourceDate(value.birth?.date);
-            unchanged = sourceDate(value.birth.date) === sourceDate(selected);
+            originalValid = !!sourceDate(selfBirth.date);
+            unchanged = sourceDate(selfBirth.date) === sourceDate(selected);
           } else if (field === "time") {
-            originalValid = !!sourceTime(value.birth?.time);
-            unchanged = sourceTime(value.birth.time) === sourceTime(selected);
+            originalValid = !!sourceTime(selfBirth.time);
+            unchanged = sourceTime(selfBirth.time) === sourceTime(selected);
           } else {
             const { geocode } = await import("./assets/dev-v2/engine.mjs");
-            originalValid = !!geocode(value.birth?.location_name);
+            originalValid = !!geocode(selfBirth.location_name);
             unchanged =
-              value.birth?.location_name?.trim().toLowerCase() === selected.trim().toLowerCase();
+              selfBirth.location_name?.trim().toLowerCase() === selected.trim().toLowerCase();
           }
         } catch {
           // A malformed stored field may be repaired from exact user evidence.
@@ -231,8 +234,10 @@ export async function openCalculationAnswer(
         }
       }
     }
-    const birth =
-      subject === "other" ? confirmedFormBirth(proof) : { ...value.birth, ...copiedFields };
+    if (subject === "self") {
+      Object.assign(selfBirth, copiedFields);
+    }
+    const birth = subject === "other" ? confirmedFormBirth(proof) : { ...selfBirth };
     if (subject && !birthKey(birth)) {
       const fields = [];
       try {
@@ -254,7 +259,7 @@ export async function openCalculationAnswer(
         reason:
           "Only these missing or invalid birth fields need clarification: " +
           fields.join(", ") +
-          ". A date needs a complete four-digit year; never guess its century. If the same user already supplied its full correction in user-authored history, retry using birth_fields for that field and source index. Otherwise ask only for that field. Keep the other supplied fields and the pending question. Do not restart the form.",
+          ". First inspect ordered user replies and use birth_fields for each listed field with exact user-written text and source index. Raw birth_date/birth_time/location_name arguments do not fill self fields. Source-checked fields are retained for this turn. Ask only for a genuinely absent or ambiguous field; keep the pending question. Never guess a two-digit year's century or restart the form.",
       };
     }
     const key = JSON.stringify([subject ?? "matching", birth, proof]);

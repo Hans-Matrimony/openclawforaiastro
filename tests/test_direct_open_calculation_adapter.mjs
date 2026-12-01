@@ -651,3 +651,55 @@ void test("an unresolved saved place requests source arguments then calculates t
   );
   assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
 });
+
+void test("self birth fragments accumulate across tool calls without a saved profile", async () => {
+  let calls = 0,
+    readings = 0;
+  const history = [
+    { role: "user", text: "15031992" },
+    { role: "user", text: "12.12 pm" },
+  ];
+  const result = await openCalculationAnswer(
+    { ...value, birth: null, history, query: "Mumbai Maharashtra" },
+    {
+      env,
+      makeTools: (options) =>
+        createTools({
+          ...options,
+          reading: async (name, args) => {
+            readings++;
+            assert.equal(args.birth_date, "15031992");
+            assert.equal(args.birth_time, "12.12 pm");
+            return sourceReading(name, args, null, { rawSource: true });
+          },
+        }),
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        if (++calls === 1)
+          return response(
+            selected("self", { birth_fields: { date: { message_index: 0, text: "15031992" } } }),
+          );
+        if (calls === 2) {
+          assert.deepEqual(JSON.parse(body.messages.at(-1).content).fields, ["time", "place"]);
+          return response(
+            selected("self", {
+              birth_fields: {
+                time: { message_index: 1, text: "12.12 pm" },
+                place: { message_index: -1, text: "Mumbai Maharashtra" },
+              },
+            }),
+          );
+        }
+        if (!body.response_format)
+          assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+        return response(
+          choice(
+            body.response_format ? '{"ok":true,"issues":[]}' : "Here is the calculated answer.",
+          ),
+        );
+      },
+    },
+  );
+  assert.equal(readings, 1);
+  assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
+});

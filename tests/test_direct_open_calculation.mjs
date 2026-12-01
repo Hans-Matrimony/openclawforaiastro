@@ -254,3 +254,35 @@ test("a relatives missing birth details produce a clarification instead of accou
   assert.equal(result.tools.length, 0);
   assert.match(result.reply, /son/);
 });
+
+void test("repeated tool requests reserve final drafting and factual correction rounds", async () => {
+  let calls = 0,
+    reviews = 0;
+  const result = await openCalculationFlow(value, {
+    execute: async () => ({ status: "checked", chart_factors: { career: "mixed" } }),
+    generate: async (body) => {
+      calls++;
+      if (body.review) {
+        reviews++;
+        return reply(
+          reviews === 1
+            ? '{"ok":false,"issues":["Remove unsupported timing"]}'
+            : '{"ok":true,"issues":[]}',
+        );
+      }
+      if (body.tool_choice !== "none")
+        return {
+          finish_reason: "tool_calls",
+          message: {
+            tool_calls: [
+              tool(String(calls), "mcp__VedAstro__get_horoscope_predictions", { subject: "self" }),
+            ],
+          },
+        };
+      return reply(reviews ? "A grounded corrected answer." : "An unseen draft.");
+    },
+  });
+  assert.equal(calls, 8);
+  assert.equal(reviews, 2);
+  assert.equal(result.reply, "A grounded corrected answer.");
+});

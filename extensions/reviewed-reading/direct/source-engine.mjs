@@ -57,7 +57,7 @@ export function sourceDate(value) {
 }
 
 export function sourceTime(value) {
-  const match = /^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i.exec(String(value ?? "").trim());
+  const match = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(AM|PM))?$/i.exec(String(value ?? "").trim());
   if (!match) {
     throw new Error("Invalid birth time");
   }

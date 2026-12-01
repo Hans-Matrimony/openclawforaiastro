@@ -47,7 +47,7 @@ export function removeRedundantTimingDisclaimer(reply) {
 const birthFieldsSchema = {
   type: "object",
   description:
-    "For another person's birth details spread across replies or embedded in sentences, select date, time and place from user messages for the SAME person. Copy exact substrings; use the latest explicit correction. Never infer missing AM/PM or use assistant text.",
+    "For self fields missing from the saved profile, or another person's details, select date, time and place from user messages for the SAME person. Copy exact substrings; use the latest explicit correction. Never infer missing AM/PM or use assistant text. Self fields already in the saved profile need not be repeated.",
   properties: Object.fromEntries(
     ["date", "time", "place"].map((field) => [
       field,
@@ -79,6 +79,11 @@ export const openCalculationTools = SOURCE_TOOLS.filter((t) =>
     const tool = structuredClone(t),
       p = tool.function.parameters;
     if (["get_horoscope_predictions", "get_current_transits"].includes(bare(tool.function.name))) {
+      // Exposing raw birth arguments made the model fill fields that self
+      // profile pinning then ignored. Advertise only the source-backed input.
+      for (const field of ["birth_date", "birth_time", "location_name", "birth_location_name"]) {
+        delete p.properties[field];
+      }
       p.properties.subject = {
         type: "string",
         enum: ["self", "other"],
@@ -215,10 +220,14 @@ export async function openCalculationFlow(
     return generate(body);
   };
   while (modelCalls < 7) {
+    // Keep a final answer, factual review and one correction pair inside the
+    // eight-call budget. Repeated tool requests must not consume the rounds
+    // needed to turn existing results (or missing fields) into a useful reply.
+    const finishFromEvidence = evidence.length > 0 && modelCalls >= 4;
     const response = await call({
       messages,
       tools: openCalculationTools,
-      tool_choice: requireCalculation ? "required" : "auto",
+      tool_choice: requireCalculation ? "required" : finishFromEvidence ? "none" : "auto",
     });
     requireCalculation = false;
     if (response.finish_reason !== "stop" && response.finish_reason !== "tool_calls") {
@@ -307,9 +316,12 @@ export async function openCalculationFlow(
     ) {
       const successful = evidence.filter(
         (e) =>
-          !["unavailable", "needs_birth_details", "confirmation_required"].includes(
-            e.result?.status,
-          ),
+          ![
+            "unavailable",
+            "needs_birth_details",
+            "confirmation_required",
+            "retry_arguments",
+          ].includes(e.result?.status),
       );
       const outcome =
         evidence.length && !successful.length
