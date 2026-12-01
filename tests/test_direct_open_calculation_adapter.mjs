@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
-import { openCalculationAnswer } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
+import {
+  openCalculationAnswer,
+  openCalculationFailureStage,
+} from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
 import { sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
 
@@ -41,6 +44,48 @@ const selected = (subject, extra = {}) => ({
   },
 });
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
+
+void test("failure diagnostics expose only fixed categories, never source text", () => {
+  assert.equal(
+    openCalculationFailureStage(Error("Open calculation factual review failed")),
+    "review_rejected",
+  );
+  assert.equal(
+    openCalculationFailureStage(new SyntaxError("private provider response")),
+    "invalid_model_json",
+  );
+  assert.equal(
+    openCalculationFailureStage(Error("private birth details or API key")),
+    "generation_failed",
+  );
+});
+
+void test("Luna has room for reasoning and visible review JSON without changing Qwen requests", async () => {
+  for (const model of ["openai/gpt-6-luna", "qwen/qwen3-next-80b-a3b-instruct"]) {
+    const calls = [];
+    await openCalculationAnswer(value, {
+      env: { ...env, ASTROFRIEND_READING_WRITER_MODEL: model, ASTROFRIEND_REVIEW_MODEL: model },
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        calls.push(body);
+        if (model === "openai/gpt-6-luna") {
+          assert.deepEqual(body.reasoning, { effort: "low" });
+          assert.equal(body.max_tokens, body.response_format ? 1600 : 2400);
+        } else {
+          assert.equal(body.reasoning, undefined);
+        }
+        return response(
+          choice(
+            body.response_format
+              ? '{"ok":true,"issues":[]}'
+              : "Which workshop topic interests you?",
+          ),
+        );
+      },
+    });
+    assert.equal(calls.length, 2);
+  }
+});
 
 for (const supplied of [true, false]) {
   test(`embedded birth form accepts only an exact user substring: ${supplied}`, async () => {

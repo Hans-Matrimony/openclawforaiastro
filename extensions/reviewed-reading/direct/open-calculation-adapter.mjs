@@ -9,6 +9,27 @@ import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { sourceDate, sourceTime } from "./source-engine.mjs";
 import { createTools } from "./tools.mjs";
 
+// Fixed categories only: never log provider bodies, drafts or birth details.
+export function openCalculationFailureStage(error) {
+  if (["AbortError", "TimeoutError"].includes(error?.name)) {
+    return "timeout";
+  }
+  if (error instanceof SyntaxError) {
+    return "invalid_model_json";
+  }
+  return (
+    {
+      "Open calculation model unavailable": "model_unavailable",
+      "Incomplete open calculation response": "incomplete_answer",
+      "Empty open calculation answer": "empty_answer",
+      "Incomplete open calculation review": "incomplete_review",
+      "Open calculation factual review failed": "review_rejected",
+      "Open calculation model-call limit": "model_call_limit",
+      "Open calculation needs more evidence than the turn budget permits": "turn_budget",
+    }[error?.message] ?? "generation_failed"
+  );
+}
+
 export async function openCalculationWithMemory(value, options) {
   const { env, makeMemory, fetchImpl, signal } = options;
   let memory = null,
@@ -319,7 +340,11 @@ export async function openCalculationAnswer(
           body: JSON.stringify({
             ...body,
             model: selected,
-            max_tokens: review ? 700 : 1300,
+            // Luna counts reasoning against max_tokens. The old 700-token
+            // review cap could produce only reasoning and no JSON verdict.
+            max_tokens:
+              selected === "openai/gpt-6-luna" ? (review ? 1600 : 2400) : review ? 700 : 1300,
+            ...(selected === "openai/gpt-6-luna" ? { reasoning: { effort: "low" } } : {}),
             ...(selected === "qwen/qwen3-next-80b-a3b-instruct" ? { temperature: 0 } : {}),
             provider: {
               require_parameters: true,
@@ -357,6 +382,7 @@ export async function openCalculationAnswer(
       answer_outcome: result.outcome,
     };
   } catch (error) {
+    console.warn("[open-calculation] " + openCalculationFailureStage(error));
     error.code = "open_calculation_failed";
     error.answer_usage = usage;
     throw error;
