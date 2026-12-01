@@ -286,3 +286,36 @@ void test("repeated tool requests reserve final drafting and factual correction 
   assert.equal(reviews, 2);
   assert.equal(result.reply, "A grounded corrected answer.");
 });
+
+void test("a failed place lookup is a calculation limitation and never a missing birth form", async () => {
+  let turn = 0;
+  const result = await openCalculationFlow(value, {
+    execute: async () => {
+      throw Object.assign(Error("unresolved"), { code: "birthplace_unresolved" });
+    },
+    generate: async (body) => {
+      if (body.review) {
+        assert.match(body.messages[0].content, /Latin-script regional message/);
+        return reply('{"ok":true,"issues":[],"outcome":"calculation_unavailable"}');
+      }
+      if (++turn === 1)
+        return {
+          finish_reason: "tool_calls",
+          message: {
+            tool_calls: [
+              tool("p", "mcp__VedAstro__get_horoscope_predictions", { subject: "self" }),
+            ],
+          },
+        };
+      const evidence = JSON.parse(body.messages.at(-1).content);
+      assert.equal(evidence.status, "unavailable");
+      assert.equal(evidence.fields, undefined);
+      assert.match(evidence.reason, /not missing/);
+      return reply(
+        "I have your supplied birth details. This locality lookup is unavailable at present.",
+      );
+    },
+  });
+  assert.equal(result.outcome, "calculation_unavailable");
+  assert.deepEqual(result.tools, []);
+});
