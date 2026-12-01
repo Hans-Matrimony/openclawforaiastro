@@ -42,6 +42,55 @@ const selected = (subject, extra = {}) => ({
 });
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
 
+void test("memory opt-out preserves explicitly supplied birth context and calculation", async () => {
+  let calls = 0,
+    readings = 0;
+  const result = await directAnswer(
+    { ...value, query: "Explain my career chart. Do not use saved memory." },
+    {
+      env,
+      makeMemory: () => assert.fail("Memory opt-out must not read or write memory"),
+      fetchImpl: async (_url, options) => {
+        const body = JSON.parse(options.body);
+        assert.match(body.messages[0].content, /not the supplied profile/u);
+        if (++calls === 1) {
+          const context = JSON.parse(body.messages[1].content);
+          assert.deepEqual(context.profile.birth, birth);
+          assert.deepEqual(context.saved_context, []);
+          return response(selected("self"));
+        }
+        if (!body.response_format) {
+          const evidence = JSON.parse(body.messages.at(-1).content);
+          assert.ok(evidence.chart_factors);
+          readings++;
+        }
+        return response(
+          choice(
+            body.response_format ? '{"ok":true,"issues":[]}' : "The career factors are mixed.",
+          ),
+        );
+      },
+    },
+  );
+  assert.equal(readings, 1);
+  assert.deepEqual(result.answer_reading_tools, ["get_horoscope_predictions"]);
+});
+
+void test("failure diagnostics never include arbitrary upstream error text", async (t) => {
+  const logged = [];
+  t.mock.method(console, "warn", (text) => logged.push(text));
+  await assert.rejects(
+    openCalculationAnswer(value, {
+      env,
+      fetchImpl: async () => {
+        throw Error("private upstream response and birth details");
+      },
+    }),
+    (error) => error.code === "open_calculation_failed",
+  );
+  assert.deepEqual(logged, ["[open-calculation] generation_failed"]);
+});
+
 for (const truncated of [false, true]) {
   test(`review has reasoning headroom and rejects incomplete verdicts: ${truncated}`, async () => {
     let calls = 0;

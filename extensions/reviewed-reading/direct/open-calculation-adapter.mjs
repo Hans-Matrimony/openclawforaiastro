@@ -13,6 +13,27 @@ import {
   knowledgeConfig,
 } from "./interpretation-knowledge.mjs";
 
+// Fixed categories only: never log provider bodies, draft text or birth details.
+export function openCalculationFailureStage(error) {
+  if (["AbortError", "TimeoutError"].includes(error?.name)) {
+    return "timeout";
+  }
+  if (error instanceof SyntaxError) {
+    return "invalid_model_json";
+  }
+  return (
+    {
+      "Open calculation model unavailable": "model_unavailable",
+      "Incomplete open calculation response": "incomplete_answer",
+      "Empty open calculation answer": "empty_answer",
+      "Incomplete open calculation review": "incomplete_review",
+      "Open calculation factual review failed": "review_rejected",
+      "Open calculation model-call limit": "model_call_limit",
+      "Open calculation needs more evidence than the turn budget permits": "turn_budget",
+    }[error?.message] ?? "generation_failed"
+  );
+}
+
 export async function openCalculationWithMemory(value, options) {
   const { env, makeMemory, fetchImpl, signal } = options;
   let memory = null,
@@ -343,6 +364,7 @@ export async function openCalculationAnswer(
       answer_response_flow: "open_calculation",
     };
   } catch (error) {
+    console.warn("[open-calculation] " + openCalculationFailureStage(error));
     error.code = "open_calculation_failed";
     error.answer_usage = usage;
     throw error;
