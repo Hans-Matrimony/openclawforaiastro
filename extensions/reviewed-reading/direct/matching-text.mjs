@@ -10,10 +10,15 @@ export function matchingFormText(text) {
   if (typeof text !== "string" || text.length > 8000) {
     return "";
   }
+  const daypartClock = /\b(subah|morning|shaam|sham|evening)[ \t]+(\d{1,2})(?::(\d{2}))?(?:[ \t]+(?:baje|bajey|o'clock))?(?:[ \t]*(am|pm))?\b/gi;
+  for (const match of text.matchAll(daypartClock)) {
+    const expected = /^(subah|morning)$/i.test(match[1]) ? "am" : "pm";
+    if (match[4] && match[4].toLowerCase() !== expected) return "";
+  }
   const normalized = text
     // Normalize only explicit dayparts, never guess AM/PM from a bare hour.
     // Ambiguous night/noon boundaries and conflicting suffixes stay untouched.
-    .replace(/\b(subah|morning|shaam|sham|evening)[ \t]+(\d{1,2})(?::(\d{2}))?(?:[ \t]+(?:baje|bajey|o'clock))?\b(?![ \t]*(?:am|pm)\b)/gi,
+    .replace(daypartClock,
       (original, part, hour, minute) => {
         const h = Number(hour), m = Number(minute ?? 0);
         if (h < 1 || h > 11 || m > 59) return original;

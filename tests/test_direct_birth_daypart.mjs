@@ -14,3 +14,11 @@ test('bare hours and ambiguous dayparts are not invented clock evidence', () => 
     assert.equal(confirmedFormBirth(matchingFormText(`18 April 1996\n${text}\nPlace: Jaipur Rajasthan`)), null, text);
   }
 });
+test('conflicting AM/PM cannot be partially rewritten into usable evidence', () => {
+  for (const text of ['subah 3:30 PM','subah 3 PM','shaam 6 AM','subah 3 baje PM']) {
+    assert.equal(matchingFormText(`18 April 1996\n${text}\nPlace: Jaipur Rajasthan`), '', text);
+  }
+  for (const text of ['subah 3:30 AM','subah 3:30 baje AM']) {
+    assert.equal(birthKey(confirmedFormBirth(matchingFormText(`18 April 1996\n${text}\nPlace: Jaipur Rajasthan`)))?.time, '3:30');
+  }
+});
