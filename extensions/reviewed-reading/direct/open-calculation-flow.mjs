@@ -10,6 +10,17 @@ const chartNames = new Set([
   "get_horary_prediction",
 ]);
 const bare = (name) => name.replace(/^mcp__VedAstro__/u, "");
+export function contradictedScriptComplaint(issue, reply) {
+  // Only discard a demonstrably false, script-only complaint. Mixed factual
+  // complaints and actual native-script output still require correction.
+  if (typeof issue !== "string" || /\p{Script=Devanagari}/u.test(reply)) return false;
+  if (!/\b(?:reply|answer|response|text)\s+(?:uses|is (?:written )?in|contains)\s+Devanagari\b/iu.test(issue)) return false;
+  return issue.split(/[.!?]+/u).filter((s) => s.trim()).every((s) =>
+    (/\b(?:script|Devanagari|Latin|Roman)\b/iu.test(s) &&
+      !/\b(?:invent|unsupported|chart|date|timing|evidence|fact|person|birth|calculation|prediction)\w*/iu.test(s)) ||
+    /^\s*The timing and uncertainty are otherwise consistent with the calculation\s*$/iu.test(s),
+  );
+}
 export function removeRedundantTimingDisclaimer(reply) {
   if (
     typeof reply !== "string" ||
@@ -309,6 +320,11 @@ export async function openCalculationFlow(
       throw Error("Incomplete open calculation review");
     }
     const review = JSON.parse(reviewed.message?.content ?? "{}");
+    if (Array.isArray(review.issues) && review.issues.length) {
+      const original = review.issues;
+      review.issues = original.filter((issue) => !contradictedScriptComplaint(issue, reply));
+      if (review.issues.length === 0 && review.issues.length < original.length) review.ok = true;
+    }
     // Reuse the existing script check with the reviewer's detected language,
     // never the possibly stale app hint. Include this in the same correction
     // as factual issues so a missed mixed-script word cannot consume a turn.

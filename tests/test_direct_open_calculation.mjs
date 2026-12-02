@@ -2,8 +2,29 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   openCalculationFlow,
+  contradictedScriptComplaint,
   removeRedundantTimingDisclaimer,
 } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
+
+test("a false Devanagari complaint cannot reject a Latin reply", async () => {
+  const complaint = "The reply uses Devanagari, but the latest meaningful user message is in Latin-script Hinglish. It should be written in Latin script. The timing and uncertainty are otherwise consistent with the calculation.";
+  assert.equal(contradictedScriptComplaint(complaint, "Aap bataiye."), true);
+  assert.equal(contradictedScriptComplaint(complaint, "Aap \u092c\u0924\u093e\u0907\u092f\u0947."), false);
+  assert.equal(contradictedScriptComplaint(complaint + " The date is invented.", "Aap bataiye."), false);
+  assert.equal(contradictedScriptComplaint("The reply uses Devanagari and invents a chart fact.", "Aap bataiye."), false);
+  let calls = 0;
+  const result = await openCalculationFlow({ query: "Kaise ho?", history: [], language: "hinglish" }, {
+    execute: () => assert.fail("No calculation needed"),
+    generate: async (body) => {
+      calls++;
+      return { finish_reason: "stop", message: { content: body.review
+        ? JSON.stringify({ ok: false, issues: [complaint], needs_calculation: false, response_language: "hinglish" })
+        : "Main theek hoon, aap kaise hain?" } };
+    },
+  });
+  assert.equal(calls, 2);
+  assert.match(result.reply, /Main theek/);
+});
 
 test("redundant timing suffix is removed without changing uncertainty or specific limitations", () => {
   const base = "January se June 2027 tak ka samay behtar dikh raha hai.";
