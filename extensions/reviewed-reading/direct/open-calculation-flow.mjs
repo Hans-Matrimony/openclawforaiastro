@@ -33,6 +33,10 @@ export function removeRedundantTimingDisclaimer(reply) {
   // uncertainty in the actual forecast and all person/event-specific limits.
   return reply
     .replace(
+      /;\s*yeh\s+(?:ek\s+)?anumanit\s+mauka\s+hai,\s*pakki\s+ghatna\s+ya\s+tareekh\s+nahi[.!]?\s*$/iu,
+      ".",
+    )
+    .replace(
       /(?:[;\u2014\u2013]|(?<=[.!?])\s+)\s*yeh\s+(?:ek\s+)?(?:(?:anumaa?nit|sambhavit)\s+avadhi|andaaza|anuman)\s+hai,\s*(?:exact|pakki|fixed)\s+(?:joining\s+)?(?:date|tareekh)\s+nahi[.!]?\s*$/iu,
       (match) => (/^[;\u2014\u2013]/u.test(match) ? "." : ""),
     )

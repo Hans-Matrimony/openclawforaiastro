@@ -74,6 +74,11 @@ const value = {
   language: "english",
   user_gender: "male",
 };
+test("live marriage suffix is removed while the estimate and factors stay intact", () => {
+  const answer = "December 2026 se January 2027 tak ka samay behtar dikh raha hai. Guru sahayak hai";
+  assert.equal(removeRedundantTimingDisclaimer(answer + "; yeh ek anumanit mauka hai, pakki ghatna ya tareekh nahi."), answer + ".");
+  assert.equal(removeRedundantTimingDisclaimer("December 2026 mein shaadi hogi; yeh ek anumanit mauka hai, pakki ghatna ya tareekh nahi."), "December 2026 mein shaadi hogi; yeh ek anumanit mauka hai, pakki ghatna ya tareekh nahi.");
+});
 const reply = (text) => ({ finish_reason: "stop", message: { content: text } });
 const tool = (id, name, args) => ({
   id,
