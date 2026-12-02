@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {openCalculationAnswer} from '../extensions/reviewed-reading/direct/open-calculation-adapter.mjs';
+import {sourceDate, sourceTime} from '../extensions/reviewed-reading/direct/source-engine.mjs';
+import {matchingFormText} from '../extensions/reviewed-reading/direct/matching-text.mjs';
+
+const env={OPENROUTER_API_KEY:'test',ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED:'0'};
+const value={user_id:'synthetic-split-date',language:'hinglish',reply_surface:'whatsapp',
+  query:'Ab meri shaadi ka samay batao',history:[
+    {role:'user',text:'Meri birth details: 18.9.94 rat 11baje Jaipur Rajasthan'},
+    {role:'assistant',text:'Janm ka four-digit year?'},
+    {role:'user',text:'1994'},
+    {role:'assistant',text:'Janm ka mahina?'},
+    {role:'user',text:'18 sitamber'},
+  ]};
+
+test('explicit day/month and corrected year reach a real chart without repeating the form',async()=>{
+  let calls=0;
+  const answer=await openCalculationAnswer(value,{env,fetchImpl:async(url,options)=>{
+    const body=JSON.parse(options.body);
+    assert.equal(body.response_format,undefined);
+    if(++calls===1)return Response.json({choices:[{finish_reason:'tool_calls',message:{tool_calls:[{
+      id:'split',type:'function',function:{name:'mcp__VedAstro__get_horoscope_predictions',arguments:JSON.stringify({subject:'other',birth_fields:{
+        date:{message_index:4,text:'18 sitamber',year_source:{message_index:2,text:'1994'}},
+        time:{message_index:0,text:'rat 11baje'},place:{message_index:0,text:'Jaipur Rajasthan'},
+      }})},
+    }]}}]});
+    const result=JSON.parse(body.messages.at(-1).content);
+    assert.ok(result.chart_factors,JSON.stringify(result));
+    return Response.json({choices:[{finish_reason:'stop',message:{content:'Chart ke hisaab se yeh samay behtar hai.'}}]});
+  }});
+  assert.equal(calls,2);
+  assert.deepEqual(answer.answer_reading_tools,['get_horoscope_predictions']);
+});
+
+for(const [label,index,text,history] of [
+  ['assistant year',1,'1994',[{role:'assistant',text:'1994'}]],
+  ['phone substring',0,'1994',[{role:'user',text:'919941234567'}]],
+  ['guessed year',0,'1994',[{role:'user',text:'assume 1994'}]],
+])test(`split date rejects ${label}`,async()=>{
+  let calls=0;
+  const rows=[...history,{role:'user',text:'18 sitamber rat 11baje Jaipur Rajasthan'},{role:'user',text:'1994'}];
+  await openCalculationAnswer({...value,history:rows},{env,fetchImpl:async(url,options)=>{
+    const body=JSON.parse(options.body);
+    calls++;
+    if(calls===2)assert.equal(JSON.parse(body.messages.at(-1).content).status,'retry_arguments');
+    if(calls<=2)return Response.json({choices:[{finish_reason:'tool_calls',message:{tool_calls:[{
+      id:'source'+calls,type:'function',function:{name:'mcp__VedAstro__get_horoscope_predictions',arguments:JSON.stringify({subject:'other',birth_fields:{
+        date:{message_index:rows.length-2,text:'18 sitamber',year_source:calls===1?{message_index:label==='assistant year'?0:index,text}:{message_index:rows.length-1,text:'1994'}},
+        time:{message_index:rows.length-2,text:'rat 11baje'},place:{message_index:rows.length-2,text:'Jaipur Rajasthan'},
+      }})},
+    }]}}]});
+    assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+    return Response.json({choices:[{finish_reason:'stop',message:{content:'Here is the source-backed reading.'}}]});
+  }});
+});
+
+test('Roman month and compact night clock retain their exact calendar meaning',()=>{
+  assert.equal(sourceDate('18 sitamber 1994'),'18/9/1994');
+  assert.equal(sourceTime(matchingFormText('rat 11baje')),'23:00');
+  assert.equal(matchingFormText('rat 12baje'),'');
+});

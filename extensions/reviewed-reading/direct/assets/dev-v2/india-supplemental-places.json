@@ -1,4 +1,5 @@
 [
   ["osm:node/9499278542", "Gundlawada", 24.0470911, 76.1838341, "Madhya Pradesh", "Agar Malwa", ["Gundlawada", "Gundlavda"], ["Susner", "Soyatkala", "Shajapur"]],
-  ["cgwb:darbhanga-nhns-2022:9", "Sakri", 26.22378, 86.07729, "Bihar", "Darbhanga", ["Sakri"], ["Manigachi", "Manigachhi"]]
+  ["cgwb:darbhanga-nhns-2022:9", "Sakri", 26.22378, 86.07729, "Bihar", "Darbhanga", ["Sakri"], ["Manigachi", "Manigachhi"]],
+  [1261309, "Nipani", 16.399, 74.38285, "Karnataka", "Belagavi", ["Nipani", "Nippani", "निपाणी", "निपानी", "ನಿಪ್ಪಾಣಿ"], ["Chikodi", "Chikkodi", "Chikkodi Taluka", "चिक्कोडी", "चिकोडी", "Belgaum", "बेळगांव", "बेळगाव", "बेलगाम"]]
 ]

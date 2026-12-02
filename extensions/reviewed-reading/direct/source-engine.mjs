@@ -22,7 +22,8 @@ export function sourceDate(value) {
     "december",
   ];
   const monthNumber = (name) => {
-    const token = String(name).toLowerCase().replace(/\.$/, "");
+    let token = String(name).toLowerCase().replace(/\.$/, "");
+    if (["sitamber", "sitambar"].includes(token)) token = "september";
     return (
       months.findIndex(
         (month) =>

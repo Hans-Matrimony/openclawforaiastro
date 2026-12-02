@@ -237,6 +237,20 @@ export async function openCalculationAnswer(
           };
         }
         copiedFields[field === "place" ? "location_name" : field] = selected.text.trim();
+        if (field === "date" && selected.year_source !== undefined) {
+          const year = selected.year_source;
+          const yearMessage = year?.message_index === -1 || year?.message_index === (value.history ?? []).slice(-20).length
+            ? {role:"user",text:value.query}
+            : Number.isInteger(year?.message_index) && year.message_index >= 0 ? (value.history ?? []).slice(-20)[year.message_index] : null;
+          if (yearMessage?.role !== "user" || !/^\d{4}$/.test(year?.text ?? "") || !new RegExp(`(?<!\\d)${year.text}(?!\\d)`).test(yearMessage.text)
+              || /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(yearMessage.text)
+              || !/^\d{1,2}(?:st|nd|rd|th)?\s+[a-z]+\.?$/i.test(selected.text.trim())) {
+            return {status:"retry_arguments",field:"date",reason:"Select the exact day and named month and the explicit four-digit year from user messages for the same person. Never infer a century or copy assistant text. Existing source fields are not missing."};
+          }
+          try {copiedFields.date = sourceDate(selected.text.trim()+" "+year.text);} catch {
+            return {status:"retry_arguments",field:"date",reason:"The selected date parts do not make a valid date. Recheck the user's original day, month and four-digit year; do not invent a value."};
+          }
+        }
         if (field === "time") {
           try {
             sourceTime(copiedFields.time);
@@ -250,7 +264,7 @@ export async function openCalculationAnswer(
             }
           }
         }
-        fields.push(selected.text.trim());
+        fields.push(field === "date" && selected.year_source ? copiedFields.date : selected.text.trim());
       }
       if (subject === "other") {
         proof = fields.every(Boolean)

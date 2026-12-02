@@ -65,7 +65,7 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "a05267e09006c255bcb654c88a5d6116e742a1bfb109625ad2f5e4ab25d1aadf",
+      "sha256": "014c06f3e10039adbaa1b61525133c3832a5c064682c7466b551cd77ec2d17eb",
       "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks."
     },
     {
@@ -85,11 +85,11 @@
     },
     {
       "path": "india-supplemental-places.json",
-      "sha256": "a0238f363b7359ea3c1afff35888eeb0d734a4f5eea79a7602990b8ebd451b71"
+      "sha256": "ff82b69ec396556a0bcbb47e3449f98cd384fbbf301da512d827dc1116f00976"
     },
     {
       "path": "india-supplemental-places.LICENSE.txt",
-      "sha256": "bba693707aa9f293cb153a62d9bdba85a94d877b95331d592fad1aadc252e414"
+      "sha256": "33d12087a3794293f00ebafb6607071f9580e57932d96d39273acf89220d4431"
     }
   ]
 }

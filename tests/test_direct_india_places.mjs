@@ -3,6 +3,15 @@ import test from "node:test";
 import { geocode, get_horoscope_predictions } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
+void test('Nipani retains its locality point with the source-corrected Karnataka identity',()=>{
+  for(const text of ['Nipani Karnataka','Nippani Belagavi Karnataka','Nipani Chikodi Belgaum Karnataka',
+                    'निपाणी तालुका चिक्कोडी जिल्हा बेळगांव']){
+    assert.deepEqual(geocode(text),{name:'Nipani',latitude:16.399,longitude:74.38285,tzOffset:'+05:30'},text);
+  }
+  assert.equal(geocode('Nipani Maharashtra'),null);
+  assert.notEqual(geocode('Nipani Karnataka')?.latitude,geocode('Belagavi Karnataka')?.latitude);
+});
+
 void test("Sakri resolves with its supplied Bihar district/block without choosing a namesake", () => {
   for (const text of ['Sakri Darbhanga Bihar', 'Sakri gaon Bihar',
                       'Sakri gaon prakhand Manigachi jila Darbhanga Bihar', 'Sakri Manigachhi']) {

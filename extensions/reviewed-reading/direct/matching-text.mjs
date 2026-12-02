@@ -13,7 +13,7 @@ export function matchingFormText(text) {
   // A night qualifier establishes PM for evening hours. Keep midnight and
   // early-hours/date-boundary cases unresolved unless explicitly supplied.
   let invalidNight = false;
-  const night = "(?:raat|ratri|night|रात्रि|रात)";
+  const night = "(?:raat|rat|ratri|night|रात्रि|रात)";
   const toNightClock = (token, period) => {
     const parts = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(token);
     if (!parts || +parts[1] < 6 || +parts[1] > 11 || +(parts[2] ?? 0) > 59
@@ -23,7 +23,7 @@ export function matchingFormText(text) {
     }
     return `${+parts[1]}:${String(+(parts[2] ?? 0)).padStart(2,"0")} PM`;
   };
-  text = text.replace(new RegExp(`(?<![\\p{L}])${night}[ \\t]+(\\d[\\d:.]*)(?:[ \\t]+(?:baje|bajey|बजे))?(?:[ \\t]*(am|pm))?(?![\\p{L}\\p{N}:.])`,"giu"),
+  text = text.replace(new RegExp(`(?<![\\p{L}])${night}[ \\t]+(\\d[\\d:.]*)(?:[ \\t]*(?:baje|bajey|बजे))?(?:[ \\t]*(am|pm))?(?![\\p{L}\\p{N}:.])`,"giu"),
     (_,token,period)=>toNightClock(token,period));
   text = text.replace(new RegExp(`\\b(\\d[\\d:.]*)(?:[ \\t]*(am|pm))?(?:[ \\t]+(?:baje|bajey|बजे|ke[ \\t]+timing))?[ \\t]+${night}(?![\\p{L}])`,"giu"),
     (_,token,period)=>toNightClock(token,period));

@@ -5,7 +5,10 @@ import supplementalPlaces from "./india-supplemental-places.json" with { type: "
 const normalize = (text) => String(text ?? "").normalize("NFKD")
   .replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const index = new Map();
-for (const row of [...places, ...supplementalPlaces]) {
+// Source-backed corrections replace the matching GeoNames ID, avoiding a
+// second conflicting entry (for example Nipani's incorrect border state).
+const correctedIds = new Set(supplementalPlaces.map(row => row[0]));
+for (const row of [...places.filter(row => !correctedIds.has(row[0])), ...supplementalPlaces]) {
   for (const alias of row[6]) {
     const key = normalize(alias);
     if (!key) continue;
@@ -28,9 +31,9 @@ function qualifiersMatch(text, row) {
   const phrases = [state, district, ...(row[7] ?? []), ...abbreviations,
     ...abbreviations.filter(alias => /^[a-z]{2}$/.test(alias)).map(alias => alias.split("").join(" ")),
     ...(regions.states[row[4]] ?? []), ...(regions.districts[row[4]]?.[row[5]] ?? []),
-    ...regions.country]
+    ...regions.country, "तालुका", "जिल्हा", "जिला"]
     .map(normalize).filter(Boolean).sort((a, b) => b.length - a.length);
-  let remaining = text.replace(/\b(?:district|dist|state|village|gaon|jila|zila|block|prakhand|tehsil)\b/gu, "").replace(/\s+/gu, " ").trim();
+  let remaining = text.replace(/\b(?:district|dist|state|village|gaon|jila|zila|block|prakhand|tehsil|taluka|taluk)\b/gu, "").replace(/(?:तालुका|जिल्हा|जिला)/gu, "").replace(/\s+/gu, " ").trim();
   while (remaining) {
     const phrase = phrases.find(p => remaining === p || remaining.startsWith(p + " "));
     if (!phrase) return false;

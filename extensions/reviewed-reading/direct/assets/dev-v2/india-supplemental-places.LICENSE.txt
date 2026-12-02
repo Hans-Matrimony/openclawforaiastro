@@ -24,3 +24,15 @@ Administrative qualifier: Darbhanga district's official agriculture notice
 identifies Sangita Traders Sakri, Manigachhi:
 https://darbhanga.nic.in/agriculture/
 This independently sourced government reference is separate from the OSM row.
+
+Nipani administrative correction, retrieved 2026-12-02:
+GeoNames ID 1261309's existing locality point (16.399, 74.38285) is retained.
+Its incorrect Maharashtra state is corrected to Karnataka, Belagavi district.
+District government administrative identity (Nippani and Chikodi):
+https://belagavi.nic.in/en/tehsil/
+Independent government court-complex reference within Nipani:
+Karnataka Court Complexes Latitude and Longitude Statistics, page 1,
+Belagavi / Nipani Court Complex, 16.406639 N, 74.372056 E.
+https://cdnbbsr.s3waas.gov.in/s3ec01e4a93f0332b2519177ed55741ea4/uploads/2023/10/2023101196.pdf
+This corrects the locality's administrative identity; it does not substitute
+Chikodi or Belagavi city for Nipani and does not infer a birth address.

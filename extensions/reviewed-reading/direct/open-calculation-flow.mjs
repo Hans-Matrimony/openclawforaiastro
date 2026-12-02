@@ -92,6 +92,7 @@ const birthFieldsSchema = {
             description:
               "Exact user-written field value, without labels or surrounding prose. For place, omit conversational endings such as me, mein, hai or a trailing question; for example select Mumbai Maharashtra from Mumbai Maharashtra me. Keep the actual locality and its district/state qualifiers.",
           },
+          ...(field === "date" ? {year_source:{type:"object",description:"Only when the day and named month were supplied separately from an explicit four-digit birth year for the same person. Copy the exact year and its user-message index; never infer a century.",properties:{message_index:{type:"integer"},text:{type:"string"}},required:["message_index","text"],additionalProperties:false}} : {}),
         },
         required: ["message_index", "text"],
         additionalProperties: false,
@@ -234,6 +235,7 @@ export async function openCalculationFlow(
       role: "system",
       content:
         instruction +
+        "\nIf the user supplied their birth day/month and four-digit year in separate replies, select the exact day and named month as birth_fields.date.text and the exact four-digit year with its own index as birth_fields.date.year_source. Use only user-authored sources for the same person, including explicit year corrections. Do not ask them to rewrite an already supplied date in another format.\n" +
         "\nIf profile.ownership_conflict is present, the stored profile is named for another person, not the user who explicitly identified themselves. Its birth fields have been withheld. Use only the user's own source-backed fields from history, keeping the partner separate. If those fields are absent, explain the ownership mismatch briefly and ask only for the user's genuinely missing fields. Do not call it a calculation outage, repeat an already answered identity question, or infer the user's gender from the conflicting profile.\n" +
         "\nIf a stored self birth field is invalid but the same user already supplied its complete correction in user-authored history, use birth_fields for ONLY that field, copying the exact source substring and index. Never infer a two-digit year's century. All three birth_fields are required for another person. An invalid self field does not make the other saved fields missing. Never mix people or change a valid self profile from a relative's details.\n" +
         personaInstruction(value) +
