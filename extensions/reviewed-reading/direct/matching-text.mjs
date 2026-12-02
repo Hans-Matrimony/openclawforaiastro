@@ -11,6 +11,14 @@ export function matchingFormText(text) {
     return "";
   }
   const normalized = text
+    // Normalize only explicit dayparts, never guess AM/PM from a bare hour.
+    // Ambiguous night/noon boundaries and conflicting suffixes stay untouched.
+    .replace(/\b(subah|morning|shaam|sham|evening)[ \t]+(\d{1,2})(?::(\d{2}))?(?:[ \t]+(?:baje|bajey|o'clock))?\b(?![ \t]*(?:am|pm)\b)/gi,
+      (original, part, hour, minute) => {
+        const h = Number(hour), m = Number(minute ?? 0);
+        if (h < 1 || h > 11 || m > 59) return original;
+        return `${h}:${String(m).padStart(2, "0")} ${/^(subah|morning)$/i.test(part) ? "AM" : "PM"}`;
+      })
     .replace(datePattern, (date) => {
       const parts = /^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)\.?\s*,?\s*(\d{4})$/i.exec(date);
       return `${parts[1]}/${months.indexOf(parts[2].slice(0, 3).toLowerCase()) + 1}/${parts[3]}`;

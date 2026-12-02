@@ -565,7 +565,7 @@ test('non-transient and non-JSON provider errors retain safe status without repl
   assert.equal(calls, 1);
 });
 
-for (const mode of ["app", "web", "whatsapp", "invented", "assistant"]) {
+for (const mode of ["app", "web", "whatsapp", "natural", "invented", "assistant"]) {
   test(`split birth answers retain provenance and calculate: ${mode}`, async () => {
     let calls = 0,
       readings = 0;
@@ -579,7 +579,7 @@ for (const mode of ["app", "web", "whatsapp", "invented", "assistant"]) {
       { role: "assistant", text: "Please repeat the details" },
     ];
     const result = await openCalculationAnswer(
-      { ...value, history, query: "3:00 AM tha, ab batao", reply_surface: valid ? mode : "app" },
+      { ...value, history, query: mode === "natural" ? "Subah 3 baje" : "3:00 AM tha, ab batao", reply_surface: ["app", "web", "whatsapp"].includes(mode) ? mode : "app" },
       {
         env,
         makeTools: (options) =>
@@ -601,7 +601,7 @@ for (const mode of ["app", "web", "whatsapp", "invented", "assistant"]) {
               event: "marriage",
               birth_fields: {
                 date: { message_index: 1, text: "3 January 2002" },
-                time: { message_index: 6, text: "3:00 AM" },
+                time: { message_index: 6, text: mode === "natural" ? "Subah 3 baje" : "3:00 AM" },
                 place: { message_index: 3, text: mode === "invented" ? "Jaipur" : "Delhi" },
               },
             });
