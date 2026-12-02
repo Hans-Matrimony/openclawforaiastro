@@ -216,6 +216,19 @@ export async function openCalculationAnswer(
           };
         }
         copiedFields[field === "place" ? "location_name" : field] = selected.text.trim();
+        if (subject === "self" && field === "time") {
+          try {
+            sourceTime(copiedFields.time);
+          } catch {
+            // Apply the same explicit daypart normalization used by relative
+            // forms, after the exact user-authored substring was verified.
+            try {
+              copiedFields.time = sourceTime(matchingFormText(selected.text.trim()));
+            } catch {
+              // Preserve unresolved input so only the time is clarified.
+            }
+          }
+        }
         fields.push(selected.text.trim());
       }
       if (subject === "other") {

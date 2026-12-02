@@ -735,12 +735,12 @@ void test("a mismatched source index requests corrected arguments rather than re
   assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
 });
 
-void test("self birth fragments accumulate across tool calls without a saved profile", async () => {
+for (const time of ["12.12 pm", "Subah 3 baje", "shaam 6.45 baje"]) test(`self birth fragments accumulate across tool calls without a saved profile: ${time}`, async () => {
   let calls = 0,
     readings = 0;
   const history = [
     { role: "user", text: "15031992" },
-    { role: "user", text: "12.12 pm" },
+    { role: "user", text: time },
   ];
   const result = await openCalculationAnswer(
     { ...value, birth: null, history, query: "Mumbai Maharashtra" },
@@ -752,7 +752,7 @@ void test("self birth fragments accumulate across tool calls without a saved pro
           reading: async (name, args) => {
             readings++;
             assert.equal(args.birth_date, "15031992");
-            assert.equal(args.birth_time, "12.12 pm");
+            assert.equal(args.birth_time, time === "12.12 pm" ? time : time.startsWith("Subah") ? "03:00" : "18:45");
             return sourceReading(name, args, null, { rawSource: true });
           },
         }),
@@ -767,7 +767,7 @@ void test("self birth fragments accumulate across tool calls without a saved pro
           return response(
             selected("self", {
               birth_fields: {
-                time: { message_index: 1, text: "12.12 pm" },
+                time: { message_index: 1, text: time },
                 place: { message_index: -1, text: "Mumbai Maharashtra" },
               },
             }),
