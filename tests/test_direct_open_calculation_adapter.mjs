@@ -117,7 +117,7 @@ for (const supplied of [true, false]) {
           }
           if (!body.response_format) {
             const evidence = JSON.parse(body.messages.at(-1).content);
-            assert.equal(evidence.status === "unavailable", !supplied);
+            assert.equal(evidence.status === "retry_arguments", !supplied);
           }
           return response(
             choice(body.response_format ? '{"ok":true,"issues":[]}' : "Here is the response."),
@@ -128,6 +128,37 @@ for (const supplied of [true, false]) {
     assert.equal(readings, supplied ? 1 : 0);
   });
 }
+
+for (const error of ["subject", "source_index", "form_copy"]) test(`birth argument ${error} is corrected internally without restarting collection`, async () => {
+  let calls=0, readings=0;
+  const form="18-04-1996, 3:00 AM, Jaipur Rajasthan";
+  const history=[{role:"user",text:"Mere bete ki shaadi kab hogi?"},{role:"user",text:form},{role:"assistant",text:"Details mil gayi."}];
+  const result=await openCalculationAnswer({...value,query:"Haan ab batao",history},{env,
+    makeTools: options=>createTools({...options,reading:async(name,args)=>{
+      readings++;assert.equal(args.location_name,"Jaipur Rajasthan");
+      return sourceReading(name,args,null,{rawSource:true});
+    }}),
+    fetchImpl:async(url,options)=>{
+      const body=JSON.parse(options.body);calls++;
+      if(calls<=2){
+        if(calls===2){
+          const result=JSON.parse(body.messages.at(-1).content);
+          assert.equal(result.status,"retry_arguments");
+          assert.match(result.reason,/argument|indexed/i);
+        }
+        return response(selected(calls===1&&error==="subject"?undefined:"other",{
+          birth_message_index:calls===1&&error==="source_index"?2:1,
+          birth_form_text:calls===1&&error==="form_copy"?"18-04-1996, 3:00 AM, Delhi":form
+        }));
+      }
+      if(!body.response_format)assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+      return response(choice(body.response_format?'{"ok":true,"issues":[]}':"Here is the calculated answer."));
+    }
+  });
+  assert.equal(readings,1);
+  assert.equal(result.answer_outcome,"answered");
+  assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
+});
 
 test("car argument errors are retryable and corrected purchase reaches the real calculator", async () => {
   let calls = 0,

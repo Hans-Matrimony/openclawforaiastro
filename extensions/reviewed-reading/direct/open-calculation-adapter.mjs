@@ -119,7 +119,10 @@ export async function openCalculationAnswer(
       ].includes(name) &&
       !["self", "other"].includes(subject)
     ) {
-      throw Error("Calculation subject required");
+      return {
+        status: "retry_arguments",
+        reason: "Select subject self or other from the requested person in the conversation. This is a missing tool argument, not missing user details; do not ask the user to repeat their birth form.",
+      };
     }
     if (subject === "self" && value.profile_update_status === "needs_confirmation") {
       return {
@@ -136,9 +139,10 @@ export async function openCalculationAnswer(
     ) {
       const message = (value.history ?? []).slice(-20)[args.birth_message_index];
       if (message?.role !== "user") {
-        throw Object.assign(Error("Birth source must be user-authored"), {
-          code: "birth_details_required",
-        });
+        return {
+          status: "retry_arguments",
+          reason: "The selected birth_message_index is not a user-authored message. Inspect the indexed conversation and select the user's actual birth form or use birth_fields. Do not treat this argument error as missing birth details or ask the user to repeat them.",
+        };
       }
       proof = message.text;
     }
@@ -152,9 +156,10 @@ export async function openCalculationAnswer(
           !proof.includes(args.birth_form_text) ||
           /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(proof)
         ) {
-          throw Object.assign(Error("Birth form must be copied from the selected user message"), {
-            code: "birth_details_required",
-          });
+          return {
+            status: "retry_arguments",
+            reason: "Copy birth_form_text exactly from the selected user message, or use birth_fields with exact text and source indices. Never use assistant text, examples or negated values. This is an argument correction; the user has not necessarily omitted any details, so inspect the conversation before asking them anything.",
+          };
         }
         proof = args.birth_form_text;
       }
