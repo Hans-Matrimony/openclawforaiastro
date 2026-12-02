@@ -1,6 +1,7 @@
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
 export function sourceDate(value) {
-  const text = String(value ?? "").trim();
+  const text = String(value ?? "").trim()
+    .replace(/^(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{1,4})$/, "$1$2$3$2$4");
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
   const dmy = /^(\d{1,2})([/. -])(\d{1,2})\2(\d{4})$/.exec(text);
   const compact = /^(\d{2})(\d{2})(\d{4})$/.exec(text);
@@ -57,7 +58,8 @@ export function sourceDate(value) {
 }
 
 export function sourceTime(value) {
-  const match = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(AM|PM))?$/i.exec(String(value ?? "").trim());
+  const text = String(value ?? "").trim().replace(/^(\d{1,2})-(\d{2})\s*(AM|PM)$/i, "$1:$2 $3");
+  const match = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(AM|PM))?$/i.exec(text);
   if (!match) {
     throw new Error("Invalid birth time");
   }

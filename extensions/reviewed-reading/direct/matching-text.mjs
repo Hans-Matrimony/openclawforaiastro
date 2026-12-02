@@ -10,6 +10,24 @@ export function matchingFormText(text) {
   if (typeof text !== "string" || text.length > 8000) {
     return "";
   }
+  // A night qualifier establishes PM for evening hours. Keep midnight and
+  // early-hours/date-boundary cases unresolved unless explicitly supplied.
+  let invalidNight = false;
+  const night = "(?:raat|ratri|night|रात्रि|रात)";
+  const toNightClock = (token, period) => {
+    const parts = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(token);
+    if (!parts || +parts[1] < 6 || +parts[1] > 11 || +(parts[2] ?? 0) > 59
+        || (period && period.toLowerCase() !== "pm")) {
+      invalidNight = true;
+      return "";
+    }
+    return `${+parts[1]}:${String(+(parts[2] ?? 0)).padStart(2,"0")} PM`;
+  };
+  text = text.replace(new RegExp(`(?<![\\p{L}])${night}[ \\t]+(\\d[\\d:.]*)(?:[ \\t]+(?:baje|bajey|बजे))?(?:[ \\t]*(am|pm))?(?![\\p{L}\\p{N}:.])`,"giu"),
+    (_,token,period)=>toNightClock(token,period));
+  text = text.replace(new RegExp(`\\b(\\d[\\d:.]*)(?:[ \\t]*(am|pm))?(?:[ \\t]+(?:baje|bajey|बजे|ke[ \\t]+timing))?[ \\t]+${night}(?![\\p{L}])`,"giu"),
+    (_,token,period)=>toNightClock(token,period));
+  if (invalidNight) return "";
   // A clock must be consumed completely. Never use the valid-looking prefix
   // of seconds, an invalid suffix, or an explicitly unresolved AM/PM choice.
   if (/\b(?:am|pm)[ \t]*(?:ya|or|\/)[ \t]*(?:am|pm)\b/i.test(text)) return "";
@@ -21,6 +39,10 @@ export function matchingFormText(text) {
     if (match[3] && match[3].toLowerCase() !== expected) return "";
   }
   const normalized = text
+    .replace(/\b(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{4})\b/g, "$1$2$3$2$4")
+    .replace(/\b(\d{1,2}) (\d{1,2}) (\d{4})\b/g, "$1/$2/$3")
+    // A hyphenated clock is unambiguous only with an explicit meridiem.
+    .replace(/\b(\d{1,2})-(\d{2})\s*(am|pm)\b/gi, "$1:$2 $3")
     // Normalize only explicit dayparts, never guess AM/PM from a bare hour.
     // Ambiguous night/noon boundaries and conflicting suffixes stay untouched.
     .replace(daypartClock,

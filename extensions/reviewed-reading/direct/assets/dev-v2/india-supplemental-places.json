@@ -1,3 +1,4 @@
 [
-  ["osm:node/9499278542", "Gundlawada", 24.0470911, 76.1838341, "Madhya Pradesh", "Agar Malwa", ["Gundlawada", "Gundlavda"], ["Susner", "Soyatkala", "Shajapur"]]
+  ["osm:node/9499278542", "Gundlawada", 24.0470911, 76.1838341, "Madhya Pradesh", "Agar Malwa", ["Gundlawada", "Gundlavda"], ["Susner", "Soyatkala", "Shajapur"]],
+  ["cgwb:darbhanga-nhns-2022:9", "Sakri", 26.22378, 86.07729, "Bihar", "Darbhanga", ["Sakri"], ["Manigachi", "Manigachhi"]]
 ]

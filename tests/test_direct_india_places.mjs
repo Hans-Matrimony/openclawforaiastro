@@ -3,6 +3,20 @@ import test from "node:test";
 import { geocode, get_horoscope_predictions } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
+void test("Sakri resolves with its supplied Bihar district/block without choosing a namesake", () => {
+  for (const text of ['Sakri Darbhanga Bihar', 'Sakri gaon Bihar',
+                      'Sakri gaon prakhand Manigachi jila Darbhanga Bihar', 'Sakri Manigachhi']) {
+    assert.deepEqual(geocode(text), {name:'Sakri',latitude:26.22378,longitude:86.07729,tzOffset:'+05:30'}, text);
+  }
+  assert.equal(geocode('Sakri'),null,'unqualified namesakes remain ambiguous');
+  assert.equal(geocode('Sakri Darbhanga Maharashtra'),null);
+  assert.notEqual(geocode('Sakri Maharashtra')?.latitude,26.22378);
+  assert.notEqual(geocode('Sakri Chhattisgarh')?.latitude,26.22378);
+  const chart=get_horoscope_predictions({birth_date:'18/04/1996',birth_time:'20:30',location_name:'Sakri Manigachi Darbhanga Bihar'});
+  assert.ok(chart);
+  assert.doesNotMatch(JSON.stringify(chart),/birthplace_unresolved|NaN/);
+});
+
 void test("unlisted birth towns resolve from source data without a nearby-city substitution", () => {
   for (const [text, latitude, longitude] of [
     ["Madhubani Bihar India", 26.35367, 86.07169],

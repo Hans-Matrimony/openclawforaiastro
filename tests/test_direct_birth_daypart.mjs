@@ -2,6 +2,27 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {matchingFormText} from '../extensions/reviewed-reading/direct/matching-text.mjs';
 import {confirmedFormBirth, birthKey} from '../extensions/reviewed-reading/direct/birth-evidence.mjs';
+import {sourceDate,sourceTime} from '../extensions/reviewed-reading/direct/source-engine.mjs';
+
+test('spaced dates and meridiem-qualified hyphen clocks assemble a complete one-line form',()=>{
+  const form=matchingFormText('18- 4-1996  3-20 pm  Vadnagar');
+  assert.equal(birthKey(confirmedFormBirth(form))?.time,'15:20');
+  assert.equal(birthKey(confirmedFormBirth(form))?.date,'1996-4-18');
+  assert.equal(sourceDate('18- 4-1996'),'18/4/1996');
+  assert.equal(sourceTime('3-20 pm'),'15:20');
+  assert.throws(()=>sourceTime('3-20'));
+  assert.equal(confirmedFormBirth(matchingFormText('18- 4-1996 3-20 Vadnagar')),null);
+});
+
+test('night qualifiers and spaced dates reach the calculation without a repeated AM/PM question',()=>{
+  for(const text of ['8:30 ke timing ratri','ratri 8:30','8:30 baje raat','रात 8:30 बजे']) {
+    assert.equal(sourceTime(matchingFormText(text)),'20:30',text);
+    assert.equal(birthKey(confirmedFormBirth(matchingFormText(`18 04 1996\n${text}\nPlace: Jaipur Rajasthan`)))?.time,'20:30',text);
+  }
+  for(const text of ['ratri 12:30','raat 1:30','8:30 AM ratri','subah 8:30 ratri','ratri 8:300']) {
+    assert.equal(matchingFormText(text),'',text);
+  }
+});
 
 test('explicit conversational dayparts assemble a source-backed birth form', () => {
   for (const [text, time] of [['Subah 3 baje','3:0'],['subah 3:30 baje','3:30'],['shaam 6 baje','18:0'],['morning 7','7:0'],['evening 8:15','20:15']]) {

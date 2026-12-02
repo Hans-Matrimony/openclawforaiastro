@@ -193,6 +193,7 @@ export async function openCalculationFlow(
     execute,
     savedContext = [],
     memoryUpdateStatus = null,
+    reviewEnabled = true,
     now = () => new Date(),
     signal,
     redact = (text) => text,
@@ -304,6 +305,7 @@ export async function openCalculationFlow(
           signal?.throwIfAborted();
           result = {
             status: "unavailable",
+            ...(error.code === "birthplace_unresolved" ? { reason_code: "birthplace_unresolved" } : {}),
             reason:
               error.code === "birthplace_unresolved"
                 ? "The supplied birthplace lookup failed. The user's supplied birthplace, date and time are not missing. Retain those details and the requested person's identity. Do not substitute a nearby city or repeat an identical failed lookup. Ask one targeted question for a NEW location identifier: the village's local-language spelling or its tehsil, whichever has not already been supplied. Do not ask again for the date, time, district or state already in context. If all these clarifications have already been supplied, briefly explain that exact-location resolution remains unavailable without repeating the questions. A targeted clarification is needs_details; this failure establishes no chart facts or timing."
@@ -324,6 +326,34 @@ export async function openCalculationFlow(
     const reply = removeRedundantTimingDisclaimer(message?.content?.trim());
     if (!reply) {
       throw Error("Empty open calculation answer");
+    }
+    const unattemptedFailure =
+      evidence.length === 0 &&
+      /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart/iu.test(reply);
+    if (!reviewEnabled) {
+      // Source/person validation still runs inside execute. Do not add a second
+      // model judge that can turn a usable reply into a generic service error.
+      const latest = evidence.at(-1)?.result;
+      if (latest?.status === "retry_arguments" || unattemptedFailure) {
+        requireCalculation = true;
+        messages.push({ role: "assistant", content: reply }, {
+          role: "user", content: unattemptedFailure
+            ? "No calculation has been attempted. Call the relevant calculation tool before claiming an outage. Use the saved profile or the exact user-authored fields already supplied."
+            : "The calculation returned retry_arguments. Correct the tool arguments using the exact user-authored fields already supplied; do not ask the user to repeat them or treat this as missing details. Then answer the pending question.",
+        });
+        continue;
+      }
+      const successful = evidence.filter(e => ![
+        "unavailable", "needs_birth_details", "confirmation_required", "retry_arguments",
+      ].includes(e.result?.status));
+      const needsDetails = latest && (["needs_birth_details", "confirmation_required"].includes(latest.status)
+        || latest.reason_code === "birthplace_unresolved");
+      return {
+        reply, modelCalls, evidence,
+        outcome: needsDetails ? "needs_details" : evidence.length && !successful.length ? "calculation_unavailable" : "answered",
+        tools: [...new Set(successful.map(e => bare(e.name)))],
+        reviewed: false,
+      };
     }
     const reviewed = await call({
       messages: [
@@ -358,11 +388,6 @@ export async function openCalculationFlow(
       review.issues.push(scriptIssue);
       review.ok = false;
     }
-    const unattemptedFailure =
-      evidence.length === 0 &&
-      /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart/iu.test(
-        reply,
-      );
     if (
       review.ok === true &&
       review.needs_calculation !== true &&

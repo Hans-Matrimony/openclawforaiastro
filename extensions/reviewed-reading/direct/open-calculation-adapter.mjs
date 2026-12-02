@@ -408,6 +408,7 @@ export async function openCalculationAnswer(
       getModelCalls: () => transportCalls,
       savedContext,
       memoryUpdateStatus,
+      reviewEnabled: env.ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED !== "0",
       signal,
       now,
       redact,
@@ -467,7 +468,7 @@ export async function openCalculationAnswer(
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,
       answer_usage: usage,
-      answer_validation: ["open_calculation_evidence_reviewed"],
+      answer_validation: [result.reviewed === false ? "open_calculation_source_checked" : "open_calculation_evidence_reviewed"],
       answer_response_flow: "open_calculation",
       answer_outcome: result.outcome,
     };

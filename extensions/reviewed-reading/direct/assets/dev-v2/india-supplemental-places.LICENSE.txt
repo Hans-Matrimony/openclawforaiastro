@@ -12,3 +12,15 @@ Historical Shajapur district identity:
 https://censusindia.gov.in/nada/index.php/catalog/754/download/2666/DH_2011_2319_PART_A_DCHB_SHAJAPUR.pdf
 Fields: source ID, name, latitude, longitude, state, district, name aliases,
 record-specific administrative qualifiers. No nearby-city substitution.
+
+Sakri reference, retrieved 2026-12-02:
+Central Ground Water Board, Darbhanga district technical report,
+Annexure I: NHNS location data of Darbhanga district, Bihar, row 9,
+printed page 107 (PDF page 115): Sakri, 26.22378 N, 86.07729 E.
+https://cgwb.gov.in/cgwbpnm/public/uploads/documents/16996003651800945289file.pdf
+This is the published Sakri locality monitoring reference, not an individual
+birth address or a substitute for Darbhanga city or Manigachhi block centre.
+Administrative qualifier: Darbhanga district's official agriculture notice
+identifies Sangita Traders Sakri, Manigachhi:
+https://darbhanga.nic.in/agriculture/
+This independently sourced government reference is separate from the OSM row.

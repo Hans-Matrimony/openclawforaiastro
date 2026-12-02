@@ -30,7 +30,7 @@ function qualifiersMatch(text, row) {
     ...(regions.states[row[4]] ?? []), ...(regions.districts[row[4]]?.[row[5]] ?? []),
     ...regions.country]
     .map(normalize).filter(Boolean).sort((a, b) => b.length - a.length);
-  let remaining = text.replace(/\b(?:district|dist|state)\b/gu, "").replace(/\s+/gu, " ").trim();
+  let remaining = text.replace(/\b(?:district|dist|state|village|gaon|jila|zila|block|prakhand|tehsil)\b/gu, "").replace(/\s+/gu, " ").trim();
   while (remaining) {
     const phrase = phrases.find(p => remaining === p || remaining.startsWith(p + " "));
     if (!phrase) return false;
