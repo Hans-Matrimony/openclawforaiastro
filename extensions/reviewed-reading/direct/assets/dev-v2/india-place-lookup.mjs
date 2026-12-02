@@ -26,6 +26,9 @@ const stateAliases = {
 };
 
 function qualifiersMatch(text, row) {
+  // Some village names have multiple known namesakes within the same district.
+  // Resolve such a supplemental record only with its explicit required taluka.
+  if (row[8]?.length && !row[8].some(value => (` ${text} `).includes(` ${normalize(value)} `))) return false;
   const state = normalize(row[4]), district = normalize(row[5]);
   const abbreviations = stateAliases[state] ?? [];
   const phrases = [state, district, ...(row[7] ?? []), ...abbreviations,

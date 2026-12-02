@@ -36,3 +36,13 @@ Belagavi / Nipani Court Complex, 16.406639 N, 74.372056 E.
 https://cdnbbsr.s3waas.gov.in/s3ec01e4a93f0332b2519177ed55741ea4/uploads/2023/10/2023101196.pdf
 This corrects the locality's administrative identity; it does not substitute
 Chikodi or Belagavi city for Nipani and does not infer a birth address.
+
+Vitthalwadi, Wai, Satara reference, retrieved 2026-12-02:
+Maharashtra Groundwater Surveys and Development Agency, List of Digital Water
+Levels installed under Atal Bhujal Yojana, PDF page 18, row 1016:
+Satara / Wai / Vitthalwadi(NV) / MAHGW 644 / 17.944142 N, 73.816059 E.
+https://gsda.maharashtra.gov.in/wp-content/uploads/2025/08/DWLR-Atal-1133.pdf
+This is the published village monitoring reference, not a birth address or
+Wai/Satara city coordinates. Because namesakes exist, this row requires the
+explicit Wai taluka qualifier; Satara/Maharashtra alone does not select it.
+Optional ninth field: required qualifier aliases (at least one must be supplied).

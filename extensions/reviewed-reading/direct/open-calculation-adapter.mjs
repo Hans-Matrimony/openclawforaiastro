@@ -237,6 +237,24 @@ export async function openCalculationAnswer(
           };
         }
         copiedFields[field === "place" ? "location_name" : field] = selected.text.trim();
+        if (field === "place" && selected.qualifier_sources !== undefined) {
+          const qualifiers = selected.qualifier_sources;
+          if (!Array.isArray(qualifiers) || qualifiers.length < 1 || qualifiers.length > 4) {
+            return {status:"retry_arguments",field:"place",reason:"Use one to four exact user-authored district/state/taluka sources for the same village or town."};
+          }
+          for (const qualifier of qualifiers) {
+            const history = (value.history ?? []).slice(-20);
+            const message = qualifier?.message_index === -1 || qualifier?.message_index === history.length
+              ? {role:"user",text:value.query}
+              : Number.isInteger(qualifier?.message_index) && qualifier.message_index >= 0 ? history[qualifier.message_index] : null;
+            if (message?.role !== "user" || typeof qualifier?.text !== "string" || !qualifier.text.trim()
+                || qualifier.text.length > 120 || /[\r\n;]/.test(qualifier.text) || !message.text.includes(qualifier.text)
+                || /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(message.text)) {
+              return {status:"retry_arguments",field:"place",reason:"The location qualifier is not exact user-authored evidence. Select the actual village and its explicitly supplied district/state/taluka from their original user messages. Do not substitute another city or repeat known details."};
+            }
+            copiedFields.location_name += " " + qualifier.text.trim();
+          }
+        }
         if (field === "date" && selected.year_source !== undefined) {
           const year = selected.year_source;
           const yearMessage = year?.message_index === -1 || year?.message_index === (value.history ?? []).slice(-20).length
@@ -264,7 +282,8 @@ export async function openCalculationAnswer(
             }
           }
         }
-        fields.push(field === "date" && selected.year_source ? copiedFields.date : selected.text.trim());
+        fields.push(field === "date" && selected.year_source ? copiedFields.date
+          : field === "place" && selected.qualifier_sources ? copiedFields.location_name : selected.text.trim());
       }
       if (subject === "other") {
         proof = fields.every(Boolean)
