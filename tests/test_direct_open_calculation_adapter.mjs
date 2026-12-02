@@ -810,7 +810,7 @@ void test("an ambiguous relative clock retains the supplied date and place", asy
   assert.deepEqual(result.answer_reading_tools,[]);
 });
 
-for (const time of ["12.12 pm", "Subah 3 baje", "shaam 6.45 baje"]) test(`self birth fragments accumulate across tool calls without a saved profile: ${time}`, async () => {
+for (const time of ["12.12 pm", "3-20 pm", "Subah 3 baje", "shaam 6.45 baje"]) test(`self birth fragments accumulate across tool calls without a saved profile: ${time}`, async () => {
   let calls = 0,
     readings = 0;
   const history = [
@@ -827,7 +827,7 @@ for (const time of ["12.12 pm", "Subah 3 baje", "shaam 6.45 baje"]) test(`self b
           reading: async (name, args) => {
             readings++;
             assert.equal(args.birth_date, "15031992");
-            assert.equal(args.birth_time, time === "12.12 pm" ? time : time.startsWith("Subah") ? "03:00" : "18:45");
+            assert.equal(args.birth_time, ["12.12 pm", "3-20 pm"].includes(time) ? time : time.startsWith("Subah") ? "03:00" : "18:45");
             return sourceReading(name, args, null, { rawSource: true });
           },
         }),
