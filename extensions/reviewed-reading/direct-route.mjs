@@ -9,16 +9,25 @@ export const directEnabled = directReleaseEnabled;
 // Fixed internal categories only. Never log arbitrary exception text, tool
 // arguments, provider bodies, request contents or personal identifiers.
 export function directFailureCategory(error) {
-  if (error?.code === "open_calculation_failed") return "open_calculation_failed";
+  if (["AbortError", "TimeoutError"].includes(error?.name)) return "generation_timeout";
+  if (error?.code === "open_calculation_failed") {
+    const category = {
+      "Open calculation factual review failed": "conversation_review_failed",
+      "Open calculation model-call limit": "model_call_limit",
+      "Open calculation tool-call limit": "tool_call_limit",
+      "Open calculation needs more evidence than the turn budget permits": "tool_loop_limit",
+      "Incomplete open calculation response": "model_reply_incomplete",
+      "Incomplete open calculation review": "model_reply_incomplete",
+      "Empty open calculation answer": "model_reply_missing",
+    }[error?.message];
+    return typeof category === "string" ? category : "open_calculation_failed";
+  }
   if (error?.code === "reading_review_failed") return "reading_review_failed";
   if (error?.code === "conversation_review_failed") {
     return "conversation_review_failed";
   }
   if (/^model_http_[45][0-9]{2}$/.test(error?.code ?? "")) {
     return error.code;
-  }
-  if (["AbortError", "TimeoutError"].includes(error?.name)) {
-    return "generation_timeout";
   }
   const category = {
     "Direct context too large": "context_too_large",

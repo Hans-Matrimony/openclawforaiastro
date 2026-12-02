@@ -351,9 +351,33 @@ void test("repeated tool requests reserve final drafting and factual correction 
       return reply(reviews ? "A grounded corrected answer." : "An unseen draft.");
     },
   });
-  assert.equal(calls, 8);
+  assert.equal(calls, 7);
   assert.equal(reviews, 2);
   assert.equal(result.reply, "A grounded corrected answer.");
+});
+
+test("review-requested calculation still leaves room for a reviewed answer", async () => {
+  let calls = 0, reviews = 0, correctiveTools = 0;
+  const result = await openCalculationFlow(value, {
+    execute: async () => ({ status: "checked" }),
+    generate: async (body) => {
+      calls++;
+      if (body.review) return reply(JSON.stringify(++reviews === 1
+        ? { ok: false, issues: ["Calculate the requested timing"], needs_calculation: true }
+        : { ok: true, issues: [] }));
+      if (body.tool_choice !== "none") {
+        if (body.tool_choice === "required") correctiveTools++;
+        return { finish_reason: "tool_calls", message: { tool_calls: [
+          tool(String(calls), "calculate_event_timing", { subject: "self", topic: "career", event: reviews ? "job" : "general" }),
+        ] } };
+      }
+      return reply(reviews ? "The requested calculation found no qualifying window." : "An incomplete draft.");
+    },
+  });
+  assert.equal(calls, 8);
+  assert.equal(reviews, 2);
+  assert.equal(correctiveTools, 1);
+  assert.match(result.reply, /requested calculation/);
 });
 
 void test("a failed place lookup requests a new identifier without repeating the birth form", async () => {

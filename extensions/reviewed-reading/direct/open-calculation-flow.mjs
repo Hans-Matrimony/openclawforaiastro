@@ -238,10 +238,10 @@ export async function openCalculationFlow(
     }
   };
   while (modelCalls < 7) {
-    // Keep a final answer, factual review and one correction pair inside the
-    // eight-call budget. Repeated tool requests must not consume the rounds
-    // needed to turn existing results (or missing fields) into a useful reply.
-    const finishFromEvidence = evidence.length > 0 && modelCalls >= 4;
+    // Reserve five calls: draft, review, a missing calculation if requested by
+    // review, corrected draft, final review. Four reserved calls stranded a
+    // correction requiring evidence at call seven without room to answer.
+    const finishFromEvidence = evidence.length > 0 && modelCalls >= 3;
     const response = await call({
       messages,
       tools: openCalculationTools,

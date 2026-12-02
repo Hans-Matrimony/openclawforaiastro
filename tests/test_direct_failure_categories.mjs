@@ -2,6 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { directFailureCategory } from '../extensions/reviewed-reading/direct-route.mjs';
 
+test('open calculation failures preserve operational categories instead of generic upstream errors', () => {
+  const wrapped = message => Object.assign(new Error(message), {code:'open_calculation_failed'});
+  assert.equal(directFailureCategory(wrapped('Open calculation factual review failed')), 'conversation_review_failed');
+  assert.equal(directFailureCategory(wrapped('Open calculation needs more evidence than the turn budget permits')), 'tool_loop_limit');
+  assert.equal(directFailureCategory(wrapped('Open calculation model-call limit')), 'model_call_limit');
+  assert.equal(directFailureCategory(wrapped('Incomplete open calculation review')), 'model_reply_incomplete');
+  assert.equal(directFailureCategory(Object.assign(wrapped('timed out'), {name:'TimeoutError'})), 'generation_timeout');
+  assert.equal(directFailureCategory(wrapped('private unknown error')), 'open_calculation_failed');
+});
+
 test('operational categories distinguish incomplete output, context and loop limits', () => {
   for (const [message,category] of [
     ['Incomplete direct reply','model_reply_incomplete'],
