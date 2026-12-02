@@ -271,18 +271,21 @@ export async function openCalculationAnswer(
     }
     const birth = subject === "other" ? confirmedFormBirth(proof) : { ...selfBirth };
     if (subject && !birthKey(birth)) {
+      // A failed combined form must not erase independently source-verified
+      // fields. An ambiguous clock leaves only time unresolved.
+      const supplied = birth ?? (subject === "other" ? copiedFields : birth);
       const fields = [];
       try {
-        sourceDate(birth?.date);
+        sourceDate(supplied?.date);
       } catch {
         fields.push("date");
       }
       try {
-        sourceTime(birth?.time);
+        sourceTime(supplied?.time);
       } catch {
         fields.push("time");
       }
-      if (!birth?.location_name?.trim() || birth.location_name.toLowerCase() === "unknown") {
+      if (!supplied?.location_name?.trim() || supplied.location_name.toLowerCase() === "unknown") {
         fields.push("place");
       }
       return {

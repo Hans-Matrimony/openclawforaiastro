@@ -735,6 +735,28 @@ void test("a mismatched source index requests corrected arguments rather than re
   assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
 });
 
+void test("an ambiguous relative clock retains the supplied date and place", async () => {
+  let calls = 0;
+  const result = await openCalculationAnswer({ ...value,
+    query: "Jaipur Rajasthan",
+    history: [{role:"user",text:"Mere bete ki shaadi kab hogi?"}, {role:"user",text:"18 April 1996"}, {role:"user",text:"3:30 AM ya PM yaad nahi"}]
+  }, { env,
+    makeTools: () => { throw Error("Ambiguous clock must not execute a calculator"); },
+    fetchImpl: async (url, options) => {
+      const body = JSON.parse(options.body);
+      if (++calls === 1) return response(selected("other", {birth_fields:{
+        date:{message_index:1,text:"18 April 1996"},
+        time:{message_index:2,text:"3:30 AM ya PM"},
+        place:{message_index:-1,text:"Jaipur Rajasthan"}
+      }}));
+      if (!body.response_format) assert.deepEqual(JSON.parse(body.messages.at(-1).content).fields, ["time"]);
+      return response(choice(body.response_format ? '{"ok":true,"issues":[],"outcome":"needs_details"}' : "Tareekh aur jagah mil gayi hai. Samay subah tha ya dopahar?"));
+    }
+  });
+  assert.equal(result.answer_outcome,"needs_details");
+  assert.deepEqual(result.answer_reading_tools,[]);
+});
+
 for (const time of ["12.12 pm", "Subah 3 baje", "shaam 6.45 baje"]) test(`self birth fragments accumulate across tool calls without a saved profile: ${time}`, async () => {
   let calls = 0,
     readings = 0;
