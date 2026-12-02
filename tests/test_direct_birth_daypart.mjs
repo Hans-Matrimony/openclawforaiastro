@@ -22,3 +22,21 @@ test('conflicting AM/PM cannot be partially rewritten into usable evidence', () 
     assert.equal(birthKey(confirmedFormBirth(matchingFormText(`18 April 1996\n${text}\nPlace: Jaipur Rajasthan`)))?.time, '3:30');
   }
 });
+test('minute tokens are consumed completely rather than silently truncated', () => {
+  for (const [text, expected] of [['subah 3:5 baje','3:5'],['subah 3.30 baje','3:30'],['shaam 6.45','18:45']]) {
+    assert.equal(birthKey(confirmedFormBirth(matchingFormText(`18 April 1996\n${text}\nPlace: Jaipur Rajasthan`)))?.time, expected);
+  }
+  for (const text of ['subah 3:300 baje','subah 3:30:20','morning 12:30','shaam 0:30','subah 3:99']) {
+    assert.equal(confirmedFormBirth(matchingFormText(`18 April 1996\n${text}\nPlace: Jaipur Rajasthan`)), null, text);
+  }
+});
+test('all supported hours and minutes preserve exact daypart time', () => {
+  for (const [part, offset] of [['subah',0],['shaam',12]]) {
+    for (let hour=1; hour<=11; hour++) for (let minute=0; minute<60; minute++) {
+      for (const separator of [':','.']) {
+        const form = matchingFormText(`18 April 1996\n${part} ${hour}${separator}${minute} baje\nPlace: Jaipur Rajasthan`);
+        assert.equal(birthKey(confirmedFormBirth(form))?.time, `${hour+offset}:${minute}`);
+      }
+    }
+  }
+});
