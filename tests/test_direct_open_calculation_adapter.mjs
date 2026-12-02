@@ -735,6 +735,28 @@ void test("a mismatched source index requests corrected arguments rather than re
   assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
 });
 
+for (const missing of ["date", "time", "place"]) test(`partial relative fields request only missing ${missing}, without using the parent profile`, async () => {
+  let calls = 0;
+  const fields = {date:{message_index:1,text:"18 April 1996"},time:{message_index:2,text:"Subah 3 baje"},place:{message_index:-1,text:"Jaipur Rajasthan"}};
+  delete fields[missing];
+  const history=[{role:"user",text:"Mere bete ki shaadi kab hogi?"},missing === "date" ? {role:"assistant",text:"Tareekh?"} : {role:"user",text:"18 April 1996"},missing === "time" ? {role:"assistant",text:"Samay?"} : {role:"user",text:"Subah 3 baje"}];
+  const result = await openCalculationAnswer({...value, query:missing === "place" ? "Haan" : "Jaipur Rajasthan", history}, {
+    env,
+    makeTools: () => {throw Error("Incomplete relative details cannot calculate");},
+    fetchImpl: async (url, options) => {
+      const body=JSON.parse(options.body);
+      if (++calls===1) return response(selected("other",{birth_fields:fields}));
+      if (!body.response_format) {
+        const evidence=JSON.parse(body.messages.at(-1).content);
+        assert.equal(evidence.status,"needs_birth_details");
+        assert.deepEqual(evidence.fields,[missing]);
+      }
+      return response(choice(body.response_format ? '{"ok":true,"issues":[],"outcome":"needs_details"}' : "Please clarify the missing field."));
+    }
+  });
+  assert.equal(result.answer_outcome,"needs_details");
+});
+
 void test("an ambiguous relative clock retains the supplied date and place", async () => {
   let calls = 0;
   const result = await openCalculationAnswer({ ...value,

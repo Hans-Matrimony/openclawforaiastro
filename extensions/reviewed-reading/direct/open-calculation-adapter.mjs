@@ -185,7 +185,7 @@ export async function openCalculationAnswer(
       const fields = [];
       for (const field of ["date", "time", "place"]) {
         const selected = args.birth_fields?.[field];
-        if (subject === "self" && selected === undefined) {
+        if (selected === undefined) {
           fields.push(null);
           continue;
         }
@@ -216,7 +216,7 @@ export async function openCalculationAnswer(
           };
         }
         copiedFields[field === "place" ? "location_name" : field] = selected.text.trim();
-        if (subject === "self" && field === "time") {
+        if (field === "time") {
           try {
             sourceTime(copiedFields.time);
           } catch {
@@ -232,7 +232,7 @@ export async function openCalculationAnswer(
         fields.push(selected.text.trim());
       }
       if (subject === "other") {
-        proof = matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`);
+        proof = fields.every(Boolean) ? matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`) : "";
       }
     }
     // This only repairs unusable saved values from source-backed dialogue; the
