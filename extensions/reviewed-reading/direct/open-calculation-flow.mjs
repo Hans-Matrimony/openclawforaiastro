@@ -14,12 +14,25 @@ export function contradictedScriptComplaint(issue, reply) {
   // Only discard a demonstrably false, script-only complaint. Mixed factual
   // complaints and actual native-script output still require correction.
   if (typeof issue !== "string" || /\p{Script=Devanagari}/u.test(reply)) return false;
-  if (!/\b(?:reply|answer|response|text)\s+(?:uses|is (?:written )?in|contains)\s+Devanagari\b/iu.test(issue)) return false;
-  return issue.split(/[.!?]+/u).filter((s) => s.trim()).every((s) =>
-    (/\b(?:script|Devanagari|Latin|Roman)\b/iu.test(s) &&
-      !/\b(?:invent|unsupported|chart|date|timing|evidence|fact|person|birth|calculation|prediction)\w*/iu.test(s)) ||
-    /^\s*The timing and uncertainty are otherwise consistent with the calculation\s*$/iu.test(s),
-  );
+  if (
+    !/\b(?:reply|answer|response|text)\s+(?:uses|is (?:written )?in|contains)\s+Devanagari\b/iu.test(
+      issue,
+    )
+  )
+    return false;
+  return issue
+    .split(/[.!?]+/u)
+    .filter((s) => s.trim())
+    .every(
+      (s) =>
+        (/\b(?:script|Devanagari|Latin|Roman)\b/iu.test(s) &&
+          !/\b(?:invent|unsupported|chart|date|timing|evidence|fact|person|birth|calculation|prediction)\w*/iu.test(
+            s,
+          )) ||
+        /^\s*The timing and uncertainty are otherwise consistent with the calculation\s*$/iu.test(
+          s,
+        ),
+    );
 }
 export function removeRedundantTimingDisclaimer(reply) {
   if (
@@ -196,7 +209,11 @@ export async function openCalculationFlow(
           text: String(text ?? "").slice(0, 8000),
           index,
         })),
-        profile: { birth: value.birth ?? null, update_status: value.profile_update_status ?? null },
+        profile: {
+          birth: value.birth ?? null,
+          update_status: value.profile_update_status ?? null,
+          ownership_conflict: value.profile_owner_conflict ?? null,
+        },
         user_context: {
           name: value.user_name ?? null,
           gender: value.user_gender ?? null,
@@ -216,6 +233,7 @@ export async function openCalculationFlow(
       role: "system",
       content:
         instruction +
+        "\nIf profile.ownership_conflict is present, the stored profile is named for another person, not the user who explicitly identified themselves. Its birth fields have been withheld. Use only the user's own source-backed fields from history, keeping the partner separate. If those fields are absent, explain the ownership mismatch briefly and ask only for the user's genuinely missing fields. Do not call it a calculation outage, repeat an already answered identity question, or infer the user's gender from the conflicting profile.\n" +
         "\nIf a stored self birth field is invalid but the same user already supplied its complete correction in user-authored history, use birth_fields for ONLY that field, copying the exact source substring and index. Never infer a two-digit year's century. All three birth_fields are required for another person. An invalid self field does not make the other saved fields missing. Never mix people or change a valid self profile from a relative's details.\n" +
         personaInstruction(value) +
         conversationRepairInstruction +
@@ -367,7 +385,9 @@ export async function openCalculationFlow(
               ["needs_birth_details", "confirmation_required"].includes(e.result?.status),
             )
             ? "needs_details"
-            : review.outcome === "needs_details" ? "needs_details" : "calculation_unavailable"
+            : review.outcome === "needs_details"
+              ? "needs_details"
+              : "calculation_unavailable"
           : ["answered", "needs_details", "calculation_unavailable"].includes(review.outcome)
             ? review.outcome
             : "answered";

@@ -3,12 +3,13 @@ import { chartFactorEvidence } from "./chart-factor-evidence.mjs";
 import { ignoresMemory } from "./context.mjs";
 import { projectedTiming } from "./event-window-evidence.mjs";
 import { matchingFormText } from "./matching-text.mjs";
+import { createModelRequest } from "./model-request.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
+import { profileOwnershipConflict } from "./profile-ownership.mjs";
 import { sourceDate, sourceTime } from "./source-engine.mjs";
 import { createTools } from "./tools.mjs";
-import { createModelRequest } from "./model-request.mjs";
 
 // Fixed categories only: never log provider bodies, drafts or birth details.
 export function openCalculationFailureStage(error) {
@@ -76,6 +77,18 @@ export async function openCalculationAnswer(
     redact = (text) => text,
   } = {},
 ) {
+  const ownerConflict = profileOwnershipConflict(value);
+  if (ownerConflict) {
+    // Quarantine only this request. Never mutate the saved profile or use a
+    // partner's chart as self; exact user-authored self fields can still resolve.
+    value = {
+      ...value,
+      birth: null,
+      user_name: ownerConflict.claimed_self_name,
+      user_gender: "unknown",
+      profile_owner_conflict: ownerConflict,
+    };
+  }
   const usage = [],
     toolRunners = new Map();
   let transportCalls = 0;
@@ -121,7 +134,8 @@ export async function openCalculationAnswer(
     ) {
       return {
         status: "retry_arguments",
-        reason: "Select subject self or other from the requested person in the conversation. This is a missing tool argument, not missing user details; do not ask the user to repeat their birth form.",
+        reason:
+          "Select subject self or other from the requested person in the conversation. This is a missing tool argument, not missing user details; do not ask the user to repeat their birth form.",
       };
     }
     if (subject === "self" && value.profile_update_status === "needs_confirmation") {
@@ -141,7 +155,8 @@ export async function openCalculationAnswer(
       if (message?.role !== "user") {
         return {
           status: "retry_arguments",
-          reason: "The selected birth_message_index is not a user-authored message. Inspect the indexed conversation and select the user's actual birth form or use birth_fields. Do not treat this argument error as missing birth details or ask the user to repeat them.",
+          reason:
+            "The selected birth_message_index is not a user-authored message. Inspect the indexed conversation and select the user's actual birth form or use birth_fields. Do not treat this argument error as missing birth details or ask the user to repeat them.",
         };
       }
       proof = message.text;
@@ -158,7 +173,8 @@ export async function openCalculationAnswer(
         ) {
           return {
             status: "retry_arguments",
-            reason: "Copy birth_form_text exactly from the selected user message, or use birth_fields with exact text and source indices. Never use assistant text, examples or negated values. This is an argument correction; the user has not necessarily omitted any details, so inspect the conversation before asking them anything.",
+            reason:
+              "Copy birth_form_text exactly from the selected user message, or use birth_fields with exact text and source indices. Never use assistant text, examples or negated values. This is an argument correction; the user has not necessarily omitted any details, so inspect the conversation before asking them anything.",
           };
         }
         proof = args.birth_form_text;
@@ -237,7 +253,9 @@ export async function openCalculationAnswer(
         fields.push(selected.text.trim());
       }
       if (subject === "other") {
-        proof = fields.every(Boolean) ? matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`) : "";
+        proof = fields.every(Boolean)
+          ? matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`)
+          : "";
       }
     }
     // This only repairs unusable saved values from source-backed dialogue; the

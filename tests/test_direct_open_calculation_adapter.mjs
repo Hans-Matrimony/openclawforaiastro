@@ -861,3 +861,99 @@ for (const time of ["12.12 pm", "Subah 3 baje", "shaam 6.45 baje"]) test(`self b
   assert.equal(readings, 1);
   assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
 });
+
+void test("a partner profile is withheld and self calculation uses only the user's own source fields", async () => {
+  const history = [
+    { role: "user", text: "Mera name Rohan h, meri girlfriend ka name Nisha h" },
+    { role: "user", text: "Meri birth date 18-10-1998, Jaipur India" },
+    { role: "user", text: "Mera birth time subah 6:35 AM" },
+  ];
+  const input = {
+    ...value,
+    user_name: "Nisha",
+    user_gender: "female",
+    history,
+    birth: { date: "1994-06-03", time: "10:10", location_name: "Mumbai" },
+  };
+  const before = structuredClone(input);
+  let calls = 0,
+    readings = 0;
+  await openCalculationAnswer(input, {
+    env,
+    makeTools: (options) =>
+      createTools({
+        ...options,
+        reading: async (name, args) => {
+          readings++;
+          assert.equal(args.birth_date, "18-10-1998");
+          assert.equal(args.birth_time, "6:35 AM");
+          assert.equal(args.location_name, "Jaipur India");
+          return sourceReading(name, args, null, { rawSource: true });
+        },
+      }),
+    fetchImpl: async (url, options) => {
+      const body = JSON.parse(options.body);
+      if (++calls === 1) {
+        const envelope = JSON.parse(body.messages.find((m) => m.role === "user").content);
+        assert.equal(envelope.profile.birth, null);
+        assert.equal(envelope.profile.ownership_conflict.stored_profile_name, "Nisha");
+        assert.equal(envelope.user_context.name, "Rohan");
+        assert.equal(envelope.user_context.gender, "unknown");
+        return response(
+          selected("self", {
+            birth_fields: {
+              date: { message_index: 1, text: "18-10-1998" },
+              time: { message_index: 2, text: "6:35 AM" },
+              place: { message_index: 1, text: "Jaipur India" },
+            },
+          }),
+        );
+      }
+      return response(
+        choice(
+          body.response_format ? '{"ok":true,"issues":[]}' : "Here is the calculated reading.",
+        ),
+      );
+    },
+  });
+  assert.equal(readings, 1);
+  assert.deepEqual(input, before, "Ownership handling must not mutate the saved/request profile");
+});
+
+void test("a conflicted profile without own birth fields requests missing fields without calculating the partner chart", async () => {
+  let calls = 0;
+  const result = await openCalculationAnswer(
+    {
+      ...value,
+      user_name: "Nisha",
+      user_gender: "female",
+      history: [{ role: "user", text: "My name is Rohan. My girlfriend is Nisha." }],
+    },
+    {
+      env,
+      makeTools: () => {
+        throw Error("Partner's stored birth must not be used");
+      },
+      fetchImpl: async (url, options) => {
+        const body = JSON.parse(options.body);
+        if (++calls === 1) return response(selected("self"));
+        if (!body.response_format)
+          assert.deepEqual(JSON.parse(body.messages.at(-1).content).fields, [
+            "date",
+            "time",
+            "place",
+          ]);
+        return response(
+          choice(
+            body.response_format
+              ? '{"ok":true,"issues":[],"outcome":"needs_details"}'
+              : "Your saved birth form belongs to Nisha. Please share your own date, time and birthplace.",
+          ),
+        );
+      },
+    },
+  );
+  assert.equal(result.answer_outcome, "needs_details");
+  assert.deepEqual(result.answer_reading_tools, []);
+});
+
