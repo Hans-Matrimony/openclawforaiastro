@@ -40,3 +40,13 @@ test('all supported hours and minutes preserve exact daypart time', () => {
     }
   }
 });
+test('ordinary clock prefixes cannot establish malformed or uncertain birth times', () => {
+  for (const text of ['3:30:20 AM','3:300 AM','3:30 PMM','3:30 AM ya PM','3:30 AM or PM','3:30 AM/PM']) {
+    const form = `18 April 1996\n${text}\nPlace: Jaipur Rajasthan`;
+    assert.equal(confirmedFormBirth(form), null, text);
+    assert.equal(confirmedFormBirth(matchingFormText(form)), null, text);
+  }
+  for (const text of ['3:30 AM','15:30','3:30 PM.']) {
+    assert.ok(confirmedFormBirth(matchingFormText(`18 April 1996\n${text}\nPlace: Jaipur Rajasthan`)), text);
+  }
+});

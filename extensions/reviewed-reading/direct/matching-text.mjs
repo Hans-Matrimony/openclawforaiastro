@@ -10,6 +10,9 @@ export function matchingFormText(text) {
   if (typeof text !== "string" || text.length > 8000) {
     return "";
   }
+  // A clock must be consumed completely. Never use the valid-looking prefix
+  // of seconds, an invalid suffix, or an explicitly unresolved AM/PM choice.
+  if (/\b(?:am|pm)[ \t]*(?:ya|or|\/)[ \t]*(?:am|pm)\b/i.test(text)) return "";
   const daypartClock = /\b(subah|morning|shaam|sham|evening)[ \t]+(\d[\d:.]*)(?:[ \t]+(?:baje|bajey|o'clock))?(?:[ \t]*(am|pm))?\b/gi;
   for (const match of text.matchAll(daypartClock)) {
     const expected = /^(subah|morning)$/i.test(match[1]) ? "am" : "pm";
@@ -32,6 +35,9 @@ export function matchingFormText(text) {
     })
     .replace(/\b(\d{1,2})\.(\d{2})\s*(am|pm)\b/gi, "$1:$2 $3")
     .replace(/\b(?<![:.\d])(\d{1,2})\s*(am|pm)\b/gi, "$1:00 $2");
+  for (const match of normalized.matchAll(/\b\d{1,2}:\d[\d:]*(?:[ \t]*[ap]m\p{L}*)?/giu)) {
+    if (!/^\d{1,2}:\d{2}(?:[ \t]*(?:am|pm))?$/i.test(match[0])) return "";
+  }
   const dates = [...normalized.matchAll(numericDate)],
     times = [...normalized.matchAll(clock)];
   if (dates.length !== 1 || times.length !== 1) {
