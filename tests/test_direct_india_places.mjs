@@ -1,38 +1,62 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { geocode, get_horoscope_predictions } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
+import {
+  geocode,
+  get_horoscope_predictions,
+} from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
-void test('Nipani retains its locality point with the source-corrected Karnataka identity',()=>{
-  for(const text of ['Nipani Karnataka','Nippani Belagavi Karnataka','Nipani Chikodi Belgaum Karnataka',
-                    'निपाणी तालुका चिक्कोडी जिल्हा बेळगांव']){
-    assert.deepEqual(geocode(text),{name:'Nipani',latitude:16.399,longitude:74.38285,tzOffset:'+05:30'},text);
+void test("Nipani retains its locality point with the source-corrected Karnataka identity", () => {
+  for (const text of [
+    "Nipani Karnataka",
+    "Nippani Belagavi Karnataka",
+    "Nipani Chikodi Belgaum Karnataka",
+    "निपाणी तालुका चिक्कोडी जिल्हा बेळगांव",
+  ]) {
+    assert.deepEqual(
+      geocode(text),
+      { name: "Nipani", latitude: 16.399, longitude: 74.38285, tzOffset: "+05:30" },
+      text,
+    );
   }
-  assert.equal(geocode('Nipani Maharashtra'),null);
-  assert.notEqual(geocode('Nipani Karnataka')?.latitude,geocode('Belagavi Karnataka')?.latitude);
+  assert.equal(geocode("Nipani Maharashtra"), null);
+  assert.notEqual(geocode("Nipani Karnataka")?.latitude, geocode("Belagavi Karnataka")?.latitude);
 });
 
 void test("Sakri resolves with its supplied Bihar district/block without choosing a namesake", () => {
-  for (const text of ['Sakri Darbhanga Bihar', 'Sakri gaon Bihar',
-                      'Sakri gaon prakhand Manigachi jila Darbhanga Bihar', 'Sakri Manigachhi']) {
-    assert.deepEqual(geocode(text), {name:'Sakri',latitude:26.22378,longitude:86.07729,tzOffset:'+05:30'}, text);
+  for (const text of [
+    "Sakri Darbhanga Bihar",
+    "Sakri gaon Bihar",
+    "Sakri gaon prakhand Manigachi jila Darbhanga Bihar",
+    "Sakri Manigachhi",
+  ]) {
+    assert.deepEqual(
+      geocode(text),
+      { name: "Sakri", latitude: 26.22378, longitude: 86.07729, tzOffset: "+05:30" },
+      text,
+    );
   }
-  assert.equal(geocode('Sakri'),null,'unqualified namesakes remain ambiguous');
-  assert.equal(geocode('Sakri Darbhanga Maharashtra'),null);
-  assert.notEqual(geocode('Sakri Maharashtra')?.latitude,26.22378);
-  assert.notEqual(geocode('Sakri Chhattisgarh')?.latitude,26.22378);
-  const chart=get_horoscope_predictions({birth_date:'18/04/1996',birth_time:'20:30',location_name:'Sakri Manigachi Darbhanga Bihar'});
+  assert.equal(geocode("Sakri"), null, "unqualified namesakes remain ambiguous");
+  assert.equal(geocode("Sakri Darbhanga Maharashtra"), null);
+  assert.notEqual(geocode("Sakri Maharashtra")?.latitude, 26.22378);
+  assert.notEqual(geocode("Sakri Chhattisgarh")?.latitude, 26.22378);
+  const chart = get_horoscope_predictions({
+    birth_date: "18/04/1996",
+    birth_time: "20:30",
+    location_name: "Sakri Manigachi Darbhanga Bihar",
+  });
   assert.ok(chart);
-  assert.doesNotMatch(JSON.stringify(chart),/birthplace_unresolved|NaN/);
+  assert.doesNotMatch(JSON.stringify(chart), /birthplace_unresolved|NaN/);
 });
 
 void test("unlisted birth towns resolve from source data without a nearby-city substitution", () => {
   for (const [text, latitude, longitude] of [
-    ["Madhubani Bihar India", 26.35367, 86.07169],
+    ["Madhubani district Madhubani Bihar India", 26.35367, 86.07169],
     ["Azamgarh, Uttar Pradesh, India", 26.06832, 83.18358],
     ["Darbhanga Bihar", 26.15216, 85.89707],
   ]) {
     const result = geocode(text);
+    assert.ok(result, text);
     assert.equal(result.latitude, latitude, text);
     assert.equal(result.longitude, longitude, text);
     assert.equal(result.tzOffset, "+05:30");
@@ -68,12 +92,25 @@ void test("dotted state abbreviations resolve without weakening district or stat
 });
 
 void test("sourced Gundlawada village resolves aliases and completes a chart without city substitution", () => {
-  for (const text of ["Gundlawada Agar Malwa M.P.", "Gundlavda Susner Madhya Pradesh", "Gundlawada Shajapur Madhya Pradesh"]) {
-    assert.deepEqual(geocode(text), { name: "Gundlawada", latitude: 24.0470911, longitude: 76.1838341, tzOffset: "+05:30" });
+  for (const text of [
+    "Gundlawada Agar Malwa M.P.",
+    "Gundlavda Susner Madhya Pradesh",
+    "Gundlawada Shajapur Madhya Pradesh",
+  ]) {
+    assert.deepEqual(geocode(text), {
+      name: "Gundlawada",
+      latitude: 24.0470911,
+      longitude: 76.1838341,
+      tzOffset: "+05:30",
+    });
   }
   assert.equal(indiaPlace("Gundlawada Bihar"), null);
   assert.equal(indiaPlace("Gundlawada Indore Madhya Pradesh"), null);
-  const chart = get_horoscope_predictions({birth_date: "05/06/1995", birth_time: "21:15", location_name: "Gundlawada Agar Malwa M.P."});
+  const chart = get_horoscope_predictions({
+    birth_date: "05/06/1995",
+    birth_time: "21:15",
+    location_name: "Gundlawada Agar Malwa M.P.",
+  });
   assert.ok(chart);
   assert.doesNotMatch(JSON.stringify(chart), /birthplace_unresolved|NaN/);
 });

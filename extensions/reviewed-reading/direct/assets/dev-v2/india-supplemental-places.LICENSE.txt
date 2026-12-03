@@ -56,3 +56,14 @@ https://bulandshahar.dcourts.gov.in/about-department/history/
 All original GeoNames aliases are preserved. Added lookup phrases containing
 shahar/city/apne ghar are closed conversational labels for that named city,
 not additional geographic names, household coordinates or nearby substitutions.
+
+Sagardighi / Sāgardīghi, retrieved 2026-12-03:
+GeoNames India snapshot PPL record 1257843: 24.29406 N, 88.09544 E,
+West Bengal admin1 28, Murshidabad admin2 333, Sagardighi admin3 2230.
+The zero population field is missing population data, not evidence of no town.
+This is the settlement record, NOT ADM3 record 12680718 or its area centre.
+https://www.geonames.org/1257843/sagardighi.html
+https://murshidabad.gov.in/subdivision-blocks/
+Bengali aliases সাগরদিঘি and সাগরদিঘী appear in government district/electoral records:
+https://murshidabad.gov.in/bn/document/৬০-সাগরদিঘি/
+https://voters.eci.gov.in/eroll/2026/s25/sir-draftroll/60/2026-EROLLGEN-S25-60-SIR-DraftRoll-Revision1-BEN-95-WI.pdf

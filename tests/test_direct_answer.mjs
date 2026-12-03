@@ -64,7 +64,7 @@ void test("asset provenance records the matching adaptation and preserves the na
     fs.readFileSync(new URL("provenance.json", assets), "utf8").replace(/^\uFEFF/, ""),
   );
   assert.equal(provenance.source_revision, "c7d63bb92bfb35bf11a8a4748b40a9afd22cc742");
-  assert.equal(provenance.files.length, 16);
+  assert.equal(provenance.files.length, 18);
   assert.equal(
     provenance.files.find((file) => file.path === "engine.mjs").source_revision,
     "fb060c30c10568ab9d954b9e990ba4696528e1a9",
@@ -78,22 +78,42 @@ void test("asset provenance records the matching adaptation and preserves the na
     );
   }
   const engine = provenance.files.find((file) => file.path === "engine.mjs");
-  const preservedNatalCore = fs.readFileSync(new URL("engine.mjs", assets), "utf8")
+  const preservedNatalCore = fs
+    .readFileSync(new URL("engine.mjs", assets), "utf8")
     .replace(/\r\n?/g, "\n")
     .split("export function get_match_report")[0]
     .replace('import { gunaMilan } from "./guna-milan.mjs";\n', "")
     .replace('import { matchingBirth } from "./matching-birth.mjs";\n', "")
     .replace('import { supplementalLocation } from "./city-locations.mjs";\n', "")
     .replace('import { indiaPlace } from "./india-place-lookup.mjs";\n', "")
-    .replace('  if (!exact) {\n    const reference = indiaPlace(name);\n    if (reference !== undefined) return reference;\n  }\n', "")
-    .replace('  const supplemental = supplementalLocation(name);\n  if (supplemental !== undefined) return supplemental;\n', "")
-    .replace('if (!loc) throw Object.assign(new Error("Birthplace could not be resolved"), {code: "birthplace_unresolved"});', 'if (!loc) throw new Error("Location not found in city database: " + locationName + " — ask user for nearest big city");')
-    .replace("function runChart(dateStr, timeStr, locationName, checkedBirth) {", "function runChart(dateStr, timeStr, locationName) {")
-    .replace("const { utc, loc } = checkedBirth || parseBirth(dateStr, timeStr, locationName);", "const { utc, loc } = parseBirth(dateStr, timeStr, locationName);");
-  assert.equal(createHash("sha256").update(preservedNatalCore).digest("hex"),
-    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b");
-  assert.equal(engine.natal_core_lf_sha256,
-    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b");
+    .replace(
+      "  if (!exact) {\n    const reference = indiaPlace(name);\n    if (reference !== undefined) return reference;\n  }\n",
+      "",
+    )
+    .replace(
+      "  const supplemental = supplementalLocation(name);\n  if (supplemental !== undefined) return supplemental;\n",
+      "",
+    )
+    .replace(
+      'if (!loc) throw Object.assign(new Error("Birthplace could not be resolved"), {code: "birthplace_unresolved"});',
+      'if (!loc) throw new Error("Location not found in city database: " + locationName + " — ask user for nearest big city");',
+    )
+    .replace(
+      "function runChart(dateStr, timeStr, locationName, checkedBirth) {",
+      "function runChart(dateStr, timeStr, locationName) {",
+    )
+    .replace(
+      "const { utc, loc } = checkedBirth || parseBirth(dateStr, timeStr, locationName);",
+      "const { utc, loc } = parseBirth(dateStr, timeStr, locationName);",
+    );
+  assert.equal(
+    createHash("sha256").update(preservedNatalCore).digest("hex"),
+    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
+  );
+  assert.equal(
+    engine.natal_core_lf_sha256,
+    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
+  );
   assert.equal(engine.matching_ruleset, "astrofriend-north-base-v1");
   const calculationSource = fs
     .readFileSync(new URL("engine.mjs", assets), "utf8")
@@ -415,29 +435,53 @@ void test("authenticated route adapter does not append interpretation text or ch
   assert.equal(response.body.reply, expected);
 });
 
-void test('HTTP delivery preserves reviewed pilot wording and retains legacy formatting outside that gate',async()=>{
-  const user_id='919000000001';
-  const env={VEDASTRO_DIRECT_DEV_ENABLED:'1',VEDASTRO_DIRECT_ENVIRONMENT:'development',
-    VEDASTRO_DIRECT_FLOW:'source',ASTROFRIEND_PILOT_TOPIC_PROMPTS:'1',
-    ASTROFRIEND_CONVERSATION_PROGRESS_ENABLED:'1',ASTROFRIEND_CONVERSATION_PROGRESS_USERS:user_id,
-    ASTROFRIEND_CONVERSATION_PROGRESS_V2_ENABLED:'1',ASTROFRIEND_PILOT_COHERENT_REPLIES:'1',
-    ASTROFRIEND_PILOT_FOCUSED_READING_ENABLED:'1'};
-  const expected="Saturn’s weakened and retrograde condition indicates challenges.\n\nI hear you — you were sharing, not asking for advice.";
-  for(const [patch,marker,preserve] of [
-    [{},{answer_response_flow:'pilot_coherent_reading'},true],
-    [{},{answer_response_flow:'pilot_paired_timing'},true],
-    [{},{answer_conversation_route:'conversation'},true],
-    [{user_id:'919000000002'},{answer_response_flow:'pilot_coherent_reading'},false],
-    [{reply_surface:'voice'},{answer_response_flow:'pilot_coherent_reading'},false],
-    [{},{},false],
+void test("HTTP delivery preserves reviewed pilot wording and retains legacy formatting outside that gate", async () => {
+  const user_id = "919000000001";
+  const env = {
+    VEDASTRO_DIRECT_DEV_ENABLED: "1",
+    VEDASTRO_DIRECT_ENVIRONMENT: "development",
+    VEDASTRO_DIRECT_FLOW: "source",
+    ASTROFRIEND_PILOT_TOPIC_PROMPTS: "1",
+    ASTROFRIEND_CONVERSATION_PROGRESS_ENABLED: "1",
+    ASTROFRIEND_CONVERSATION_PROGRESS_USERS: user_id,
+    ASTROFRIEND_CONVERSATION_PROGRESS_V2_ENABLED: "1",
+    ASTROFRIEND_PILOT_COHERENT_REPLIES: "1",
+    ASTROFRIEND_PILOT_FOCUSED_READING_ENABLED: "1",
+  };
+  const expected =
+    "Saturn’s weakened and retrograde condition indicates challenges.\n\nI hear you — you were sharing, not asking for advice.";
+  for (const [patch, marker, preserve] of [
+    [{}, { answer_response_flow: "pilot_coherent_reading" }, true],
+    [{}, { answer_response_flow: "pilot_paired_timing" }, true],
+    [{}, { answer_conversation_route: "conversation" }, true],
+    [{ user_id: "919000000002" }, { answer_response_flow: "pilot_coherent_reading" }, false],
+    [{ reply_surface: "voice" }, { answer_response_flow: "pilot_coherent_reading" }, false],
+    [{}, {}, false],
   ]) {
-    const handler=createDirectHandler(async()=>({schema:'vedastro-direct-reply-v1',reply:expected,
-      answer_model_calls:2,...marker}),{env});
-    const request=Object.assign(Readable.from([JSON.stringify({...value,user_id,reply_surface:'whatsapp',...patch})]),
-      {method:'POST',headers:{}});
-    const response={setHeader(){},writeHead(status){this.status=status;},end(body){this.body=JSON.parse(body);}};
-    await handler(request,response);
-    assert.equal(response.status,200);
+    const handler = createDirectHandler(
+      async () => ({
+        schema: "vedastro-direct-reply-v1",
+        reply: expected,
+        answer_model_calls: 2,
+        ...marker,
+      }),
+      { env },
+    );
+    const request = Object.assign(
+      Readable.from([JSON.stringify({ ...value, user_id, reply_surface: "whatsapp", ...patch })]),
+      { method: "POST", headers: {} },
+    );
+    const response = {
+      setHeader() {},
+      writeHead(status) {
+        this.status = status;
+      },
+      end(body) {
+        this.body = JSON.parse(body);
+      },
+    };
+    await handler(request, response);
+    assert.equal(response.status, 200);
     if (preserve) {
       assert.equal(response.body.reply, expected);
     } else {

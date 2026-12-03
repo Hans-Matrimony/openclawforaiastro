@@ -1,6 +1,7 @@
 import places from "./india-places.json" with { type: "json" };
 import regions from "./india-regions.json" with { type: "json" };
 import supplementalPlaces from "./india-supplemental-places.json" with { type: "json" };
+import administrativePlaces from "./india-admin-centre-places.json" with { type: "json" };
 
 const normalize = (text) => String(text ?? "").normalize("NFKD")
   .replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -8,7 +9,7 @@ const index = new Map();
 // Source-backed corrections replace the matching GeoNames ID, avoiding a
 // second conflicting entry (for example Nipani's incorrect border state).
 const correctedIds = new Set(supplementalPlaces.map(row => row[0]));
-for (const row of [...places.filter(row => !correctedIds.has(row[0])), ...supplementalPlaces]) {
+for (const row of [...places.filter(row => !correctedIds.has(row[0])), ...administrativePlaces.filter(row => !correctedIds.has(row[0])), ...supplementalPlaces]) {
   for (const alias of row[6]) {
     const key = normalize(alias);
     if (!key) continue;

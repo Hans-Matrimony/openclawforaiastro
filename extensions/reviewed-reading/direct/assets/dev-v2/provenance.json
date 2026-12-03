@@ -65,8 +65,8 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "ac2a2896bb94f140cb30464404404e97ea643819293c368f31b0d3f535b492c1",
-      "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks."
+      "sha256": "3c5ca4f1cfe3046e5d6fba338fc792d3ad1e48de2a5ae3dfb434cbf9c2cb110f",
+      "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used."
     },
     {
       "path": "india-places.json",
@@ -85,11 +85,21 @@
     },
     {
       "path": "india-supplemental-places.json",
-      "sha256": "9d0b5aa67bc26e4309cca9fc1fadc03f06088471aa92fab79a2ece1c76a374fd"
+      "sha256": "150de266cd8ef856b5d4eb6efca2dd5e40b83a32a42d7c0f6d21bb68c079e484"
     },
     {
       "path": "india-supplemental-places.LICENSE.txt",
-      "sha256": "a771791ee9a4855e38c602cae8744eb9fdb79cbed2e6eeda45d47f696b8dbf9d"
+      "sha256": "fb202caa994de3ec07af8ecb631a00074975bf09ca9127432f84746e71d91d62"
+    },
+    {
+      "path": "india-admin-centre-places.json",
+      "source": "GeoNames India snapshot, CC BY 4.0; source and exact selection in india-admin-centre-places.LICENSE.txt",
+      "sha256": "556b934d0070fbb42c3d825d3a2b2f883ae631f9a5b3f447a92a139e67627766"
+    },
+    {
+      "path": "india-admin-centre-places.LICENSE.txt",
+      "source": "GeoNames India snapshot, CC BY 4.0; source and exact selection in india-admin-centre-places.LICENSE.txt",
+      "sha256": "27443ccbb7805817e32bc0f900ae59a502acfdace3ab9ca68df77633d772fdb5"
     }
   ]
 }

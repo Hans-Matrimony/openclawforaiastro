@@ -1,0 +1,19 @@
+GeoNames populated places matching their own third-order administrative name.
+Source snapshot retrieved 2026-12-01:
+https://download.geonames.org/export/dump/IN.zip
+SHA-256: 8e127f4b73a977c64d0ccdb7bed97a66b1300cf927c4ffe27935fd09970b41a5
+State/district labels use admin1CodesASCII.txt and admin2Codes.txt from GeoNames.
+License: Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/
+
+The original population-at-least-500 filter omitted valid settlements with
+missing or small population values. This additional reference retains only
+PPL populated-place records whose ASCII names exactly match their own ADM3
+parent, with exactly one matching populated-place record in that parent and
+known state/district codes. Existing base/supplemental IDs are excluded.
+All coordinates are copied from the PPL record. No ADM3 administrative-area
+centre, nearest-city point, guessed birth address or population inference is used.
+Exact-name/alias lookup and contradictory-region checks remain unchanged.
+
+Rebuild with scripts/build-india-admin-centre-reference.py, specifying the
+source snapshot directory and this assets directory. The generator rejects
+a changed snapshot hash so later source changes require explicit review.
