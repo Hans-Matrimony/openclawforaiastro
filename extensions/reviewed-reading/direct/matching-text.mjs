@@ -13,6 +13,12 @@ export function matchingFormText(text) {
   // A night qualifier establishes PM for evening hours. Keep midnight and
   // early-hours/date-boundary cases unresolved unless explicitly supplied.
   let invalidNight = false;
+  // Closed clock fragments may use a space for the minute separator or attach
+  // a night label. Do not reinterpret spaced dates or ranges inside prose.
+  const spacedNight = /^\s*(\d{1,2})[ \t]+(\d{2})[ \t]+(raat|rat|ratri|night)\s*$/i.exec(text);
+  if (spacedNight) text = `${spacedNight[1]}:${spacedNight[2]} ${spacedNight[3]}`;
+  const explicitNight24 = /^\s*(1[89]|2[0-3]):([0-5]\d)[ \t]*(?:raat|rat|ratri|night)\s*$/i.exec(text);
+  if (explicitNight24) text = `${explicitNight24[1]}:${explicitNight24[2]}`;
   const night = "(?:raat|rat|ratri|night|रात्रि|रात)";
   const toNightClock = (token, period) => {
     const parts = /^(\d{1,2})(?:[:.](\d{1,2}))?$/.exec(token);

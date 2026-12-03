@@ -24,6 +24,15 @@ test('night qualifiers and spaced dates reach the calculation without a repeated
   }
 });
 
+test('space-separated and attached night clocks retain supplied minutes', () => {
+  for (const text of ['8 17 rat', '8 17 raat', '20:17rat']) {
+    assert.equal(sourceTime(matchingFormText(text)), '20:17', text);
+    assert.equal(sourceTime(text), '20:17', text);
+  }
+  for (const text of ['8 75 rat', '8 17 rat or morning', '12 17 rat', '8 17 2001'])
+    assert.throws(() => sourceTime(text), text);
+});
+
 test('explicit conversational dayparts assemble a source-backed birth form', () => {
   for (const [text, time] of [['Subah 3 baje','3:0'],['subah 3:30 baje','3:30'],['shaam 6 baje','18:0'],['morning 7','7:0'],['evening 8:15','20:15']]) {
     const form = matchingFormText(`18 April 1996\n${text}\nPlace: Jaipur Rajasthan`);

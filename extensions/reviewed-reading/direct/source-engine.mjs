@@ -1,3 +1,4 @@
+import { matchingFormText } from "./matching-text.mjs";
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
 export function sourceDate(value) {
   const text = String(value ?? "")
@@ -60,7 +61,10 @@ export function sourceDate(value) {
 }
 
 export function sourceTime(value) {
-  const text = String(value ?? "")
+  const supplied = String(value ?? "");
+  const clock = /^\s*\d{1,2}(?:[:.]|[ \t]+)\d{2}[ \t]*(?:raat|rat|ratri|night)\s*$/i.test(supplied)
+    ? matchingFormText(supplied) : supplied;
+  const text = clock
     .trim()
     .replace(/\b([ap])\s*\.?\s*m\.?$/i, "$1M")
     .replace(/\b(?:morning|subah)\s*$/i, "AM")
