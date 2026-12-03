@@ -46,3 +46,13 @@ This is the published village monitoring reference, not a birth address or
 Wai/Satara city coordinates. Because namesakes exist, this row requires the
 explicit Wai taluka qualifier; Satara/Maharashtra alone does not select it.
 Optional ninth field: required qualifier aliases (at least one must be supplied).
+
+Bulandshahr alias update, retrieved 2026-12-03:
+Existing GeoNames record 1275120 supplies the unchanged city reference point.
+Government district portal uses Bulandshahr and the Bulandshahar spelling:
+https://bulandshahar.nic.in/
+District court identifies the headquarters as Bulandshahr city:
+https://bulandshahar.dcourts.gov.in/about-department/history/
+All original GeoNames aliases are preserved. Added lookup phrases containing
+shahar/city/apne ghar are closed conversational labels for that named city,
+not additional geographic names, household coordinates or nearby substitutions.
