@@ -16,7 +16,7 @@ export function birthKey(birth) {
   const [y, m, d] = parts;
   const day = new Date(Date.UTC(y, m - 1, d));
   const time = String(birth?.time ?? "").trim()
-    .replace(/^(\d{1,2})-(\d{2})\s*(am|pm)$/i, "$1:$2 $3");
+    .replace(/^(\d{1,2})\s*[-,]\s*(\d{2})\s*(am|pm)$/i, "$1:$2 $3");
   const clock = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(am|pm))?$/i.exec(time);
   if (
     !clock ||

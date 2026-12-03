@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { get_horoscope_predictions } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
-import { sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
+import { sourceReading, sourceTime } from "../extensions/reviewed-reading/direct/source-engine.mjs";
+import { matchingFormText } from "../extensions/reviewed-reading/direct/matching-text.mjs";
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
+
+void test("explicit comma-separated clock keeps its minutes and meridiem", () => {
+  for (const input of ["9 ,15am", "9,15 AM", "09,15am"]) {
+    assert.equal(sourceTime(input), "09:15");
+    assert.equal(sourceTime(matchingFormText(input)), "09:15");
+  }
+  assert.equal(sourceTime("9,15pm"), "21:15");
+  for (const invalid of ["9,15", "9,75am", "13,15pm", "9,15am or pm", "9,15amfoo", "9,15,30am"]) {
+    assert.throws(() => sourceTime(invalid));
+  }
+});
 
 void test("new source outlook reaches the agent without changing calculated evidence", async (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-10-23T12:00:00Z") });

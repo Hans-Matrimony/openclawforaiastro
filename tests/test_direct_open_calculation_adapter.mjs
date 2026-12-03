@@ -5,7 +5,7 @@ import {
   openCalculationAnswer,
   openCalculationFailureStage,
 } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
-import { sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
+import { sourceReading, sourceTime, sourceDate } from "../extensions/reviewed-reading/direct/source-engine.mjs";
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
 
 const env = {
@@ -28,6 +28,27 @@ const value = {
   reply_surface: "app",
 };
 const choice = (content) => ({ finish_reason: "stop", message: { content } });
+
+void test("a separate comma clock repairs only missing self time from the user's source", async () => {
+  let calls = 0, readings = 0;
+  const result = await openCalculationAnswer({
+    ...value, birth: { ...birth, time: "" },
+    history: [{ role: "user", text: "9 ,15am" }], query: "Use the time I supplied for my chart.",
+  }, {
+    env: { ...env, ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" },
+    makeTools: options => createTools({ ...options, reading: async (name, args) => {
+      readings++;
+      assert.equal(sourceTime(args.birth_time), "09:15");
+      assert.equal(sourceDate(args.birth_date), "18/10/1998");
+      return sourceReading(name, args, null, { rawSource: true });
+    } }),
+    fetchImpl: async () => response(++calls === 1
+      ? selected("self", { birth_fields: { time: { message_index: 0, text: "9 ,15am" } } })
+      : choice("Here is the calculated chart.")),
+  });
+  assert.equal(readings, 1);
+  assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
+});
 const selected = (subject, extra = {}) => ({
   finish_reason: "tool_calls",
   message: {
