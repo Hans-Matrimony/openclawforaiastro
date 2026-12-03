@@ -75,7 +75,7 @@ for key, entries in sorted(buckets.items()):
     (out / (key + '.json.gz')).write_bytes(packed)
     manifest['buckets'][key] = {'sha256': hashlib.sha256(packed).hexdigest(),
                                'bytes': len(packed), 'expanded_bytes': len(data)}
-(out / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+(out / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')
 print(json.dumps({'records': count, 'buckets': len(buckets),
                   'gzip_bytes': sum(b['bytes'] for b in manifest['buckets'].values()),
                   'administrative_centroids_used': 0, 'production_writes': 0}))
