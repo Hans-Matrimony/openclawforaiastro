@@ -13,13 +13,16 @@ const bare = (name) => name.replace(/^mcp__VedAstro__/u, "");
 export function contradictedScriptComplaint(issue, reply) {
   // Only discard a demonstrably false, script-only complaint. Mixed factual
   // complaints and actual native-script output still require correction.
-  if (typeof issue !== "string" || /\p{Script=Devanagari}/u.test(reply)) return false;
+  if (typeof issue !== "string" || /\p{Script=Devanagari}/u.test(reply)) {
+    return false;
+  }
   if (
     !/\b(?:reply|answer|response|text)\s+(?:uses|is (?:written )?in|contains)\s+Devanagari\b/iu.test(
       issue,
     )
-  )
+  ) {
     return false;
+  }
   return issue
     .split(/[.!?]+/u)
     .filter((s) => s.trim())
@@ -92,8 +95,35 @@ const birthFieldsSchema = {
             description:
               "Exact user-written field value, without labels or surrounding prose. For place, omit conversational endings such as me, mein, hai or a trailing question; for example select Mumbai Maharashtra from Mumbai Maharashtra me. Keep the actual locality and its district/state qualifiers.",
           },
-          ...(field === "date" ? {year_source:{type:"object",description:"Only when the day and named month were supplied separately from an explicit four-digit birth year for the same person. Copy the exact year and its user-message index; never infer a century.",properties:{message_index:{type:"integer"},text:{type:"string"}},required:["message_index","text"],additionalProperties:false}} : {}),
-          ...(field === "place" ? {qualifier_sources:{type:"array",description:"When district, state or taluka were supplied in separate replies for this same locality, copy their exact user text and indices here. Keep place.text as the actual village/town; never replace a village with the district or taluka city.",minItems:1,maxItems:4,items:{type:"object",properties:{message_index:{type:"integer"},text:{type:"string"}},required:["message_index","text"],additionalProperties:false}}} : {}),
+          ...(field === "date"
+            ? {
+                year_source: {
+                  type: "object",
+                  description:
+                    "Only when the day and named month were supplied separately from an explicit four-digit birth year for the same person. Copy the exact year and its user-message index; never infer a century.",
+                  properties: { message_index: { type: "integer" }, text: { type: "string" } },
+                  required: ["message_index", "text"],
+                  additionalProperties: false,
+                },
+              }
+            : {}),
+          ...(field === "place"
+            ? {
+                qualifier_sources: {
+                  type: "array",
+                  description:
+                    "When district, state or taluka were supplied in separate replies for this same locality, copy their exact user text and indices here. Keep place.text as the actual village/town; never replace a village with the district or taluka city.",
+                  minItems: 1,
+                  maxItems: 4,
+                  items: {
+                    type: "object",
+                    properties: { message_index: { type: "integer" }, text: { type: "string" } },
+                    required: ["message_index", "text"],
+                    additionalProperties: false,
+                  },
+                },
+              }
+            : {}),
         },
         required: ["message_index", "text"],
         additionalProperties: false,
@@ -205,6 +235,7 @@ export async function openCalculationFlow(
     redact(
       JSON.stringify({
         latest_message: value.query,
+        input_mode: value.input_mode ?? "text",
         latest_message_index: (value.history ?? []).slice(-20).length,
         quoted_message: value.reply_to ?? null,
         history: (value.history ?? []).slice(-20).map(({ role, text }, index) => ({
@@ -261,7 +292,9 @@ export async function openCalculationFlow(
     try {
       return await generate(body);
     } finally {
-      if (getModelCalls) modelCalls = getModelCalls();
+      if (getModelCalls) {
+        modelCalls = getModelCalls();
+      }
     }
   };
   while (modelCalls < 7) {
@@ -309,7 +342,9 @@ export async function openCalculationFlow(
           signal?.throwIfAborted();
           result = {
             status: "unavailable",
-            ...(error.code === "birthplace_unresolved" ? { reason_code: "birthplace_unresolved" } : {}),
+            ...(error.code === "birthplace_unresolved"
+              ? { reason_code: "birthplace_unresolved" }
+              : {}),
             reason:
               error.code === "birthplace_unresolved"
                 ? "The supplied birthplace lookup failed. The user's supplied birthplace, date and time are not missing. Retain those details and the requested person's identity. Do not substitute a nearby city or repeat an identical failed lookup. Ask one targeted question for a NEW location identifier: the village's local-language spelling or its tehsil, whichever has not already been supplied. Do not ask again for the date, time, district or state already in context. If all these clarifications have already been supplied, briefly explain that exact-location resolution remains unavailable without repeating the questions. A targeted clarification is needs_details; this failure establishes no chart facts or timing."
@@ -333,29 +368,49 @@ export async function openCalculationFlow(
     }
     const unattemptedFailure =
       evidence.length === 0 &&
-      /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart/iu.test(reply);
+      /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart/iu.test(
+        reply,
+      );
     if (!reviewEnabled) {
       // Source/person validation still runs inside execute. Do not add a second
       // model judge that can turn a usable reply into a generic service error.
       const latest = evidence.at(-1)?.result;
       if (latest?.status === "retry_arguments" || unattemptedFailure) {
         requireCalculation = true;
-        messages.push({ role: "assistant", content: reply }, {
-          role: "user", content: unattemptedFailure
-            ? "No calculation has been attempted. Call the relevant calculation tool before claiming an outage. Use the saved profile or the exact user-authored fields already supplied."
-            : "The calculation returned retry_arguments. Correct the tool arguments using the exact user-authored fields already supplied; do not ask the user to repeat them or treat this as missing details. Then answer the pending question.",
-        });
+        messages.push(
+          { role: "assistant", content: reply },
+          {
+            role: "user",
+            content: unattemptedFailure
+              ? "No calculation has been attempted. Call the relevant calculation tool before claiming an outage. Use the saved profile or the exact user-authored fields already supplied."
+              : "The calculation returned retry_arguments. Correct the tool arguments using the exact user-authored fields already supplied; do not ask the user to repeat them or treat this as missing details. Then answer the pending question.",
+          },
+        );
         continue;
       }
-      const successful = evidence.filter(e => ![
-        "unavailable", "needs_birth_details", "confirmation_required", "retry_arguments",
-      ].includes(e.result?.status));
-      const needsDetails = latest && (["needs_birth_details", "confirmation_required"].includes(latest.status)
-        || latest.reason_code === "birthplace_unresolved");
+      const successful = evidence.filter(
+        (e) =>
+          ![
+            "unavailable",
+            "needs_birth_details",
+            "confirmation_required",
+            "retry_arguments",
+          ].includes(e.result?.status),
+      );
+      const needsDetails =
+        latest &&
+        (["needs_birth_details", "confirmation_required"].includes(latest.status) ||
+          latest.reason_code === "birthplace_unresolved");
       return {
-        reply, modelCalls, evidence,
-        outcome: needsDetails ? "needs_details" : evidence.length && !successful.length ? "calculation_unavailable" : "answered",
-        tools: [...new Set(successful.map(e => bare(e.name)))],
+        reply,
+        modelCalls,
+        evidence,
+        outcome: needsDetails
+          ? "needs_details"
+          : evidence.length && !successful.length
+            ? "calculation_unavailable"
+            : "answered",
+        tools: [...new Set(successful.map((e) => bare(e.name)))],
         reviewed: false,
       };
     }
@@ -379,7 +434,9 @@ export async function openCalculationFlow(
     if (Array.isArray(review.issues) && review.issues.length) {
       const original = review.issues;
       review.issues = original.filter((issue) => !contradictedScriptComplaint(issue, reply));
-      if (review.issues.length === 0 && review.issues.length < original.length) review.ok = true;
+      if (review.issues.length === 0 && review.issues.length < original.length) {
+        review.ok = true;
+      }
     }
     // Reuse the existing script check with the reviewer's detected language,
     // never the possibly stale app hint. Include this in the same correction
