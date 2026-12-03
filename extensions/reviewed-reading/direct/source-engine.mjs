@@ -1,6 +1,7 @@
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
 export function sourceDate(value) {
-  const text = String(value ?? "").trim()
+  const text = String(value ?? "")
+    .trim()
     .replace(/^(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{1,4})$/, "$1$2$3$2$4");
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
   const dmy = /^(\d{1,2})([/. -])(\d{1,2})\2(\d{4})$/.exec(text);
@@ -59,7 +60,14 @@ export function sourceDate(value) {
 }
 
 export function sourceTime(value) {
-  const text = String(value ?? "").trim().replace(/^(\d{1,2})\s*[-,]\s*(\d{2})\s*(AM|PM)$/i, "$1:$2 $3");
+  const text = String(value ?? "")
+    .trim()
+    .replace(/\b([ap])\s*\.?\s*m\.?$/i, "$1M")
+    .replace(/\b(?:morning|subah)\s*$/i, "AM")
+    .replace(/\b(?:evening|afternoon|shaam|sham)\s*$/i, "PM")
+    .replace(/(?:सुबह|सकाळी|সকাল)\s*$/u, "AM")
+    .replace(/(?:दोपहर|शाम|सायंकाळी|संध्याकाळी|সন্ধ্যা)\s*$/u, "PM")
+    .replace(/^(\d{1,2})\s*[:.,-]\s*(\d{2})\s*(AM|PM)$/i, "$1:$2 $3");
   const match = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(AM|PM))?$/i.exec(text);
   if (!match) {
     throw new Error("Invalid birth time");
