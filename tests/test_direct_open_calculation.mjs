@@ -47,6 +47,8 @@ test("redundant timing suffix is removed without changing uncertainty or specifi
     base,
   );
   assert.equal(removeRedundantTimingDisclaimer(base + "\n\nGuarantee nahi."), base);
+  assert.equal(removeRedundantTimingDisclaimer(base + " Yeh pakka nahi hai."), base);
+  assert.equal(removeRedundantTimingDisclaimer(base + " Yeh pakka nateja nahi nikalta."), base);
   assert.equal(
     removeRedundantTimingDisclaimer(
       base +
