@@ -67,3 +67,15 @@ https://murshidabad.gov.in/subdivision-blocks/
 Bengali aliases সাগরদিঘি and সাগরদিঘী appear in government district/electoral records:
 https://murshidabad.gov.in/bn/document/৬০-সাগরদিঘি/
 https://voters.eci.gov.in/eroll/2026/s25/sir-draftroll/60/2026-EROLLGEN-S25-60-SIR-DraftRoll-Revision1-BEN-95-WI.pdf
+
+Maujpur, Delhi, retrieved 2026-12-03:
+GeoNames PPL record 8593723 from the hash-verified IN.zip snapshot supplies
+28.69032 N, 77.27367 E. No postal-code centroid or Delhi city point is used.
+https://www.geonames.org/8593723/maujpur.html
+Government village list identifies Maujpur under Yamuna Vihar subdivision:
+https://dmnortheast.delhi.gov.in/village/
+The source snapshot calls the district Shahdara; the current government list
+uses North East Delhi. Both supplied district qualifiers are recognized.
+Moujpur is a closed conversational spelling alias for this Delhi locality.
+An explicit Delhi, Shahdara or Yamuna Vihar qualifier is required; the bare
+name never selects this record over namesakes elsewhere in India.

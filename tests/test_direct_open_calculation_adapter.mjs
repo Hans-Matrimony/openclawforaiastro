@@ -17,7 +17,7 @@ const env = {
   ASTROFRIEND_CONVERSATION_MEMORY_ENABLED: "1",
   ASTROFRIEND_READING_WRITER_MODEL: "openai/gpt-6-luna",
 };
-const birth = { date: "1998-10-18", time: "06:35", location_name: "Jaipur, India" };
+const birth = { date: "1998-10-18", time: "06:35", location_name: "Jaipur, Rajasthan, India" };
 const value = {
   user_id: "919000009997",
   user_gender: "male",
@@ -681,7 +681,7 @@ for (const mode of ["app", "web", "whatsapp", "natural", "invented", "assistant"
 void test("an unresolved saved place requests source arguments then calculates the supplied correction", async () => {
   let calls = 0,
     readings = 0;
-  const corrected = "Madhubani Bihar India";
+  const corrected = "Madhubani district Madhubani Bihar India";
   const saved = { ...birth, location_name: "Unresolved Fictional Village" };
   const result = await openCalculationAnswer(
     { ...value, birth: saved, query: corrected },

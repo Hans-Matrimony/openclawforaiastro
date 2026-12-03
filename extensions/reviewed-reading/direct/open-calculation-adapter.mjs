@@ -9,6 +9,7 @@ import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { profileOwnershipConflict } from "./profile-ownership.mjs";
 import { sourceDate, sourceTime } from "./source-engine.mjs";
+import { splitTimeEvidence } from "./split-time-evidence.mjs";
 import { createTools } from "./tools.mjs";
 
 // Fixed categories only: never log provider bodies, drafts or birth details.
@@ -270,6 +271,21 @@ export async function openCalculationAnswer(
           }
         }
         if (field === "time") {
+          if (selected.period_source === undefined && /^(0?[1-9]|1[0-2])[:.]([0-5]\d)$/.test(selected.text.trim())) {
+            const history = (value.history ?? []).slice(-20);
+            const separatePeriod = [...history, { role: "user", text: value.query }].findIndex((message, index) =>
+              message.role === "user" && splitTimeEvidence({ ...selected, period_source: { message_index: index, text: message.text.trim() } }, history, value.query));
+            if (separatePeriod >= 0) {
+              return { status: "retry_arguments", field: "time", reason: "A separate explicit user daypart answer is already present. Select its exact text and message_index in time.period_source instead of treating the bare clock as AM or asking the user again." };
+            }
+          }
+          if (selected.period_source !== undefined) {
+            const combined = splitTimeEvidence(selected, value.history ?? [], value.query);
+            if (!combined) {
+              return { status: "retry_arguments", field: "time", reason: "Select the exact user clock and its separate explicit AM/PM answer for the same person. Do not copy assistant text, mix people, ignore a later clock correction or infer a missing period." };
+            }
+            copiedFields.time = combined;
+          }
           try {
             sourceTime(copiedFields.time);
           } catch {
@@ -282,7 +298,8 @@ export async function openCalculationAnswer(
             }
           }
         }
-        fields.push(field === "date" && selected.year_source ? copiedFields.date
+        fields.push(field === "time" && selected.period_source ? copiedFields.time
+          : field === "date" && selected.year_source ? copiedFields.date
           : field === "place" && selected.qualifier_sources ? copiedFields.location_name : selected.text.trim());
       }
       if (subject === "other") {

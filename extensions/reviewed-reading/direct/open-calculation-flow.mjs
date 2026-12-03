@@ -95,6 +95,17 @@ const birthFieldsSchema = {
             description:
               "Exact user-written field value, without labels or surrounding prose. For place, omit conversational endings such as me, mein, hai or a trailing question; for example select Mumbai Maharashtra from Mumbai Maharashtra me. Keep the actual locality and its district/state qualifiers.",
           },
+          ...(field === "time"
+            ? {
+                period_source: {
+                  type: "object",
+                  description: "Only when the same person's clock and explicit AM/PM, morning or evening answer were supplied in separate user messages. Copy the exact closed daypart answer and its source index. Never infer a period or use an assistant summary.",
+                  properties: { message_index: { type: "integer" }, text: { type: "string" } },
+                  required: ["message_index", "text"],
+                  additionalProperties: false,
+                },
+              }
+            : {}),
           ...(field === "date"
             ? {
                 year_source: {
@@ -269,6 +280,7 @@ export async function openCalculationFlow(
         instruction +
         "\nAn unknown birth time or user-supplied range is not an exact clock. Never suggest its midpoint, such as 7:30 for 7–8, as a time to assume for calculation. Agreement with an assistant-proposed midpoint does not make it user-confirmed birth evidence. Acknowledge the range without asking for AM/PM already supplied. Use only calculations that support the actual available precision, or explain the specific missing precision without repeating the form.\n" +
         "\nIf the user supplied their birth day/month and four-digit year in separate replies, select the exact day and named month as birth_fields.date.text and the exact four-digit year with its own index as birth_fields.date.year_source. Use only user-authored sources for the same person, including explicit year corrections. Do not ask them to rewrite an already supplied date in another format.\n" +
+        "\nIf the clock and explicit morning/evening or AM/PM answer were supplied in separate user messages for the same person, use birth_fields.time.text for the exact clock and time.period_source for the exact daypart answer and its own message_index. Never infer a period or use assistant text.\n" +
         "\nIf a birthplace was clarified across replies, retain the actual village/town as birth_fields.place.text and use place.qualifier_sources for the user's exact state, district and taluka replies for that place. Do not use a bare district or taluka city as a substitute for the user's village, and do not ask again for a qualifier already supplied.\n" +
         "\nIf profile.ownership_conflict is present, the stored profile is named for another person, not the user who explicitly identified themselves. Its birth fields have been withheld. Use only the user's own source-backed fields from history, keeping the partner separate. If those fields are absent, explain the ownership mismatch briefly and ask only for the user's genuinely missing fields. Do not call it a calculation outage, repeat an already answered identity question, or infer the user's gender from the conflicting profile.\n" +
         "\nIf a stored self birth field is invalid but the same user already supplied its complete correction in user-authored history, use birth_fields for ONLY that field, copying the exact source substring and index. Never infer a two-digit year's century. All three birth_fields are required for another person. An invalid self field does not make the other saved fields missing. Never mix people or change a valid self profile from a relative's details.\n" +
