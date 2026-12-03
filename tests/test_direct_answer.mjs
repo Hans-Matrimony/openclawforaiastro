@@ -64,7 +64,7 @@ void test("asset provenance records the matching adaptation and preserves the na
     fs.readFileSync(new URL("provenance.json", assets), "utf8").replace(/^\uFEFF/, ""),
   );
   assert.equal(provenance.source_revision, "c7d63bb92bfb35bf11a8a4748b40a9afd22cc742");
-  assert.equal(provenance.files.length, 18);
+  assert.equal(provenance.files.length, 21);
   assert.equal(
     provenance.files.find((file) => file.path === "engine.mjs").source_revision,
     "fb060c30c10568ab9d954b9e990ba4696528e1a9",

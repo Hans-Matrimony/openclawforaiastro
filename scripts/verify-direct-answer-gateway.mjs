@@ -1,6 +1,7 @@
 // Isolated packaged-runtime smoke test. Synthetic identities and no paid APIs.
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -8,6 +9,21 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
 import { configureDirectAnswer } from "./configure-direct-answer.mjs";
+
+// A missing shard must fail the image smoke test, not first surface when a
+// customer supplies a small village. The manifest itself is provenance-hashed.
+const settlements = new URL(
+  "../extensions/reviewed-reading/direct/assets/dev-v2/india-settlement-shards/",
+  import.meta.url,
+);
+const settlementManifest = JSON.parse(fs.readFileSync(new URL("manifest.json", settlements)));
+assert.equal(Object.keys(settlementManifest.buckets).length, 256);
+for (const [bucket, proof] of Object.entries(settlementManifest.buckets)) {
+  assert.match(bucket, /^[0-9a-f]{2}$/);
+  const packed = fs.readFileSync(new URL(`${bucket}.json.gz`, settlements));
+  assert.equal(packed.length, proof.bytes);
+  assert.equal(createHash("sha256").update(packed).digest("hex"), proof.sha256);
+}
 
 const natal = JSON.parse(
   (

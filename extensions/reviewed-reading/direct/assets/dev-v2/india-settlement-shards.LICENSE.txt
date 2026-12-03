@@ -1,0 +1,18 @@
+GeoNames India populated-place fallback, CC BY 4.0.
+Source: https://download.geonames.org/export/dump/IN.zip
+Snapshot retrieved 2026-12-01; SHA-256:
+8e127f4b73a977c64d0ccdb7bed97a66b1300cf927c4ffe27935fd09970b41a5
+State/district labels: GeoNames admin1CodesASCII.txt and admin2Codes.txt.
+Attribution: GeoNames, https://www.geonames.org/
+License: https://creativecommons.org/licenses/by/4.0/
+
+Retains PPL records in India with Asia/Kolkata timezone, valid point coordinates
+and known state/district codes, excluding IDs in existing curated references.
+Aliases and optional ADM3 parent names are copied from source records. ADM3
+names provide qualifiers only; coordinates always come from the PPL point.
+No population cutoff, nearest-city substitution or administrative centroid.
+The reference is incomplete: absent names and ambiguous matches stay unresolved.
+
+Rebuild: scripts/build-india-settlement-fallback.py --source-dir SOURCE
+--assets-dir extensions/reviewed-reading/direct/assets/dev-v2
+Each compressed shard is hashed in india-settlement-shards/manifest.json.

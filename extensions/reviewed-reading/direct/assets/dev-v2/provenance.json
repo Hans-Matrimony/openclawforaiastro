@@ -65,7 +65,7 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "3c5ca4f1cfe3046e5d6fba338fc792d3ad1e48de2a5ae3dfb434cbf9c2cb110f",
+      "sha256": "4f38cfb006680f9eaea5bca82b3be2f08923fb9e06c35fc6afc650e8d460ef7f",
       "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used."
     },
     {
@@ -100,6 +100,21 @@
       "path": "india-admin-centre-places.LICENSE.txt",
       "source": "GeoNames India snapshot, CC BY 4.0; source and exact selection in india-admin-centre-places.LICENSE.txt",
       "sha256": "27443ccbb7805817e32bc0f900ae59a502acfdace3ab9ca68df77633d772fdb5"
+    },
+    {
+      "path": "india-settlement-fallback.mjs",
+      "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
+      "sha256": "98d0e1b571218ec40691b40f7ff8f66fdb37c96d1d02d0affd0911caed3aec7f"
+    },
+    {
+      "path": "india-settlement-shards/manifest.json",
+      "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
+      "sha256": "f0a12257211c2a1869a41819f3a91c42886a997b2159884680da2eacb9b0ccbe"
+    },
+    {
+      "path": "india-settlement-shards.LICENSE.txt",
+      "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
+      "sha256": "c4dd2edcda5e9baa933cb2d6010da916472df515cb6b858de06bfdc477a0077e"
     }
   ]
 }

@@ -2,6 +2,7 @@ import places from "./india-places.json" with { type: "json" };
 import regions from "./india-regions.json" with { type: "json" };
 import supplementalPlaces from "./india-supplemental-places.json" with { type: "json" };
 import administrativePlaces from "./india-admin-centre-places.json" with { type: "json" };
+import { settlementRows } from "./india-settlement-fallback.mjs";
 
 const normalize = (text) => String(text ?? "").normalize("NFKD")
   .replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -50,15 +51,31 @@ function qualifiersMatch(text, row) {
 // population when the supplied state/district still leaves multiple places.
 export function indiaPlace(value) {
   const text = normalize(value), words = text.split(" ");
+  let knownName = false;
   for (let end = words.length; end > 0; end--) {
     const rows = index.get(words.slice(0, end).join(" "));
     if (!rows) continue;
+    knownName = true;
     const matching = rows.filter(row => qualifiersMatch(words.slice(end).join(" "), row));
     const canonical = matching.filter(row => normalize(row[1]) === words.slice(0, end).join(" "));
     const matches = canonical.length ? canonical : matching;
-    if (matches.length !== 1) return null;
+    if (matches.length > 1) return null;
+    if (!matches.length) continue;
     const row = matches[0];
     return { name: row[1], latitude: row[2], longitude: row[3], tzOffset: "+05:30" };
   }
-  return undefined;
+  // Existing resolved cities and existing ambiguities always win. Only an
+  // unmatched place reaches the expanded source; never rank by population.
+  if (text.length > 200 || words.length > 24) return knownName ? null : undefined;
+  for (let end = words.length; end > 0; end--) {
+    const alias = words.slice(0, end).join(" ");
+    const rows = settlementRows(alias);
+    if (rows.length) knownName = true;
+    const matches = rows.filter(row => qualifiersMatch(words.slice(end).join(" "), row));
+    if (matches.length > 1) return null;
+    if (!matches.length) continue;
+    const row = matches[0];
+    return { name: row[1], latitude: row[2], longitude: row[3], tzOffset: "+05:30" };
+  }
+  return knownName ? null : undefined;
 }
