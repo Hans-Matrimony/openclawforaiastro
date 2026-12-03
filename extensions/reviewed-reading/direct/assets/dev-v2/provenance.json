@@ -85,11 +85,11 @@
     },
     {
       "path": "india-supplemental-places.json",
-      "sha256": "cf8cdbb4b300d508eae5cb413f25ac96170c07020060127cb2e6c65464aaf74b"
+      "sha256": "ea08a8109e12bffe58e32f25c71a2303a2b0a0df51cb7020bb809f1f256a4bca"
     },
     {
       "path": "india-supplemental-places.LICENSE.txt",
-      "sha256": "07c638c4d196e78ca3c51b7f1dcf07f71d3cfeeb8d456a2530531a8ccd62e888"
+      "sha256": "73d95cd908250f4d09f61fb9fbec85807dff05acb19c554485b0ebd7097a390c"
     },
     {
       "path": "india-admin-centre-places.json",

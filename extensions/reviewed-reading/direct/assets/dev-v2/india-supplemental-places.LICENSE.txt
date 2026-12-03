@@ -79,3 +79,12 @@ uses North East Delhi. Both supplied district qualifiers are recognized.
 Moujpur is a closed conversational spelling alias for this Delhi locality.
 An explicit Delhi, Shahdara or Yamuna Vihar qualifier is required; the bare
 name never selects this record over namesakes elsewhere in India.
+
+Arai / आरई / आराई, Baglan, retrieved 2026-12-03:
+GeoNames PPL record 10688489 from the hash-verified IN.zip snapshot supplies
+20.56047 N, 74.22981 E, Maharashtra / Nashik Division. This is the named
+settlement, not Satana town, a tehsil centroid or a postal-code estimate.
+Government Maharashtra village/surveyor list identifies आरई under Baglan:
+https://digitalsatbara.mahabhumi.gov.in/aaplichawdi/Document/ePeekSurveyorList/Nashik_Division.pdf
+The Roman Arai and supplied Marathi spellings are bound to that locality.
+An explicit Baglan/Satana qualifier is required to avoid namesakes.
