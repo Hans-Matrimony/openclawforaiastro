@@ -422,13 +422,22 @@ export async function openCalculationAnswer(
       const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
       const current = calculateEventTiming(row, { topic: "career", horizonMonths: 1, asOf: now() });
       if (current.calculated_active_periods) {
-        factors.active_periods = current.calculated_active_periods;
+        // An antardasha boundary is not a forecast deadline. Ordinary chart
+        // questions need the current lords; exact dates belong to an explicitly
+        // requested period schedule or the event-timing tool.
+        factors.active_periods = args.include_dasha_schedule === true
+          ? current.calculated_active_periods
+          : Object.fromEntries(Object.entries(current.calculated_active_periods)
+            .map(([level, period]) => [level, period ? { lord: period.lord } : null]));
       }
       return {
         subject,
         chart_factors: factors,
         ashtakavarga: row.ashtakavarga,
         sade_sati: row.sade_sati,
+        period_scope: args.include_dasha_schedule === true
+          ? "Period schedule only, not event timing"
+          : "Current period lords only. Event windows require calculate_event_timing; do not invent a forecast or caution deadline.",
         ...(args.include_dasha_schedule === true
           ? { dasha_schedule: row.dasha, schedule_scope: "Period schedule only, not event timing" }
           : {}),
