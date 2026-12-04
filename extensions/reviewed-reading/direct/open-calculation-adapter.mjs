@@ -112,6 +112,11 @@ export async function openCalculationAnswer(
     env.ASTROFRIEND_CONVERSATION_MODEL ||
     env.VEDASTRO_DIRECT_MODEL;
   const run = async (name, args) => {
+    if (name === "calculate_event_timing" && ["finance", "finances", "income"].includes(args.topic)) {
+      // Normalize model argument vocabulary, never change the user's question
+      // or ask them to choose an internal engine category.
+      args = { ...args, topic: "money" };
+    }
     if (
       name === "calculate_event_timing" &&
       (!["marriage", "relationship", "career", "money", "property", "vehicle"].includes(
@@ -120,7 +125,7 @@ export async function openCalculationAnswer(
         (["vehicle", "property"].includes(args.topic) && args.event !== "purchase"))
     ) {
       return {
-        status: "unavailable",
+        status: "retry_arguments",
         reason:
           "Invalid calculation arguments, not a missing timing window. Retry with a supported topic key: marriage, relationship, career, money, property, vehicle. For car/vehicle or property buying use topic vehicle/property and event purchase exactly.",
       };

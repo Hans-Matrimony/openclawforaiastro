@@ -1,3 +1,4 @@
+import { isGenericAdEntry } from "./ad-entry.mjs";
 import { conversationRepairInstruction } from "./companion-style.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { automaticLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
@@ -305,6 +306,14 @@ export async function openCalculationFlow(
         .replace(/\s+/g, " ")
         .trim(),
     );
+  const genericAdEntry = isGenericAdEntry(value);
+  if (genericAdEntry) {
+    messages.push({
+      role: "user",
+      content:
+        "The latest message is a generic click-to-chat enquiry. Welcome the user briefly in their current language and ask what they would like to know. Do not resume earlier assistant predictions, inspect or discuss old birth details, request a birth form, or attempt a chart calculation. No astrology question has been asked in this message.",
+    });
+  }
   if (closingAcknowledgement) {
     messages.push({
       role: "user",
@@ -340,13 +349,14 @@ export async function openCalculationFlow(
     const response = await call({
       messages,
       tools: openCalculationTools,
-      tool_choice: closingAcknowledgement
-        ? "none"
-        : requireCalculation
-          ? "required"
-          : finishFromEvidence
-            ? "none"
-            : "auto",
+      tool_choice:
+        closingAcknowledgement || genericAdEntry
+          ? "none"
+          : requireCalculation
+            ? "required"
+            : finishFromEvidence
+              ? "none"
+              : "auto",
     });
     requireCalculation = false;
     if (response.finish_reason !== "stop" && response.finish_reason !== "tool_calls") {

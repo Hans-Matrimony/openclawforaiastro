@@ -203,7 +203,7 @@ test("car argument errors are retryable and corrected purchase reaches the real 
         if (calls <= 3) {
           if (calls > 1) {
             const error = JSON.parse(body.messages.at(-1).content);
-            assert.equal(error.status, "unavailable");
+            assert.equal(error.status, "retry_arguments");
             assert.match(error.reason, /Retry/);
           }
           const args =

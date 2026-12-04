@@ -26,6 +26,9 @@ const stateAliases = {
   "uttarakhand": ["uttaranchal"], "odisha": ["orissa"], "tamil nadu": ["tn"],
   "gujarat": ["gujrat"],
 };
+const districtAliases = {
+  "ahmadabad": ["amdabad", "amdavad", "amadavad"],
+};
 
 function qualifiersMatch(text, row) {
   // Some village names have multiple known namesakes within the same district.
@@ -33,7 +36,7 @@ function qualifiersMatch(text, row) {
   if (row[8]?.length && !row[8].some(value => (` ${text} `).includes(` ${normalize(value)} `))) return false;
   const state = normalize(row[4]), district = normalize(row[5]);
   const abbreviations = stateAliases[state] ?? [];
-  const phrases = [state, district, ...(row[7] ?? []), ...abbreviations,
+  const phrases = [state, district, ...(districtAliases[district] ?? []), ...(row[7] ?? []), ...abbreviations,
     ...abbreviations.filter(alias => /^[a-z]{2}$/.test(alias)).map(alias => alias.split("").join(" ")),
     ...(regions.states[row[4]] ?? []), ...(regions.districts[row[4]]?.[row[5]] ?? []),
     ...regions.country, "तालुका", "जिल्हा", "जिला"]
