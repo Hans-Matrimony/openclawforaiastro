@@ -14,6 +14,22 @@ const selected = {
 };
 const history = [user("7:15मि कर"), assistant("What part of the day?"), user("सायंकाळी")];
 
+void test('a slash clock and explicit native afternoon reach calculation without repeating time', () => {
+  for (const clock of ['3/30', '3-30', '3.30', '3:30']) {
+    for (const period of ['दोपहर', 'दुपार', 'দুপুর']) {
+      const turns = [user(clock), assistant('Birth time, morning or evening?'), user(period)];
+      const source = {message_index:0,text:clock,period_source:{message_index:2,text:period}};
+      assert.equal(splitTimeEvidence(source,turns,'अब बताइए'),'3:30 PM');
+      assert.equal(splitTimeEvidence(source,[...turns,user('Actually 4/30')],'अब बताइए'),null);
+    }
+  }
+  const source = {message_index:0,text:'3/30',period_source:{message_index:2,text:'दोपहर'}};
+  for (const text of ['दोपहर नहीं','शायद दोपहर','दोपहर या सुबह']) {
+    assert.equal(splitTimeEvidence(source,[user('3/30'),assistant('Birth time?'),user(text)],'अब बताइए'),null);
+  }
+  assert.equal(splitTimeEvidence(source,[assistant('3/30'),assistant('Birth time?'),user('दोपहर')],'अब बताइए'),null);
+});
+
 void test('a standalone hour uses the user-supplied afternoon correction', () => {
   for (const text of ['dopahar', 'dopahar ka', 'No dopahar ka', 'afternoon', 'noon']) {
     const turns = [user(text), assistant('Exact ghadi ka samay?')];

@@ -21,12 +21,12 @@ export function splitTimeEvidence(selected, history, query) {
     return null;
   }
   const hourOnly = /^(0?[1-9]|1[0-2])$/.test(clock.text) && clock.message.trim() === clock.text;
-  const parts = /^(0?[1-9]|1[0-2])[:.]([0-5]\d)$/.exec(hourOnly ? `${clock.text}:00` : clock.text);
+  const parts = /^(0?[1-9]|1[0-2])[:./-]([0-5]\d)$/.exec(hourOnly ? `${clock.text}:00` : clock.text);
   const periodStatement = period.message.trim().replace(/[.!।]+$/u, '').trim().toLowerCase();
   const conversational = /^(?:(?:no|nahi|nahin)[,\s]+)?(dopahar|dophar|afternoon|noon)(?:\s+(?:ka|ki|tha|thi|hai|h)){0,2}$/i.exec(periodStatement);
   const label = conversational ? conversational[1] : period.text.toLowerCase();
   const morning = /^(?:am|morning|subah|सुबह|सकाळी?|সকাল)$/u.test(label);
-  const afternoon = /^(?:dopahar|dophar|afternoon|noon)$/u.test(label);
+  const afternoon = /^(?:dopahar|dophar|afternoon|noon|दोपहर|दुपार|দুপুর)$/u.test(label);
   const evening = afternoon || /^(?:pm|evening|shaam|sham|शाम|सायंकाळी?|संध्याकाळी?|সন্ধ্যা)$/u.test(label);
   if (
     !parts ||
@@ -42,7 +42,7 @@ export function splitTimeEvidence(selected, history, query) {
     return null;
   }
   const sourceClocks = hourOnly ? [[clock.text, clock.text, '00']] : [
-    ...clock.message.matchAll(/(?<![\d./])(\d{1,2})[:.]([0-5]\d)(?:\s*(am|pm))?(?![\d./])/giu),
+    ...clock.message.matchAll(/(?<![\d./-])(\d{1,2})[:./-]([0-5]\d)(?:\s*(am|pm))?(?![\d./-])/giu),
   ];
   if (
     sourceClocks.length !== 1 ||
@@ -73,7 +73,7 @@ export function splitTimeEvidence(selected, history, query) {
       continue;
     }
     for (const match of turn.text.matchAll(
-      /(?<![\d./])(\d{1,2})[:.]([0-5]\d)(?:\s*(am|pm))?(?![\d./])/giu,
+      /(?<![\d./-])(\d{1,2})[:./-]([0-5]\d)(?:\s*(am|pm))?(?![\d./-])/giu,
     )) {
       if (
         +match[1] !== +parts[1] ||
@@ -93,7 +93,7 @@ export function splitTimeEvidence(selected, history, query) {
       .toLowerCase()
       .replace(/[.!।]+$/u, "");
     if (
-      (morning && /^(?:pm|evening|shaam|sham|शाम|सायंकाळी?|संध्याकाळी?|সন্ধ্যা)$/u.test(latest)) ||
+      (morning && /^(?:pm|evening|shaam|sham|dopahar|dophar|afternoon|noon|दोपहर|दुपार|দুপুর|शाम|सायंकाळी?|संध्याकाळी?|সন্ধ্যা)$/u.test(latest)) ||
       (evening && /^(?:am|morning|subah|सुबह|सकाळी?|সকাল)$/u.test(latest))
     ) {
       return null;
