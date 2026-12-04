@@ -38,7 +38,10 @@ function qualifiersMatch(text, row) {
     ...(regions.states[row[4]] ?? []), ...(regions.districts[row[4]]?.[row[5]] ?? []),
     ...regions.country, "तालुका", "जिल्हा", "जिला"]
     .map(normalize).filter(Boolean).sort((a, b) => b.length - a.length);
-  let remaining = text.replace(/\b(?:district|dist|state|village|gaon|jila|zila|block|prakhand|tehsil|taluka|taluk)\b/gu, "").replace(/(?:तालुका|जिल्हा|जिला)/gu, "").replace(/\s+/gu, " ").trim();
+  // User-authored addresses often retain spoken labels such as "gav hai teh".
+  // Remove those labels only from the qualifier tail, never from the village
+  // alias itself. Every remaining state, district and postcode must still match.
+  let remaining = text.replace(/\b(?:district|dist|state|village|gaon|gaav|gav|gaw|hai|jila|zila|block|prakhand|tehsil|tahsil|teh|taluka|taluk|pin|pincode|postal|code)\b/gu, "").replace(/(?:तालुका|जिल्हा|जिला)/gu, "").replace(/\s+/gu, " ").trim();
   while (remaining) {
     const phrase = phrases.find(p => remaining === p || remaining.startsWith(p + " "));
     if (!phrase) return false;

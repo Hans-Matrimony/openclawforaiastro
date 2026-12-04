@@ -12,6 +12,8 @@ void test("Buteri uses its mapped village point with supplied Bansur or postcode
     "Buteri Bansur Rajasthan",
     "Buteri Bansur Kotputli Behror Rajasthan 301402",
     "Buteri Alwar 301402",
+    "Buteri gav hai teh bansur jila kotputli behror rajasthan",
+    "Buteri gav hai teh bansur jila kotputli behror rajasthan Pin code 301402",
     "बुटेरी बानसूर राजस्थान",
   ]) {
     assert.deepEqual(geocode(query), point, query);
@@ -19,6 +21,9 @@ void test("Buteri uses its mapped village point with supplied Bansur or postcode
   assert.equal(indiaPlace("Buteri"), null);
   assert.equal(indiaPlace("Buteri Bansur Bihar"), null);
   assert.equal(indiaPlace("Buteri Bansur Jaipur Rajasthan"), null);
+  assert.equal(indiaPlace("Buteri gav hai teh Bansur jila Jaipur Rajasthan"), null);
+  assert.equal(indiaPlace("Buteri gav hai teh Bansur Bihar"), null);
+  assert.equal(indiaPlace("Buteri gav hai teh Bansur Rajasthan Pin code 301403"), null);
   const chart = get_horoscope_predictions({
     birth_date: "18/04/1996",
     birth_time: "14:45",
@@ -61,6 +66,7 @@ void test("Sakri resolves with its supplied Bihar district/block without choosin
     "Sakri Darbhanga Bihar",
     "Sakri gaon Bihar",
     "Sakri gaon prakhand Manigachi jila Darbhanga Bihar",
+    "Sakri gav hai teh Manigachi jila Darbhanga Bihar",
     "Sakri Manigachhi",
   ]) {
     assert.deepEqual(
