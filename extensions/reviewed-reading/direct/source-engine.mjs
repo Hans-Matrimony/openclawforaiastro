@@ -32,6 +32,9 @@ export function sourceDate(value) {
     if (["sitamber", "sitambar"].includes(token)) {
       token = "september";
     }
+    if (["julay", "julai"].includes(token)) {
+      token = "july";
+    }
     return (
       months.findIndex(
         (month) =>
@@ -68,13 +71,17 @@ export function sourceDate(value) {
 
 export function sourceTime(value) {
   const supplied = String(value ?? "");
-  const clock = /^\s*\d{1,2}(?:[:.]|[ \t]+)\d{2}[ \t]*(?:raat|rat|ratri|night)\s*$/i.test(supplied)
-    ? matchingFormText(supplied)
-    : supplied;
+  const clock =
+    /^\s*\d{1,2}(?:[:.]|[ \t]+)\d{2}[ \t]*(?:raat|rat|ratri|night)\s*$/i.test(supplied) ||
+    /^\s*(?:subah|subh|subha|sub|morning|shaam|sham|evening)[ \t]+\d{1,2}[ \t]*:[ \t]*\d{2}(?:[ \t]*(?:am|pm))?\s*$/i.test(
+      supplied,
+    )
+      ? matchingFormText(supplied)
+      : supplied;
   const text = clock
     .trim()
     .replace(/\b([ap])\s*\.?\s*m\.?$/i, "$1M")
-    .replace(/\b(?:morning|subah)\s*$/i, "AM")
+    .replace(/\b(?:morning|subah|subh|subha|sub)\s*$/i, "AM")
     .replace(/\b(?:evening|afternoon|shaam|sham)\s*$/i, "PM")
     .replace(/(?:सुबह|सकाळी|সকাল)\s*$/u, "AM")
     .replace(/(?:दोपहर|शाम|सायंकाळी|संध्याकाळी|সন্ধ্যা)\s*$/u, "PM")
