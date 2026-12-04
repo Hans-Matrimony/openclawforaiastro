@@ -60,7 +60,15 @@ export function indiaPlace(value) {
     const canonical = matching.filter(row => normalize(row[1]) === words.slice(0, end).join(" "));
     const matches = canonical.length ? canonical : matching;
     if (matches.length > 1) return null;
-    if (!matches.length) continue;
+    if (!matches.length) {
+      // A curated namesake may require a taluka even though its supplied
+      // state/district already match. Do not silently select a different
+      // expanded-source village while that qualifier remains unresolved.
+      const pendingQualifier = rows.some(row => row[8]?.length &&
+        qualifiersMatch(words.slice(end).join(" "), row.slice(0, 8)));
+      if (pendingQualifier) return null;
+      continue;
+    }
     const row = matches[0];
     return { name: row[1], latitude: row[2], longitude: row[3], tzOffset: "+05:30" };
   }

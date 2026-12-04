@@ -2,7 +2,35 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { get_horoscope_predictions } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { matchingFormText } from "../extensions/reviewed-reading/direct/matching-text.mjs";
-import { sourceReading, sourceTime } from "../extensions/reviewed-reading/direct/source-engine.mjs";
+import {
+  sourceDate,
+  sourceReading,
+  sourceTime,
+} from "../extensions/reviewed-reading/direct/source-engine.mjs";
+
+void test("comma-separated source dates keep the existing day-month-year convention", async () => {
+  for (const date of ["12,4,1990", "12, 4, 1990", "1990,4,12"]) {
+    assert.equal(sourceDate(date), "12/4/1990");
+    let selected;
+    await sourceReading(
+      "get_current_transits",
+      { birth_date: date, birth_time: "14:45", location_name: "Delhi" },
+      null,
+      {
+        loadEngine: async () => ({
+          get_current_transits: (args) => {
+            selected = args;
+            return { content: [] };
+          },
+        }),
+      },
+    );
+    assert.equal(selected.birth_date, "12/4/1990");
+  }
+  for (const date of ["31,2,1990", "12,4,1990 or 1991", "12,4,90", "12,4,1990 extra"]) {
+    assert.throws(() => sourceDate(date), /Invalid birth date/);
+  }
+});
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
 
 void test("explicit dotted meridiem and daypart clocks keep the supplied time", async () => {

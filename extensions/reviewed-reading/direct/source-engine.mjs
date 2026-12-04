@@ -3,6 +3,10 @@ import { matchingFormText } from "./matching-text.mjs";
 export function sourceDate(value) {
   const text = String(value ?? "")
     .trim()
+    // The WhatsApp collector also accepts closed comma-separated dates.
+    // Preserve that source format when reading older history or another person.
+    .replace(/^(\d{4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})$/, "$1-$2-$3")
+    .replace(/^(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{4})$/, "$1/$2/$3")
     .replace(/^(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{1,4})$/, "$1$2$3$2$4");
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
   const dmy = /^(\d{1,2})([/. -])(\d{1,2})\2(\d{4})$/.exec(text);
@@ -25,7 +29,9 @@ export function sourceDate(value) {
   ];
   const monthNumber = (name) => {
     let token = String(name).toLowerCase().replace(/\.$/, "");
-    if (["sitamber", "sitambar"].includes(token)) token = "september";
+    if (["sitamber", "sitambar"].includes(token)) {
+      token = "september";
+    }
     return (
       months.findIndex(
         (month) =>
@@ -63,7 +69,8 @@ export function sourceDate(value) {
 export function sourceTime(value) {
   const supplied = String(value ?? "");
   const clock = /^\s*\d{1,2}(?:[:.]|[ \t]+)\d{2}[ \t]*(?:raat|rat|ratri|night)\s*$/i.test(supplied)
-    ? matchingFormText(supplied) : supplied;
+    ? matchingFormText(supplied)
+    : supplied;
   const text = clock
     .trim()
     .replace(/\b([ap])\s*\.?\s*m\.?$/i, "$1M")

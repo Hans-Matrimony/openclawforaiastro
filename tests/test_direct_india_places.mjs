@@ -6,6 +6,39 @@ import {
 } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
+void test("Buteri uses its mapped village point with supplied Bansur or postcode", () => {
+  const point = { name: "Buteri", latitude: 27.7302994, longitude: 76.2588072, tzOffset: "+05:30" };
+  for (const query of [
+    "Buteri Bansur Rajasthan",
+    "Buteri Bansur Kotputli Behror Rajasthan 301402",
+    "Buteri Alwar 301402",
+    "बुटेरी बानसूर राजस्थान",
+  ]) {
+    assert.deepEqual(geocode(query), point, query);
+  }
+  assert.equal(indiaPlace("Buteri"), null);
+  assert.equal(indiaPlace("Buteri Bansur Bihar"), null);
+  assert.equal(indiaPlace("Buteri Bansur Jaipur Rajasthan"), null);
+  const chart = get_horoscope_predictions({
+    birth_date: "18/04/1996",
+    birth_time: "14:45",
+    location_name: "Buteri Bansur Rajasthan 301402",
+  });
+  assert.equal(
+    JSON.parse(chart.content[0].text).birth_chart.location_used.latitude,
+    point.latitude,
+  );
+});
+
+void test("a curated required taluka cannot fall through to a different unqualified namesake", () => {
+  assert.equal(indiaPlace("Vittalwadi"), null);
+  assert.equal(indiaPlace("Vittalwadi Maharashtra"), null);
+  assert.equal(indiaPlace("Vittalwadi Satara"), null);
+  assert.equal(indiaPlace("Vittalwadi Wai Satara Maharashtra").latitude, 17.944142);
+  // A supplied different state still selects its actual source-backed namesake.
+  assert.equal(indiaPlace("Vittalwadi Telangana").latitude, 18.29273);
+});
+
 void test("Nipani retains its locality point with the source-corrected Karnataka identity", () => {
   for (const text of [
     "Nipani Karnataka",

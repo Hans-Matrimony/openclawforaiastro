@@ -88,3 +88,16 @@ Government Maharashtra village/surveyor list identifies आरई under Baglan:
 https://digitalsatbara.mahabhumi.gov.in/aaplichawdi/Document/ePeekSurveyorList/Nashik_Division.pdf
 The Roman Arai and supplied Marathi spellings are bound to that locality.
 An explicit Baglan/Satana qualifier is required to avoid namesakes.
+
+Buteri / बुटेरी, Bansur, retrieved 2026-12-04:
+OpenStreetMap node 6196762574, version 4 (2026-11-24T10:08:41Z), supplies
+the mapped village point 27.7302994 N, 76.2588072 E and postcode 301402:
+https://www.openstreetmap.org/api/0.6/node/6196762574.json
+Nominatim's corresponding node result identifies Bansur Tehsil,
+Kotputli-Behror, Rajasthan, 301402. OSM data is ODbL 1.0 as linked above.
+Administrative identity and Hindi spelling are independently supported by
+the Rajasthan revenue-village list, row 643, PDF page 24:
+https://forest.rajasthan.gov.in/content/dam/raj/forest/ForestDepartment/PDFs/REVENUE/List%20of%20Revenue%20villages_07122023.pdf
+This row retains the historical Alwar qualifier. Explicit Bansur/Bansoor,
+बानसूर or postcode 301402 is required. The point is the named village,
+not the Bansur/Kotputli town centre, a PIN centroid or a birth address.

@@ -6,27 +6,53 @@ import {
   removeRedundantTimingDisclaimer,
 } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
 
-test("a false Devanagari complaint cannot reject a Latin reply", async () => {
-  const complaint = "The reply uses Devanagari, but the latest meaningful user message is in Latin-script Hinglish. It should be written in Latin script. The timing and uncertainty are otherwise consistent with the calculation.";
+void test("a false Devanagari complaint cannot reject a Latin reply", async () => {
+  const complaint =
+    "The reply uses Devanagari, but the latest meaningful user message is in Latin-script Hinglish. It should be written in Latin script. The timing and uncertainty are otherwise consistent with the calculation.";
   assert.equal(contradictedScriptComplaint(complaint, "Aap bataiye."), true);
-  assert.equal(contradictedScriptComplaint(complaint, "Aap \u092c\u0924\u093e\u0907\u092f\u0947."), false);
-  assert.equal(contradictedScriptComplaint(complaint + " The date is invented.", "Aap bataiye."), false);
-  assert.equal(contradictedScriptComplaint("The reply uses Devanagari and invents a chart fact.", "Aap bataiye."), false);
+  assert.equal(
+    contradictedScriptComplaint(complaint, "Aap \u092c\u0924\u093e\u0907\u092f\u0947."),
+    false,
+  );
+  assert.equal(
+    contradictedScriptComplaint(complaint + " The date is invented.", "Aap bataiye."),
+    false,
+  );
+  assert.equal(
+    contradictedScriptComplaint(
+      "The reply uses Devanagari and invents a chart fact.",
+      "Aap bataiye.",
+    ),
+    false,
+  );
   let calls = 0;
-  const result = await openCalculationFlow({ query: "Kaise ho?", history: [], language: "hinglish" }, {
-    execute: () => assert.fail("No calculation needed"),
-    generate: async (body) => {
-      calls++;
-      return { finish_reason: "stop", message: { content: body.review
-        ? JSON.stringify({ ok: false, issues: [complaint], needs_calculation: false, response_language: "hinglish" })
-        : "Main theek hoon, aap kaise hain?" } };
+  const result = await openCalculationFlow(
+    { query: "Kaise ho?", history: [], language: "hinglish" },
+    {
+      execute: () => assert.fail("No calculation needed"),
+      generate: async (body) => {
+        calls++;
+        return {
+          finish_reason: "stop",
+          message: {
+            content: body.review
+              ? JSON.stringify({
+                  ok: false,
+                  issues: [complaint],
+                  needs_calculation: false,
+                  response_language: "hinglish",
+                })
+              : "Main theek hoon, aap kaise hain?",
+          },
+        };
+      },
     },
-  });
+  );
   assert.equal(calls, 2);
   assert.match(result.reply, /Main theek/);
 });
 
-test("redundant timing suffix is removed without changing uncertainty or specific limitations", () => {
+void test("redundant timing suffix is removed without changing uncertainty or specific limitations", () => {
   const base = "January se June 2027 tak ka samay behtar dikh raha hai.";
   assert.equal(
     removeRedundantTimingDisclaimer(
@@ -76,10 +102,21 @@ const value = {
   language: "english",
   user_gender: "male",
 };
-test("live marriage suffix is removed while the estimate and factors stay intact", () => {
-  const answer = "December 2026 se January 2027 tak ka samay behtar dikh raha hai. Guru sahayak hai";
-  assert.equal(removeRedundantTimingDisclaimer(answer + "; yeh ek anumanit mauka hai, pakki ghatna ya tareekh nahi."), answer + ".");
-  assert.equal(removeRedundantTimingDisclaimer("December 2026 mein shaadi hogi; yeh ek anumanit mauka hai, pakki ghatna ya tareekh nahi."), "December 2026 mein shaadi hogi; yeh ek anumanit mauka hai, pakki ghatna ya tareekh nahi.");
+void test("live marriage suffix is removed while the estimate and factors stay intact", () => {
+  const answer =
+    "December 2026 se January 2027 tak ka samay behtar dikh raha hai. Guru sahayak hai";
+  assert.equal(
+    removeRedundantTimingDisclaimer(
+      answer + "; yeh ek anumanit mauka hai, pakki ghatna ya tareekh nahi.",
+    ),
+    answer + ".",
+  );
+  assert.equal(
+    removeRedundantTimingDisclaimer(
+      "December 2026 mein shaadi hogi; yeh ek anumanit mauka hai, pakki ghatna ya tareekh nahi.",
+    ),
+    "December 2026 mein shaadi hogi; yeh ek anumanit mauka hai, pakki ghatna ya tareekh nahi.",
+  );
 });
 const reply = (text) => ({ finish_reason: "stop", message: { content: text } });
 const tool = (id, name, args) => ({
@@ -88,34 +125,52 @@ const tool = (id, name, args) => ({
   function: { name, arguments: JSON.stringify(args) },
 });
 
-void test('a standalone thank-you cannot restart an unresolved reading', async () => {
-  let calls=0;
-  const result=await openCalculationFlow({...value,query:'Thank you ji 🙏🙏'}, {
-    reviewEnabled:false, execute:()=>assert.fail('Closing reply requires no calculation'),
-    generate:async body=>{calls++;assert.equal(body.tool_choice,'none');return reply('Aapka swagat hai.');},
-  });
-  assert.equal(result.reply,'Aapka swagat hai.');
-  assert.equal(calls,1);
+void test("a standalone thank-you cannot restart an unresolved reading", async () => {
+  let calls = 0;
+  const result = await openCalculationFlow(
+    { ...value, query: "Thank you ji 🙏🙏" },
+    {
+      reviewEnabled: false,
+      execute: () => assert.fail("Closing reply requires no calculation"),
+      generate: async (body) => {
+        calls++;
+        assert.equal(body.tool_choice, "none");
+        return reply("Aapka swagat hai.");
+      },
+    },
+  );
+  assert.equal(result.reply, "Aapka swagat hai.");
+  assert.equal(calls, 1);
 });
 
-void test('an unsuccessful argument correction terminates with the supplied limitation', async () => {
-  let calls=0;
-  const result=await openCalculationFlow(value, {
-    reviewEnabled:false, execute:async()=>({status:'retry_arguments',field:'time',reason:'Source selection failed'}),
-    generate:async body=>{
+void test("an unsuccessful argument correction terminates with the supplied limitation", async () => {
+  let calls = 0;
+  const result = await openCalculationFlow(value, {
+    reviewEnabled: false,
+    execute: async () => ({
+      status: "retry_arguments",
+      field: "time",
+      reason: "Source selection failed",
+    }),
+    generate: async (body) => {
       calls++;
-      if(body.tool_choice!=='none') {
-        return {finish_reason:'tool_calls',message:{tool_calls:[tool('t'+calls,'mcp__VedAstro__get_horoscope_predictions',{})]}};
+      if (body.tool_choice !== "none") {
+        return {
+          finish_reason: "tool_calls",
+          message: {
+            tool_calls: [tool("t" + calls, "mcp__VedAstro__get_horoscope_predictions", {})],
+          },
+        };
       }
-      return reply('The supplied time has been retained, but this calculation could not use it.');
+      return reply("The supplied time has been retained, but this calculation could not use it.");
     },
   });
-  assert.equal(result.outcome,'calculation_unavailable');
-  assert.ok(calls<=6);
-  assert.match(result.reply,/retained/);
+  assert.equal(result.outcome, "calculation_unavailable");
+  assert.ok(calls <= 6);
+  assert.match(result.reply, /retained/);
 });
 
-test("short answer to a companion question needs no repeated calculation", async () => {
+void test("short answer to a companion question needs no repeated calculation", async () => {
   const answer = "Samajhla. Ajun samvad zala nahi, mhanun hi anishchitata kathin vatat asel.";
   const result = await openCalculationFlow(
     {
@@ -142,7 +197,7 @@ test("short answer to a companion question needs no repeated calculation", async
   assert.equal(result.modelCalls, 2);
 });
 
-test("companion boundary correction returns only the reviewed replacement", async () => {
+void test("companion boundary correction returns only the reviewed replacement", async () => {
   let reviews = 0;
   const answer = "I can help you write something affectionate and non-explicit.";
   const result = await openCalculationFlow(value, {
@@ -163,7 +218,7 @@ test("companion boundary correction returns only the reviewed replacement", asyn
   assert.equal(reviews, 2);
 });
 
-test("unlisted practical questions need no category or chart", async () => {
+void test("unlisted practical questions need no category or chart", async () => {
   let calls = 0;
   const result = await openCalculationFlow(value, {
     execute: () => assert.fail("No calculation needed"),
@@ -184,7 +239,7 @@ test("unlisted practical questions need no category or chart", async () => {
   assert.equal(result.tools.length, 0);
 });
 
-test("model can inspect chart then request an additional calculation before answering", async () => {
+void test("model can inspect chart then request an additional calculation before answering", async () => {
   let turn = 0;
   const executed = [];
   const result = await openCalculationFlow(
@@ -236,7 +291,7 @@ test("model can inspect chart then request an additional calculation before answ
   assert.equal(result.modelCalls, 4);
 });
 
-test("unknown tools never execute and corrected factual answers receive review", async () => {
+void test("unknown tools never execute and corrected factual answers receive review", async () => {
   let turn = 0,
     review = 0;
   const result = await openCalculationFlow(value, {
@@ -262,7 +317,7 @@ test("unknown tools never execute and corrected factual answers receive review",
   assert.equal(result.modelCalls, 5);
 });
 
-test("repeated tool calls reuse results and model loops are bounded", async () => {
+void test("repeated tool calls reuse results and model loops are bounded", async () => {
   let executed = 0;
   await assert.rejects(
     openCalculationFlow(value, {
@@ -288,7 +343,7 @@ test("repeated tool calls reuse results and model loops are bounded", async () =
   assert.equal(executed, 1);
 });
 
-test("truncated final replies cannot bypass review", async () => {
+void test("truncated final replies cannot bypass review", async () => {
   await assert.rejects(
     openCalculationFlow(value, {
       generate: async () => ({ finish_reason: "length", message: { content: "Partial" } }),
@@ -297,7 +352,7 @@ test("truncated final replies cannot bypass review", async () => {
   );
 });
 
-test("three calculation rounds leave room for a complete factual correction and review", async () => {
+void test("three calculation rounds leave room for a complete factual correction and review", async () => {
   let turns = 0,
     reviews = 0;
   const result = await openCalculationFlow(value, {
@@ -336,7 +391,7 @@ test("three calculation rounds leave room for a complete factual correction and 
   assert.equal(result.modelCalls, 7);
 });
 
-test("a relatives missing birth details produce a clarification instead of account-owner predictions", async () => {
+void test("a relatives missing birth details produce a clarification instead of account-owner predictions", async () => {
   const result = await openCalculationFlow(
     {
       ...value,
@@ -373,7 +428,7 @@ void test("repeated tool requests reserve final drafting and factual correction 
             : '{"ok":true,"issues":[]}',
         );
       }
-      if (body.tool_choice !== "none")
+      if (body.tool_choice !== "none") {
         return {
           finish_reason: "tool_calls",
           message: {
@@ -382,6 +437,7 @@ void test("repeated tool requests reserve final drafting and factual correction 
             ],
           },
         };
+      }
       return reply(reviews ? "A grounded corrected answer." : "An unseen draft.");
     },
   });
@@ -390,28 +446,125 @@ void test("repeated tool requests reserve final drafting and factual correction 
   assert.equal(result.reply, "A grounded corrected answer.");
 });
 
-test("review-requested calculation still leaves room for a reviewed answer", async () => {
-  let calls = 0, reviews = 0, correctiveTools = 0;
+void test("review-requested calculation still leaves room for a reviewed answer", async () => {
+  let calls = 0,
+    reviews = 0,
+    correctiveTools = 0;
   const result = await openCalculationFlow(value, {
     execute: async () => ({ status: "checked" }),
     generate: async (body) => {
       calls++;
-      if (body.review) return reply(JSON.stringify(++reviews === 1
-        ? { ok: false, issues: ["Calculate the requested timing"], needs_calculation: true }
-        : { ok: true, issues: [] }));
-      if (body.tool_choice !== "none") {
-        if (body.tool_choice === "required") correctiveTools++;
-        return { finish_reason: "tool_calls", message: { tool_calls: [
-          tool(String(calls), "calculate_event_timing", { subject: "self", topic: "career", event: reviews ? "job" : "general" }),
-        ] } };
+      if (body.review) {
+        return reply(
+          JSON.stringify(
+            ++reviews === 1
+              ? { ok: false, issues: ["Calculate the requested timing"], needs_calculation: true }
+              : { ok: true, issues: [] },
+          ),
+        );
       }
-      return reply(reviews ? "The requested calculation found no qualifying window." : "An incomplete draft.");
+      if (body.tool_choice !== "none") {
+        if (body.tool_choice === "required") {
+          correctiveTools++;
+        }
+        return {
+          finish_reason: "tool_calls",
+          message: {
+            tool_calls: [
+              tool(String(calls), "calculate_event_timing", {
+                subject: "self",
+                topic: "career",
+                event: reviews ? "job" : "general",
+              }),
+            ],
+          },
+        };
+      }
+      return reply(
+        reviews ? "The requested calculation found no qualifying window." : "An incomplete draft.",
+      );
     },
   });
   assert.equal(calls, 8);
   assert.equal(reviews, 2);
   assert.equal(correctiveTools, 1);
   assert.match(result.reply, /requested calculation/);
+});
+
+void test("a repeated unchanged unresolved birthplace reuses the failure and finishes the production answer", async () => {
+  let calls = 0,
+    executed = 0;
+  const result = await openCalculationFlow(value, {
+    reviewEnabled: false,
+    execute: async () => {
+      executed++;
+      throw Object.assign(Error("unresolved"), { code: "birthplace_unresolved" });
+    },
+    generate: async (body) => {
+      if (++calls <= 2) {
+        return {
+          finish_reason: "tool_calls",
+          message: {
+            tool_calls: [
+              tool("place", "mcp__VedAstro__get_horoscope_predictions", { subject: "self" }),
+            ],
+          },
+        };
+      }
+      assert.equal(
+        body.tool_choice,
+        "none",
+        "An unchanged unresolved birthplace must not start another lookup",
+      );
+      return reply(
+        "I have the supplied details. The exact village lookup is still unavailable; you do not need to resend them.",
+      );
+    },
+  });
+  assert.equal(calls, 3);
+  assert.equal(executed, 1);
+  assert.equal(result.outcome, "needs_details");
+  assert.deepEqual(result.tools, []);
+  assert.equal(result.reviewed, false);
+});
+
+void test("a corrected source qualifier can still resolve the first failed birthplace lookup", async () => {
+  let calls = 0,
+    executed = 0;
+  const result = await openCalculationFlow(value, {
+    reviewEnabled: false,
+    execute: async (_name, args) => {
+      executed++;
+      if (!args.birth_fields) {
+        throw Object.assign(Error("unresolved"), { code: "birthplace_unresolved" });
+      }
+      return { status: "checked" };
+    },
+    generate: async () => {
+      if (++calls <= 2) {
+        return {
+          finish_reason: "tool_calls",
+          message: {
+            tool_calls: [
+              tool(String(calls), "mcp__VedAstro__get_horoscope_predictions", {
+                subject: "self",
+                ...(calls === 2
+                  ? {
+                      birth_fields: {
+                        place: { message_index: 0, text: "Synthetic village State" },
+                      },
+                    }
+                  : {}),
+              }),
+            ],
+          },
+        };
+      }
+      return reply("The corrected source location now resolves.");
+    },
+  });
+  assert.equal(executed, 2);
+  assert.equal(result.outcome, "answered");
 });
 
 void test("a failed place lookup requests a new identifier without repeating the birth form", async () => {
@@ -425,7 +578,7 @@ void test("a failed place lookup requests a new identifier without repeating the
         assert.match(body.messages[0].content, /Latin-script regional message/);
         return reply('{"ok":true,"issues":[],"outcome":"needs_details"}');
       }
-      if (++turn === 1)
+      if (++turn === 1) {
         return {
           finish_reason: "tool_calls",
           message: {
@@ -434,6 +587,7 @@ void test("a failed place lookup requests a new identifier without repeating the
             ],
           },
         };
+      }
       const evidence = JSON.parse(body.messages.at(-1).content);
       assert.equal(evidence.status, "unavailable");
       assert.equal(evidence.fields, undefined);
@@ -471,7 +625,9 @@ void test("detected Roman script issues join factual issues in the same correcti
             ),
           );
         }
-        if (++drafts === 1) return reply("Ti parat yeil ase dis\u0924\u094b.");
+        if (++drafts === 1) {
+          return reply("Ti parat yeil ase dis\u0924\u094b.");
+        }
         const correction = JSON.parse(body.messages.at(-1).content);
         assert.ok(correction.correction_required.includes("Do not promise partner return"));
         assert.ok(correction.correction_required.some((issue) => /Roman-script/.test(issue)));

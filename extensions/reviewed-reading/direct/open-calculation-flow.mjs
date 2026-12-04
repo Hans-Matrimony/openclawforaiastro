@@ -103,7 +103,8 @@ const birthFieldsSchema = {
             ? {
                 period_source: {
                   type: "object",
-                  description: "Only when the same person's clock and explicit AM/PM, morning or evening answer were supplied in separate user messages. Copy the exact closed daypart answer and its source index. Never infer a period or use an assistant summary.",
+                  description:
+                    "Only when the same person's clock and explicit AM/PM, morning or evening answer were supplied in separate user messages. Copy the exact closed daypart answer and its source index. Never infer a period or use an assistant summary.",
                   properties: { message_index: { type: "integer" }, text: { type: "string" } },
                   required: ["message_index", "text"],
                   additionalProperties: false,
@@ -297,16 +298,25 @@ export async function openCalculationFlow(
   const evidence = [],
     cache = new Map(),
     names = new Set(openCalculationTools.map((t) => t.function.name));
-  const closingAcknowledgement = /^(?:thanks(?: a lot)?|thank you(?: so much)?|dhanyavaad|shukriya)(?: ji)?$/i.test(
-    String(value.query ?? '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim(),
-  );
+  const closingAcknowledgement =
+    /^(?:thanks(?: a lot)?|thank you(?: so much)?|dhanyavaad|shukriya)(?: ji)?$/i.test(
+      String(value.query ?? "")
+        .replace(/[^\p{L}\p{N}\s]/gu, " ")
+        .replace(/\s+/g, " ")
+        .trim(),
+    );
   if (closingAcknowledgement) {
-    messages.push({ role: 'user', content: 'The latest message is a standalone thank-you or closing acknowledgement. Reply warmly and briefly to that message. Do not resume an earlier unresolved reading, retry a calculation, request more birth details or make a new chart claim.' });
+    messages.push({
+      role: "user",
+      content:
+        "The latest message is a standalone thank-you or closing acknowledgement. Reply warmly and briefly to that message. Do not resume an earlier unresolved reading, retry a calculation, request more birth details or make a new chart claim.",
+    });
   }
   let modelCalls = 0,
     toolCalls = 0,
     repairs = 0,
     argumentRepairs = 0,
+    repeatedBirthplaceFailure = false,
     requireCalculation = false;
   const call = async (body) => {
     signal?.throwIfAborted();
@@ -325,11 +335,18 @@ export async function openCalculationFlow(
     // Reserve five calls: draft, review, a missing calculation if requested by
     // review, corrected draft, final review. Four reserved calls stranded a
     // correction requiring evidence at call seven without room to answer.
-    const finishFromEvidence = evidence.length > 0 && modelCalls >= 3;
+    const finishFromEvidence =
+      repeatedBirthplaceFailure || (evidence.length > 0 && modelCalls >= 3);
     const response = await call({
       messages,
       tools: openCalculationTools,
-      tool_choice: closingAcknowledgement ? "none" : requireCalculation ? "required" : finishFromEvidence ? "none" : "auto",
+      tool_choice: closingAcknowledgement
+        ? "none"
+        : requireCalculation
+          ? "required"
+          : finishFromEvidence
+            ? "none"
+            : "auto",
     });
     requireCalculation = false;
     if (response.finish_reason !== "stop" && response.finish_reason !== "tool_calls") {
@@ -346,7 +363,7 @@ export async function openCalculationFlow(
         if (++toolCalls > 8) {
           throw Error("Open calculation tool-call limit");
         }
-        let result;
+        let result, key;
         try {
           if (!names.has(tool.function?.name)) {
             throw Error("Unknown calculation tool");
@@ -355,9 +372,12 @@ export async function openCalculationFlow(
           if (!args || typeof args !== "object" || Array.isArray(args)) {
             throw Error("Invalid tool arguments");
           }
-          const key = JSON.stringify([tool.function.name, args]);
+          key = JSON.stringify([tool.function.name, args]);
           if (cache.has(key)) {
             result = cache.get(key);
+            if (result?.reason_code === "birthplace_unresolved") {
+              repeatedBirthplaceFailure = true;
+            }
           } else {
             result = await execute(tool.function.name, args);
             cache.set(key, result);
@@ -376,6 +396,13 @@ export async function openCalculationFlow(
                   ? "Confirmed birth details are missing for the requested person."
                   : "The requested calculation failed; no event or chart fact is established.",
           };
+          // A missing exact place is deterministic for unchanged source args.
+          // Reuse that failure and finish the reply if it is requested again.
+          // Different source qualifiers may still correct the first request;
+          // transient provider/engine failures are deliberately not cached.
+          if (key && error.code === "birthplace_unresolved") {
+            cache.set(key, result);
+          }
         }
         evidence.push({ name: tool.function.name, result });
         messages.push({
