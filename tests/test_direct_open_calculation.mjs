@@ -88,6 +88,33 @@ const tool = (id, name, args) => ({
   function: { name, arguments: JSON.stringify(args) },
 });
 
+void test('a standalone thank-you cannot restart an unresolved reading', async () => {
+  let calls=0;
+  const result=await openCalculationFlow({...value,query:'Thank you ji 🙏🙏'}, {
+    reviewEnabled:false, execute:()=>assert.fail('Closing reply requires no calculation'),
+    generate:async body=>{calls++;assert.equal(body.tool_choice,'none');return reply('Aapka swagat hai.');},
+  });
+  assert.equal(result.reply,'Aapka swagat hai.');
+  assert.equal(calls,1);
+});
+
+void test('an unsuccessful argument correction terminates with the supplied limitation', async () => {
+  let calls=0;
+  const result=await openCalculationFlow(value, {
+    reviewEnabled:false, execute:async()=>({status:'retry_arguments',field:'time',reason:'Source selection failed'}),
+    generate:async body=>{
+      calls++;
+      if(body.tool_choice!=='none') {
+        return {finish_reason:'tool_calls',message:{tool_calls:[tool('t'+calls,'mcp__VedAstro__get_horoscope_predictions',{})]}};
+      }
+      return reply('The supplied time has been retained, but this calculation could not use it.');
+    },
+  });
+  assert.equal(result.outcome,'calculation_unavailable');
+  assert.ok(calls<=6);
+  assert.match(result.reply,/retained/);
+});
+
 test("short answer to a companion question needs no repeated calculation", async () => {
   const answer = "Samajhla. Ajun samvad zala nahi, mhanun hi anishchitata kathin vatat asel.";
   const result = await openCalculationFlow(

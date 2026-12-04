@@ -271,7 +271,7 @@ export async function openCalculationAnswer(
           }
         }
         if (field === "time") {
-          if (selected.period_source === undefined && /^(0?[1-9]|1[0-2])[:.]([0-5]\d)$/.test(selected.text.trim())) {
+          if (selected.period_source === undefined && /^(0?[1-9]|1[0-2])(?:[:.]([0-5]\d))?$/.test(selected.text.trim())) {
             const history = (value.history ?? []).slice(-20);
             const separatePeriod = [...history, { role: "user", text: value.query }].findIndex((message, index) =>
               message.role === "user" && splitTimeEvidence({ ...selected, period_source: { message_index: index, text: message.text.trim() } }, history, value.query));

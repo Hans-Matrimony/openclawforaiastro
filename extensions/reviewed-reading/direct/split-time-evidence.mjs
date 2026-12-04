@@ -20,24 +20,28 @@ export function splitTimeEvidence(selected, history, query) {
   if (!clock || !period || clock.index === period.index) {
     return null;
   }
-  const parts = /^(0?[1-9]|1[0-2])[:.]([0-5]\d)$/.exec(clock.text);
-  const label = period.text.toLowerCase();
+  const hourOnly = /^(0?[1-9]|1[0-2])$/.test(clock.text) && clock.message.trim() === clock.text;
+  const parts = /^(0?[1-9]|1[0-2])[:.]([0-5]\d)$/.exec(hourOnly ? `${clock.text}:00` : clock.text);
+  const periodStatement = period.message.trim().replace(/[.!।]+$/u, '').trim().toLowerCase();
+  const conversational = /^(?:(?:no|nahi|nahin)[,\s]+)?(dopahar|dophar|afternoon|noon)(?:\s+(?:ka|ki|tha|thi|hai|h)){0,2}$/i.exec(periodStatement);
+  const label = conversational ? conversational[1] : period.text.toLowerCase();
   const morning = /^(?:am|morning|subah|सुबह|सकाळी?|সকাল)$/u.test(label);
-  const evening = /^(?:pm|evening|shaam|sham|शाम|सायंकाळी?|संध्याकाळी?|সন্ধ্যা)$/u.test(label);
+  const afternoon = /^(?:dopahar|dophar|afternoon|noon)$/u.test(label);
+  const evening = afternoon || /^(?:pm|evening|shaam|sham|शाम|सायंकाळी?|संध्याकाळी?|সন্ধ্যা)$/u.test(label);
   if (
     !parts ||
     morning === evening ||
-    period.message
+    !conversational && period.message
       .trim()
       .replace(/[.!।]+$/u, "")
       .trim() !== period.text
   ) {
     return null;
   }
-  if (+parts[1] === 12 && !/^(?:am|pm)$/u.test(label)) {
+  if (+parts[1] === 12 && !afternoon && !/^(?:am|pm)$/u.test(label)) {
     return null;
   }
-  const sourceClocks = [
+  const sourceClocks = hourOnly ? [[clock.text, clock.text, '00']] : [
     ...clock.message.matchAll(/(?<![\d./])(\d{1,2})[:.]([0-5]\d)(?:\s*(am|pm))?(?![\d./])/giu),
   ];
   if (

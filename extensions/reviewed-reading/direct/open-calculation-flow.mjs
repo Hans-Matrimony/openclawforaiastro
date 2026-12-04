@@ -297,9 +297,16 @@ export async function openCalculationFlow(
   const evidence = [],
     cache = new Map(),
     names = new Set(openCalculationTools.map((t) => t.function.name));
+  const closingAcknowledgement = /^(?:thanks(?: a lot)?|thank you(?: so much)?|dhanyavaad|shukriya)(?: ji)?$/i.test(
+    String(value.query ?? '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim(),
+  );
+  if (closingAcknowledgement) {
+    messages.push({ role: 'user', content: 'The latest message is a standalone thank-you or closing acknowledgement. Reply warmly and briefly to that message. Do not resume an earlier unresolved reading, retry a calculation, request more birth details or make a new chart claim.' });
+  }
   let modelCalls = 0,
     toolCalls = 0,
     repairs = 0,
+    argumentRepairs = 0,
     requireCalculation = false;
   const call = async (body) => {
     signal?.throwIfAborted();
@@ -322,7 +329,7 @@ export async function openCalculationFlow(
     const response = await call({
       messages,
       tools: openCalculationTools,
-      tool_choice: requireCalculation ? "required" : finishFromEvidence ? "none" : "auto",
+      tool_choice: closingAcknowledgement ? "none" : requireCalculation ? "required" : finishFromEvidence ? "none" : "auto",
     });
     requireCalculation = false;
     if (response.finish_reason !== "stop" && response.finish_reason !== "tool_calls") {
@@ -392,7 +399,7 @@ export async function openCalculationFlow(
       // Source/person validation still runs inside execute. Do not add a second
       // model judge that can turn a usable reply into a generic service error.
       const latest = evidence.at(-1)?.result;
-      if (latest?.status === "retry_arguments" || unattemptedFailure) {
+      if ((latest?.status === "retry_arguments" && argumentRepairs++ < 1) || unattemptedFailure) {
         requireCalculation = true;
         messages.push(
           { role: "assistant", content: reply },
@@ -400,7 +407,7 @@ export async function openCalculationFlow(
             role: "user",
             content: unattemptedFailure
               ? "No calculation has been attempted. Call the relevant calculation tool before claiming an outage. Use the saved profile or the exact user-authored fields already supplied."
-              : "The calculation returned retry_arguments. Correct the tool arguments using the exact user-authored fields already supplied; do not ask the user to repeat them or treat this as missing details. Then answer the pending question.",
+              : "The calculation returned retry_arguments. Correct the tool arguments using the exact user-authored fields already supplied; do not ask the user to repeat them or treat this as missing details. Then answer the pending question. If source selection still fails after this correction, stop retrying. Explain the specific calculation limitation briefly, retain all supplied details, and make no unsupported chart or timing claim.",
           },
         );
         continue;

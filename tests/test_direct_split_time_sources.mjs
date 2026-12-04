@@ -14,6 +14,17 @@ const selected = {
 };
 const history = [user("7:15मि कर"), assistant("What part of the day?"), user("सायंकाळी")];
 
+void test('a standalone hour uses the user-supplied afternoon correction', () => {
+  for (const text of ['dopahar', 'dopahar ka', 'No dopahar ka', 'afternoon', 'noon']) {
+    const turns = [user(text), assistant('Exact ghadi ka samay?')];
+    assert.equal(splitTimeEvidence({message_index:-1,text:'12',period_source:{message_index:0,text:text.includes('dopahar')?'dopahar':text}}, turns, '12'), '12:00 PM', text);
+  }
+  for (const text of ['dopahar nahi', 'maybe dopahar', 'My wife dopahar', 'dopahar or subah']) {
+    assert.equal(splitTimeEvidence({message_index:-1,text:'12',period_source:{message_index:0,text:'dopahar'}}, [user(text)], '12'), null, text);
+  }
+  assert.equal(splitTimeEvidence({message_index:-1,text:'12',period_source:{message_index:0,text:'PM'}}, [user('PM')], 'My DOB is 12 August 1997'), null);
+});
+
 void test("separate explicit Marathi clock and daypart retain user provenance in either order", () => {
   assert.equal(splitTimeEvidence(selected, history, "अब बताओ"), "7:15 PM");
   assert.equal(splitTimeEvidence(selected, history, "My birth date is 5.12.1977"), "7:15 PM");
