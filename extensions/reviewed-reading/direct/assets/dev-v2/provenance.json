@@ -4,12 +4,12 @@
   "files": [
     {
       "path": "engine.mjs",
-      "sha256": "f04c783e057880db946b8bedbea321d74052522bbc880458c851ce05681ef691",
+      "sha256": "b7ea20a782ce7debffe2f71d5a1ce9dd78a22b910681d94ede7903c77d7e3e2e",
       "source_revision": "fb060c30c10568ab9d954b9e990ba4696528e1a9",
       "upstream_sha256": "e3ab64bc053e6236b7da7c25bce75065aab0aac8a91da206d1a3a8430d2fee86",
       "adaptation_revision": "f9b80ebfff197c284b03a24d85106e99dd094652",
       "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested. Added a bounded, source-attributed supplementary locality lookup and a typed unresolved-place error at the input boundary; ephemeris and natal/transit calculation bodies are unchanged. Added a source-attributed offline India populated-place reference for exact unlisted city/alias names and checked regional qualifiers; established exact cities and ephemeris calculation bodies are preserved.",
-      "non_instruction_lf_sha256": "0f5b054ae21b5a38ac0c3c1464636c4869b9cf9610849033f8881c3d30578c1a",
+      "non_instruction_lf_sha256": "c1849fb3d17ebf9dfa044e44d6745ebfa00a14b21f01a25b6948e2df9b079075",
       "natal_core_lf_sha256": "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
       "matching_ruleset": "astrofriend-north-base-v1",
       "matching_adaptation_revision": "00091fa90bd897ce13978dd0bf809b92e7e3052d"
@@ -65,7 +65,7 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "4f38cfb006680f9eaea5bca82b3be2f08923fb9e06c35fc6afc650e8d460ef7f",
+      "sha256": "ffd66e60c62e60ef3a5517051e6d06aa7d91bb93ddbeabc302821a50e4e5c52f",
       "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used."
     },
     {
@@ -85,11 +85,11 @@
     },
     {
       "path": "india-supplemental-places.json",
-      "sha256": "ea08a8109e12bffe58e32f25c71a2303a2b0a0df51cb7020bb809f1f256a4bca"
+      "sha256": "2b08c2a2ce443f3d6d1aa072c755e2aeba5693dbbe7cdaacfd20fbb95416ecc9"
     },
     {
       "path": "india-supplemental-places.LICENSE.txt",
-      "sha256": "73d95cd908250f4d09f61fb9fbec85807dff05acb19c554485b0ebd7097a390c"
+      "sha256": "dd2e2f0f72c2620e80c6f5463febf343de250c35f27567f3ed220f566c323f08"
     },
     {
       "path": "india-admin-centre-places.json",
@@ -115,6 +115,11 @@
       "path": "india-settlement-shards.LICENSE.txt",
       "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
       "sha256": "c4dd2edcda5e9baa933cb2d6010da916472df515cb6b858de06bfdc477a0077e"
+    },
+    {
+      "path": "country-qualified-city.mjs",
+      "sha256": "fd42f9f9f8c86ed9cb131ea044b8b445cac21088e059742008296d7a9bcce318",
+      "adaptation": "Input-only adapter: country-only India/IN suffixes reuse the existing bundled Indian city point; other qualifiers remain unchanged."
     }
   ]
 }

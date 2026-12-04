@@ -6,6 +6,7 @@ import { gunaMilan } from "./guna-milan.mjs";
 import { matchingBirth } from "./matching-birth.mjs";
 import { supplementalLocation } from "./city-locations.mjs";
 import { indiaPlace } from "./india-place-lookup.mjs";
+import { countryQualifiedIndianCity } from "./country-qualified-city.mjs";
 
 const C = sweph.constants;
 sweph.set_sid_mode(C.SE_SIDM_LAHIRI, 0, 0);
@@ -307,7 +308,7 @@ export function geocode(name) {
   if (supplemental !== undefined) return supplemental;
   const q = String(name || "").trim().toLowerCase();
   if (!q) return null;
-  const exact = CITIES.find(c => c[0].toLowerCase() === q);
+  const exact = CITIES.find(c => c[0].toLowerCase() === (countryQualifiedIndianCity(q) || q));
   if (!exact) {
     const reference = indiaPlace(name);
     if (reference !== undefined) return reference;

@@ -64,7 +64,7 @@ void test("asset provenance records the matching adaptation and preserves the na
     fs.readFileSync(new URL("provenance.json", assets), "utf8").replace(/^\uFEFF/, ""),
   );
   assert.equal(provenance.source_revision, "c7d63bb92bfb35bf11a8a4748b40a9afd22cc742");
-  assert.equal(provenance.files.length, 21);
+  assert.equal(provenance.files.length, 22);
   assert.equal(
     provenance.files.find((file) => file.path === "engine.mjs").source_revision,
     "fb060c30c10568ab9d954b9e990ba4696528e1a9",
@@ -86,6 +86,8 @@ void test("asset provenance records the matching adaptation and preserves the na
     .replace('import { matchingBirth } from "./matching-birth.mjs";\n', "")
     .replace('import { supplementalLocation } from "./city-locations.mjs";\n', "")
     .replace('import { indiaPlace } from "./india-place-lookup.mjs";\n', "")
+    .replace('import { countryQualifiedIndianCity } from "./country-qualified-city.mjs";\n', "")
+    .replace("(countryQualifiedIndianCity(q) || q)", "q")
     .replace(
       "  if (!exact) {\n    const reference = indiaPlace(name);\n    if (reference !== undefined) return reference;\n  }\n",
       "",
