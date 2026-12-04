@@ -16,6 +16,12 @@ void test("saved birth identity accepts the calculator's explicit clock formats"
     "3-20pm",
     "12.12pm",
     "19:45",
+    "8 PM",
+    "8pm",
+    "8 p.m.",
+    "8 PM Friday",
+    "12 AM",
+    "12 PM",
   ]) {
     const normalized = sourceTime(time);
     assert.ok(birthKey({ ...birth, time }), time);
@@ -29,6 +35,11 @@ void test("saved birth identity accepts the calculator's explicit clock formats"
     "7:45 AM or PM",
     "7:45 tomorrow",
     "00:45 AM",
+    "0 PM",
+    "13 AM",
+    "8",
+    "8 PM or 9 PM",
+    "8 PM tomorrow",
   ]) {
     assert.equal(birthKey({ ...birth, time }), null, time);
   }
