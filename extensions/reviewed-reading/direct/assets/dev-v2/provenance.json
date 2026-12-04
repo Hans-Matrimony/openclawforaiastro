@@ -48,13 +48,19 @@
     {
       "path": "matching-birth.mjs",
       "source": "AstroFriend local matching implementation",
-      "sha256": "e7d4227de6e73ba2be9c18f2d70d73cebaaaade88a43e80767b7f25ed0185413",
+      "sha256": "e005b5b88631f2fbb1767b13597eb4b59310319a8854fb3356bec29d9d871a1f",
       "city_addition": {
         "city": "Kolhapur",
         "latitude": 16.7,
         "longitude": 74.23333333333333,
         "source": "https://www.gazetteers.maharashtra.gov.in/cultural.maharashtra.gov.in/english/gazetteer/KOLHAPUR/places_Kolhapur.html",
         "scope": "Matching only; existing natal, transit and horary geocoding unchanged"
+      },
+      "city_spelling_compatibility": {
+        "city": "Jhansi",
+        "gazetteer_name": "Jhānsi",
+        "region_source": "https://jhansi.nic.in/about-district/",
+        "scope": "Matching input only; existing gazetteer point and natal calculations unchanged"
       }
     },
     {
