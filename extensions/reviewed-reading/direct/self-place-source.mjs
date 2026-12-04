@@ -1,0 +1,61 @@
+// Reuse an explicitly supplied self address when the saved village alone is
+// unresolved. Assistant prose supplies question context only, never birth facts.
+const unsafe = /\b(?:not|wrong|incorrect|galat|nahi|nahin|example|suppose|assume|imagine|guessed)\b/iu;
+const relative = /\b(?:his|her|their|uska|uski|uske|wife|husband|girlfriend|boyfriend|son|daughter|beta|bete|beti|sister|brother|mother|father)\b|बेट[ाीे]|पत्नी|पति|बहन|भाई|उसक[ाीे]|उनक[ाीे]/iu;
+const selfPrefix = /^(?:mera|meri|my)\s+(?:gaon|gaav|gav|village|birthplace)(?:\s+(?:hai|is))?\s*[:,-]?$/iu;
+const placeLabel = /^(?:(?:birthplace|place|gaon|gaav|gav|village)\s*[:,-]?)?$/iu;
+const selfQuestion = (text) => !relative.test(text) &&
+  /\b(?:your|aapki|aapka|apki|apka|apni|apna|tumhari|tumhara)\b/iu.test(text) &&
+  /\b(?:birth|birthplace|janam|janm|gaon|village|tehsil|taluka)\b/iu.test(text);
+
+export function selfPlaceSource(value, savedPlace, resolve) {
+  if (typeof savedPlace !== "string" || !savedPlace.trim() || resolve(savedPlace)) {
+    return null;
+  }
+  const name = savedPlace.trim();
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const anchor = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
+  const history = (value.history ?? []).slice(-20);
+  const turns = [...history, { role: "user", text: value.query }];
+  const matches = [];
+  for (const [index, turn] of turns.entries()) {
+    if (turn?.role !== "user" || typeof turn.text !== "string" || !anchor.test(turn.text)) {
+      continue;
+    }
+    if (unsafe.test(turn.text)) {
+      return null;
+    }
+    if (relative.test(turn.text)) {
+      continue;
+    }
+    const previousIndex = turns.slice(0, index).findLastIndex(row => row?.role === "assistant");
+    const previous = turns[previousIndex];
+    const personChanged = turns.slice(previousIndex + 1, index)
+      .some(row => row?.role === "user" && relative.test(row.text ?? ""));
+    for (const line of turn.text.split(/\r?\n/u)) {
+      const match = anchor.exec(line);
+      if (!match) {
+        continue;
+      }
+      const prefix = line.slice(0, match.index).trim();
+      if (!selfPrefix.test(prefix) && !(placeLabel.test(prefix) && !personChanged && selfQuestion(previous?.text ?? ""))) {
+        continue;
+      }
+      const text = line.slice(match.index).trim();
+      if (text.length > 160 || /[;]/u.test(text) || text.toLowerCase() === name.toLowerCase()) {
+        continue;
+      }
+      const place = resolve(text);
+      if (!place) {
+        return null; // Do not ignore a conflicting newer user qualifier.
+      }
+      matches.push({ message_index: index, text, place });
+    }
+  }
+  const points = new Set(matches.map(row => `${row.place.latitude},${row.place.longitude}`));
+  if (points.size !== 1) {
+    return null;
+  }
+  const selected = matches.at(-1);
+  return { message_index: selected.message_index, text: selected.text };
+}

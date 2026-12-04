@@ -9,6 +9,7 @@ import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { profileOwnershipConflict } from "./profile-ownership.mjs";
 import { sourceDate, sourceTime } from "./source-engine.mjs";
+import { selfPlaceSource } from "./self-place-source.mjs";
 import { splitTimeEvidence } from "./split-time-evidence.mjs";
 import { createTools } from "./tools.mjs";
 
@@ -144,6 +145,15 @@ export async function openCalculationAnswer(
         status: "confirmation_required",
         reason: "Confirm the pending birth correction before using it.",
       };
+    }
+    if (subject === "self" && selfBirth.location_name && args.birth_fields?.place === undefined) {
+      const { geocode } = await import("./assets/dev-v2/engine.mjs");
+      const place = selfPlaceSource(value, selfBirth.location_name, geocode);
+      if (place) {
+        // Feed exact user text through the existing field evidence path. This
+        // changes only this calculation, never the authenticated saved profile.
+        args = { ...args, birth_fields: { ...args.birth_fields, place } };
+      }
     }
     let proof = value.query;
     if (
