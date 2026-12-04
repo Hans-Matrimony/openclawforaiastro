@@ -8,6 +8,9 @@ const placeLabel = /^(?:(?:birthplace|place|gaon|gaav|gav|village)\s*[:,-]?)?$/i
 const selfQuestion = (text) => !relative.test(text) &&
   /\b(?:your|aapki|aapka|apki|apka|apni|apna|tumhari|tumhara)\b/iu.test(text) &&
   /\b(?:birth|birthplace|janam|janm|gaon|village|tehsil|taluka)\b/iu.test(text);
+const selfDeclaration = (text) => !relative.test(text) && !unsafe.test(text) &&
+  /\b(?:my|mera|meri)\s+(?:birth|dob|details|janam|janm)\b/iu.test(text) &&
+  /(?<!\d)(?:\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}[./-]\d{1,2}[./-]\d{1,2})(?!\d)/u.test(text);
 
 export function selfPlaceSource(value, savedPlace, resolve) {
   if (typeof savedPlace !== "string" || !savedPlace.trim()) {
@@ -39,13 +42,18 @@ export function selfPlaceSource(value, savedPlace, resolve) {
     const previous = turns[previousIndex];
     const personChanged = turns.slice(previousIndex + 1, index)
       .some(row => row?.role === "user" && relative.test(row.text ?? ""));
+    const declarationIndex = turns.slice(0, index + 1).findLastIndex(row =>
+      row?.role === "user" && typeof row.text === "string" && selfDeclaration(row.text));
+    const declaredSelf = declarationIndex >= 0 && !turns.slice(declarationIndex + 1, index)
+      .some(row => row?.role === "user" && relative.test(row.text ?? ""));
     for (const line of turn.text.split(/\r?\n/u)) {
       const match = anchor.exec(line);
       if (!match) {
         continue;
       }
       const prefix = line.slice(0, match.index).trim();
-      if (!selfPrefix.test(prefix) && !(placeLabel.test(prefix) && !personChanged && selfQuestion(previous?.text ?? ""))) {
+      if (!selfPrefix.test(prefix) && !(placeLabel.test(prefix) &&
+          ((!personChanged && selfQuestion(previous?.text ?? "")) || declaredSelf))) {
         continue;
       }
       const text = line.slice(match.index).trim();

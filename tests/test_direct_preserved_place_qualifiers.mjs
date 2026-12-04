@@ -50,12 +50,24 @@ void test("a short repeated birthplace retains earlier same-person region eviden
     "the conflicting full source must fail its lookup instead of silently selecting Delhi");
 });
 
+void test("a user-authored self birth form establishes the qualifier context without an assistant prompt", () => {
+  const turns=[{role:"user",text:"Meri details: 21/2/1995\n2/45 Am\nChalisgav jalgav maharastr"},
+    {role:"user",text:address},{role:"user",text:"Rohini"}];
+  assert.deepEqual(selfPlaceSource({...value,history:turns},"Rohini",geocode),{message_index:1,text:address});
+  assert.equal(selfPlaceSource({...value,history:[turns[0],{role:"user",text:"My son"},...turns.slice(1)]},"Rohini",geocode),null);
+  assert.equal(selfPlaceSource({...value,history:turns.map((t,i)=>i===0?{...t,role:"assistant"}:t)},"Rohini",geocode),null);
+});
+
 for(const explicitBareArgument of [false,true]){
+ for(const explicitSelfForm of [false,true]){
   void test(`real chart execution uses earlier full qualifiers when the writer supplies a bare name: ${explicitBareArgument}`,async()=>{
     let calls=0;
     const calculations=[];
     const original=structuredClone(value);
-    const result=await openCalculationAnswer(value,{
+    const selectedValue=explicitSelfForm?{...value,history:[
+      {role:"user",text:"Meri details: 21/2/1995\n2/45 Am\nChalisgav jalgav maharastr"},
+      {role:"user",text:address},{role:"user",text:"Rohini"}]}:value;
+    const result=await openCalculationAnswer(selectedValue,{
       env:{OPENROUTER_API_KEY:"fixture",ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED:"0",VEDASTRO_DIRECT_FLOW:"source"},
       makeTools:options=>createTools({...options,reading:async(name,args,birth,settings)=>{
         calculations.push(structuredClone(args));
@@ -79,4 +91,5 @@ for(const explicitBareArgument of [false,true]){
     assert.deepEqual(result.answer_reading_tools,["get_horoscope_predictions"]);
     assert.deepEqual(value,original,"no saved profile or original source mutation");
   });
+ }
 }
