@@ -96,7 +96,7 @@ export function sourceTime(value) {
     // Normalize the daypart first so an explicit hour such as "8 morning"
     // has the same meaning as the collector's already accepted "8 AM".
     .replace(/^(\d{1,2})[ \t]*(AM|PM)$/i, "$1:00 $2")
-    .replace(/^(\d{1,2})\s*[:.,-]\s*(\d{2})\s*(AM|PM)$/i, "$1:$2 $3");
+    .replace(/^(\d{1,2})\s*[:.,/-]\s*(\d{2})\s*(AM|PM)$/i, "$1:$2 $3");
   const match = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(AM|PM))?$/i.exec(text);
   if (!match) {
     throw new Error("Invalid birth time");

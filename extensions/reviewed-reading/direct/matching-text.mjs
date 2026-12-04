@@ -79,8 +79,9 @@ export function matchingFormText(text) {
   const normalized = text
     .replace(/\b(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{4})\b/g, "$1$2$3$2$4")
     .replace(/\b(\d{1,2}) (\d{1,2}) (\d{4})\b/g, "$1/$2/$3")
-    // A hyphenated clock is unambiguous only with an explicit meridiem.
-    .replace(/\b(\d{1,2})\s*[-,]\s*(\d{2})\s*(am|pm)\b/gi, "$1:$2 $3")
+    // Alternate clock separators need two minute digits and an explicit
+    // meridiem. A slash date or "5/5 am" is not silently reinterpreted.
+    .replace(/\b(\d{1,2})\s*[-,/]\s*(\d{2})\s*(am|pm)\b/gi, "$1:$2 $3")
     // Normalize only explicit dayparts, never guess AM/PM from a bare hour.
     // Ambiguous night/noon boundaries and conflicting suffixes stay untouched.
     .replace(daypartClock, (original, part, token) => {

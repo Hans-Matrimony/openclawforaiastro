@@ -5,6 +5,8 @@ import { selfPlaceSource } from "../extensions/reviewed-reading/direct/self-plac
 import { openCalculationAnswer } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
 import { sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
+import { sourceTime } from "../extensions/reviewed-reading/direct/source-engine.mjs";
+import { matchingFormText } from "../extensions/reviewed-reading/direct/matching-text.mjs";
 
 const address = "Rohini   tq. Chalisgav";
 const history = [
@@ -15,7 +17,16 @@ const history = [
 ];
 const value = {user_id:"synthetic_qualified_homonym",user_gender:"male",language:"hinglish",reply_surface:"whatsapp",
   query:"21/2/1995\n2/45 Am\nRohini", history,
-  birth:{date:"21 February 1995",time:"02:45 AM",location_name:"Rohini"}};
+  birth:{date:"21 February 1995",time:"2/45 Am",location_name:"Rohini"}};
+
+void test("a closed slash-separated two-digit-minute clock keeps its explicit AM/PM", () => {
+  assert.equal(sourceTime("2/45 Am"),"02:45");
+  assert.equal(sourceTime("2/45 p.m."),"14:45");
+  assert.match(matchingFormText("21/2/1995\n2/45 Am\nRohini"),/2:45 am/i);
+  for(const text of ["5/5 am","2/75 am","21/2/1995","2/45","2/45 am or pm"]){
+    assert.throws(()=>sourceTime(text),/Invalid birth time/,text);
+  }
+});
 
 void test("closed administrative spellings resolve the existing qualified village without replacing its point", () => {
   const expected=geocode("Rohini Chalisgaon");
