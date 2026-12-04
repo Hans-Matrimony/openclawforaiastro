@@ -71,7 +71,14 @@ export function sourceDate(value) {
 
 export function sourceTime(value) {
   const supplied = String(value ?? "")
-    .replace(/\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s*$/i, "");
+    .replace(/[୦-୯]/gu, (digit) => String(digit.charCodeAt(0) - 0x0b66))
+    .replace(/\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s*$/i, "")
+    // A closed Odia morning clock carries an explicit daypart. Do not require
+    // the user to translate it or repeat AM/PM before source calculation.
+    .replace(
+      /^\s*(?:sakal|ସକାଳ)\s*(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*(?:ta|ଟା)(?:\s*(?:bele|ବେଳେ))?\s*$/iu,
+      (_clock, hour, minute) => `${hour}:${minute ?? "00"} AM`,
+    );
   const clock =
     /^\s*\d{1,2}(?:[:.]|[ \t]+)\d{2}[ \t]*(?:raat|rat|ratri|night)\s*$/i.test(supplied) ||
     /^\s*(?:subah|subh|subha|sub|morning|shaam|sham|evening)[ \t]+\d{1,2}[ \t]*:[ \t]*\d{2}(?:[ \t]*(?:am|pm))?\s*$/i.test(
@@ -81,14 +88,14 @@ export function sourceTime(value) {
       : supplied;
   const text = clock
     .trim()
-    // The collector already accepts an explicit hour such as "8 PM". Keep
-    // that same clock here instead of asking the user to supply it again.
-    .replace(/^(\d{1,2})[ \t]*([ap])\.?[ \t]*m\.?$/i, "$1:00 $2M")
     .replace(/\b([ap])\s*\.?\s*m\.?$/i, "$1M")
     .replace(/\b(?:morning|subah|subh|subha|sub)\s*$/i, "AM")
     .replace(/\b(?:evening|afternoon|shaam|sham)\s*$/i, "PM")
-    .replace(/(?:सुबह|सकाळी|সকাল)\s*$/u, "AM")
+    .replace(/(?:सुबह|सकाळी|সকাল|ସକାଳ)\s*$/u, "AM")
     .replace(/(?:दोपहर|शाम|सायंकाळी|संध्याकाळी|সন্ধ্যা)\s*$/u, "PM")
+    // Normalize the daypart first so an explicit hour such as "8 morning"
+    // has the same meaning as the collector's already accepted "8 AM".
+    .replace(/^(\d{1,2})[ \t]*(AM|PM)$/i, "$1:00 $2")
     .replace(/^(\d{1,2})\s*[:.,-]\s*(\d{2})\s*(AM|PM)$/i, "$1:$2 $3");
   const match = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(AM|PM))?$/i.exec(text);
   if (!match) {
