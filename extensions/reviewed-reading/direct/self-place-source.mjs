@@ -1,5 +1,6 @@
-// Reuse an explicitly supplied self address when the saved village alone is
-// unresolved. Assistant prose supplies question context only, never birth facts.
+// Reuse explicit self address qualifiers even when the bare name resolves to
+// a different namesake. Assistant prose is context, never birth-place evidence.
+const nameKey = text => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
 const unsafe = /\b(?:not|wrong|incorrect|galat|nahi|nahin|example|suppose|assume|imagine|guessed)\b/iu;
 const relative = /\b(?:his|her|their|uska|uski|uske|wife|husband|girlfriend|boyfriend|son|daughter|beta|bete|beti|sister|brother|mother|father)\b|बेट[ाीे]|पत्नी|पति|बहन|भाई|उसक[ाीे]|उनक[ाीे]/iu;
 const selfPrefix = /^(?:mera|meri|my)\s+(?:gaon|gaav|gav|village|birthplace)(?:\s+(?:hai|is))?\s*[:,-]?$/iu;
@@ -9,10 +10,16 @@ const selfQuestion = (text) => !relative.test(text) &&
   /\b(?:birth|birthplace|janam|janm|gaon|village|tehsil|taluka)\b/iu.test(text);
 
 export function selfPlaceSource(value, savedPlace, resolve) {
-  if (typeof savedPlace !== "string" || !savedPlace.trim() || resolve(savedPlace)) {
+  if (typeof savedPlace !== "string" || !savedPlace.trim()) {
     return null;
   }
   const name = savedPlace.trim();
+  const resolved = resolve(name);
+  // A genuinely qualified saved location keeps the existing profile-change
+  // flow. A bare-name match must not discard user-authored region evidence.
+  if (resolved && nameKey(resolved.name) !== nameKey(name)) {
+    return null;
+  }
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
   const anchor = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
   const history = (value.history ?? []).slice(-20);
@@ -46,11 +53,17 @@ export function selfPlaceSource(value, savedPlace, resolve) {
         continue;
       }
       const place = resolve(text);
-      if (!place) {
+      if (!place && !resolved) {
         return null; // Do not ignore a conflicting newer user qualifier.
       }
       matches.push({ message_index: index, text, place });
     }
+  }
+  if (resolved) {
+    const latest = matches.at(-1);
+    // An unresolved qualifier must fail its own lookup rather than quietly
+    // reverting to the successfully resolved bare namesake.
+    return latest ? { message_index: latest.message_index, text: latest.text } : null;
   }
   const points = new Set(matches.map(row => `${row.place.latitude},${row.place.longitude}`));
   if (points.size !== 1) {

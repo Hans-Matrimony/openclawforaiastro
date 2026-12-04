@@ -28,7 +28,12 @@ const stateAliases = {
 };
 const districtAliases = {
   "ahmadabad": ["amdabad", "amdavad", "amadavad"],
+  "jalgaon": ["jalgav"],
 };
+// Spoken Marathi gaav/gaon variants apply only to an already known qualifier,
+// never to a village name or to coordinates. Canonical administration:
+// https://jalgaon.gov.in/en/tehsil/ and /en/villages/.
+const qualifierAliases = { "chalisgaon": ["chalisgav", "chalisgaav"], "maharashtra": ["maharastr"] };
 
 function qualifiersMatch(text, row) {
   // Some village names have multiple known namesakes within the same district.
@@ -40,11 +45,12 @@ function qualifiersMatch(text, row) {
     ...abbreviations.filter(alias => /^[a-z]{2}$/.test(alias)).map(alias => alias.split("").join(" ")),
     ...(regions.states[row[4]] ?? []), ...(regions.districts[row[4]]?.[row[5]] ?? []),
     ...regions.country, "तालुका", "जिल्हा", "जिला"]
-    .map(normalize).filter(Boolean).sort((a, b) => b.length - a.length);
+    .map(normalize).filter(Boolean).flatMap(p => [p, ...(qualifierAliases[p] ?? [])])
+    .sort((a, b) => b.length - a.length);
   // User-authored addresses often retain spoken labels such as "gav hai teh".
   // Remove those labels only from the qualifier tail, never from the village
   // alias itself. Every remaining state, district and postcode must still match.
-  let remaining = text.replace(/\b(?:district|dist|state|village|gaon|gaav|gav|gaw|hai|jila|zila|block|prakhand|tehsil|tahsil|teh|taluka|taluk|pin|pincode|postal|code)\b/gu, "").replace(/(?:तालुका|जिल्हा|जिला)/gu, "").replace(/\s+/gu, " ").trim();
+  let remaining = text.replace(/\b(?:district|dist|state|village|gaon|gaav|gav|gaw|hai|jila|zila|block|prakhand|tehsil|tahsil|teh|taluka|taluk|tq|pin|pincode|postal|code)\b/gu, "").replace(/(?:तालुका|जिल्हा|जिला)/gu, "").replace(/\s+/gu, " ").trim();
   while (remaining) {
     const phrase = phrases.find(p => remaining === p || remaining.startsWith(p + " "));
     if (!phrase) return false;

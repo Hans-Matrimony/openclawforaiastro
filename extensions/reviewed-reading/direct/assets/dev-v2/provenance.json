@@ -71,7 +71,7 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "ffd66e60c62e60ef3a5517051e6d06aa7d91bb93ddbeabc302821a50e4e5c52f",
+      "sha256": "667f256fe1ca57cbe9b5747971456accd09b23c8debb417b8510ddb077693844",
       "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used."
     },
     {

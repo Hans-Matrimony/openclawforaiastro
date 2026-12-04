@@ -151,13 +151,16 @@ export async function openCalculationAnswer(
         reason: "Confirm the pending birth correction before using it.",
       };
     }
-    if (subject === "self" && selfBirth.location_name && args.birth_fields?.place === undefined) {
+    let contextualPlace = null;
+    if (subject === "self" && selfBirth.location_name) {
       const { geocode } = await import("./assets/dev-v2/engine.mjs");
       const place = selfPlaceSource(value, selfBirth.location_name, geocode);
-      if (place) {
+      if (place && (!args.birth_fields?.place ||
+          args.birth_fields.place.text?.trim().toLowerCase() === selfBirth.location_name.trim().toLowerCase())) {
         // Feed exact user text through the existing field evidence path. This
         // changes only this calculation, never the authenticated saved profile.
         args = { ...args, birth_fields: { ...args.birth_fields, place } };
+        contextualPlace = place;
       }
     }
     let proof = value.query;
@@ -345,7 +348,8 @@ export async function openCalculationAnswer(
         } catch {
           // A malformed stored field may be repaired from exact user evidence.
         }
-        if (originalValid && !unchanged) {
+        const samePlaceQualified = field === "location_name" && contextualPlace?.text === selected;
+        if (originalValid && !unchanged && !samePlaceQualified) {
           return {
             status: "confirmation_required",
             reason:
