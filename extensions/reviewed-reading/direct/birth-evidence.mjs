@@ -1,5 +1,6 @@
 import { matchingFormText } from "./matching-text.mjs";
 import { sourceDate, sourceTime } from "./source-engine.mjs";
+import { isIndianMatchingCity } from "./assets/dev-v2/matching-birth.mjs";
 // Input provenance belongs at the tool boundary, outside the chart calculators.
 export function birthKey(birth) {
   let date = String(birth?.date ?? "").trim();
@@ -293,9 +294,13 @@ export function confirmedMatchingArguments(args, context) {
       const full = birthKey(proof);
       const suppliedParts = full?.place.split(",");
       const candidateParts = key.place.split(",");
+      // The writer may append India to a supplied Indian city. Restore the
+      // original input, never remove a user qualifier or accept a foreign city.
+      const addedCountryOnly = suppliedParts?.length === 1 && candidateParts.length === 2 &&
+        /^(?:india|in)$/.test(candidateParts[1]) && isIndianMatchingCity(suppliedParts[0]);
       return (
         suppliedParts?.[0] === candidateParts[0] &&
-        candidateParts.slice(1).every((part) => suppliedParts.slice(1).includes(part)) &&
+        (addedCountryOnly || candidateParts.slice(1).every((part) => suppliedParts.slice(1).includes(part))) &&
         ((context.gender === person && sameBirth(proof, context.birth)) ||
           recent.some((text) => suppliedBirth(proof, text)))
       );

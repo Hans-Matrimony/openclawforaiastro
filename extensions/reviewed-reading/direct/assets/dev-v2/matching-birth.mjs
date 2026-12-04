@@ -40,6 +40,10 @@ const INTERNATIONAL = {
 // comparison; this must never turn a suburb or nearby village into that city.
 const cityKey = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+export function isIndianMatchingCity(city) {
+  return REGIONS.some(([cities]) => cityKey(cities).split("|").includes(cityKey(city)));
+}
+
 function localClock(date, formatter) {
   const parts = Object.fromEntries(formatter.formatToParts(date).map(p => [p.type, p.value]));
   return Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);

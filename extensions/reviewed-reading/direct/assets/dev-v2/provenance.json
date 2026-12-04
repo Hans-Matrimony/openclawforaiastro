@@ -48,7 +48,7 @@
     {
       "path": "matching-birth.mjs",
       "source": "AstroFriend local matching implementation",
-      "sha256": "e005b5b88631f2fbb1767b13597eb4b59310319a8854fb3356bec29d9d871a1f",
+      "sha256": "1c0354ec78a1a43e2d426bab3e3d1c1684a7795251c29d105c7f707dcd601fb6",
       "city_addition": {
         "city": "Kolhapur",
         "latitude": 16.7,
