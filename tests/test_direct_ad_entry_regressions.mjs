@@ -81,6 +81,7 @@ void test("finance argument aliases calculate money instead of presenting a serv
         env: { OPENROUTER_API_KEY: "test", ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" },
         fetchImpl: async (_url, options) => {
           const body = JSON.parse(options.body);
+        assert.match(body.messages[0].content, /short topic label following a reading is a complete follow-up/);
           assert.equal(body.response_format, undefined, "No extra reviewer");
           const message =
             ++calls === 1
