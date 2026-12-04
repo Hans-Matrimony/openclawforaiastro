@@ -1,5 +1,5 @@
 import { matchingFormText } from "./matching-text.mjs";
-import { sourceDate } from "./source-engine.mjs";
+import { sourceDate, sourceTime } from "./source-engine.mjs";
 // Input provenance belongs at the tool boundary, outside the chart calculators.
 export function birthKey(birth) {
   let date = String(birth?.date ?? "").trim();
@@ -15,8 +15,14 @@ export function birthKey(birth) {
   const parts = iso ? [+iso[1], +iso[2], +iso[3]] : dmy ? [+dmy[3], +dmy[2], +dmy[1]] : [];
   const [y, m, d] = parts;
   const day = new Date(Date.UTC(y, m - 1, d));
-  const time = String(birth?.time ?? "").trim()
-    .replace(/^(\d{1,2})\s*[-,]\s*(\d{2})\s*(am|pm)$/i, "$1:$2 $3");
+  // Use the calculator's clock grammar here too. A separate, narrower parser
+  // rejected valid saved dayparts and dotted meridiems before calculation.
+  let time;
+  try {
+    time = sourceTime(birth?.time);
+  } catch {
+    return null;
+  }
   const clock = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(am|pm))?$/i.exec(time);
   if (
     !clock ||

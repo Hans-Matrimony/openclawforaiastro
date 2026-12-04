@@ -473,7 +473,8 @@ export async function openCalculationAnswer(
       getModelCalls: () => transportCalls,
       savedContext,
       memoryUpdateStatus,
-      reviewEnabled: env.ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED !== "0",
+      // An absent setting must not silently restore the extra model judge.
+      reviewEnabled: env.ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED === "1",
       signal,
       now,
       redact,

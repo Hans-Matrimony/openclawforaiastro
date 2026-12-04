@@ -15,6 +15,7 @@ const env = {
   ASTROFRIEND_DIRECT_ENVIRONMENT: "production",
   ASTROFRIEND_READING_WRITER_MODEL: "openai/gpt-6-luna",
   ASTROFRIEND_CONVERSATION_MODEL: "openai/gpt-6-luna",
+  ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "1",
 };
 const value = {
   user_id: "synthetic-regression",

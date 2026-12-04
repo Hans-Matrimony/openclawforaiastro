@@ -16,6 +16,7 @@ const env = {
   ASTROFRIEND_OPEN_CALCULATION_FLOW: "1",
   ASTROFRIEND_CONVERSATION_MEMORY_ENABLED: "1",
   ASTROFRIEND_READING_WRITER_MODEL: "openai/gpt-6-luna",
+  ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "1",
 };
 const birth = { date: "1998-10-18", time: "06:35", location_name: "Jaipur, Rajasthan, India" };
 const value = {
