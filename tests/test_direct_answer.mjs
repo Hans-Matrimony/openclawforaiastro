@@ -81,6 +81,15 @@ void test("asset provenance records the matching adaptation and preserves the na
   const preservedNatalCore = fs.readFileSync(new URL("engine.mjs", assets), "utf8")
     .replace(/\r\n?/g, "\n")
     .split("export function get_match_report")[0]
+    .replace(
+      "  // Alwar city, RPCB action plan: 27\u00b033'39.3552\" N, 76\u00b037'30.0540\" E.\n",
+      "",
+    )
+    .replace(
+      "  // https://environment.rajasthan.gov.in/content/dam/environment/RPCB/NGTORDERS/Action%20plan-681-2018.pdf\n",
+      "",
+    )
+    .replace('  ["Alwar", 27.560932, 76.625015, "+05:30"],\n', "")
     .replace('import { gunaMilan } from "./guna-milan.mjs";\n', "")
     .replace('import { matchingBirth } from "./matching-birth.mjs";\n', "")
     .replace("function runChart(dateStr, timeStr, locationName, checkedBirth) {", "function runChart(dateStr, timeStr, locationName) {")

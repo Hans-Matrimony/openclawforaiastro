@@ -75,7 +75,7 @@ export function removeRedundantTimingDisclaimer(reply) {
 const birthFieldsSchema = {
   type: "object",
   description:
-    "For another person's birth details spread across replies or embedded in sentences, select date, time and place from user messages for the SAME person. Copy exact substrings; use the latest explicit correction. Never infer missing AM/PM or use assistant text.",
+    "For birth details spread across replies or embedded in sentences, select date, time and place from user messages for the SAME person. Also use this when the user supplies their own details and their saved profile is incomplete. Copy exact substrings; use the latest explicit correction. Never infer missing AM/PM or use assistant text.",
   properties: Object.fromEntries(
     ["date", "time", "place"].map((field) => [
       field,
@@ -246,6 +246,9 @@ export async function openCalculationFlow(
         "\nIf the user asks to simplify, translate or explain an earlier answer, select that answer from the requested topic in history, even after a topic change. Explain it as a previous statement; do not silently recalculate or replace its date. Calculate again only if the user requests verification, an update or a fresh reading, or supplies corrected birth details. Do not turn a rephrasing request into a new forecast.",
     },
     { role: "user", content: JSON.stringify(envelope) },
+    ...(typeof value.query === "string" && value.query.trim()
+      ? [{ role: "user", content: redact(value.query) }]
+      : []),
   ];
   const evidence = [],
     cache = new Map(),

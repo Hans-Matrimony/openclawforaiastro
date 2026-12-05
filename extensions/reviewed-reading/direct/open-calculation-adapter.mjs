@@ -127,9 +127,14 @@ export async function openCalculationAnswer(
         reason: "Confirm the pending birth correction before using it.",
       };
     }
+    // A first-time user can finish their own form before a profile is saved.
+    // Reuse the same user-source checks as relative forms, without saving or
+    // replacing an already complete authenticated self profile.
+    const suppliedSelf = subject === "self" && !birthKey(value.birth);
+    const useSuppliedBirth = subject === "other" || suppliedSelf;
     let proof = value.query;
     if (
-      subject === "other" &&
+      useSuppliedBirth &&
       args.birth_fields === undefined &&
       Number.isInteger(args.birth_message_index) &&
       args.birth_message_index >= 0
@@ -144,7 +149,7 @@ export async function openCalculationAnswer(
     }
     // Preserve user provenance while accepting ordinary comma-separated forms.
     // Both this boundary and createTools must receive the same normalized proof.
-    if (subject === "other") {
+    if (useSuppliedBirth) {
       if (args.birth_form_text !== undefined) {
         if (
           typeof args.birth_form_text !== "string" ||
@@ -160,7 +165,7 @@ export async function openCalculationAnswer(
       }
       proof = matchingFormText(proof);
     }
-    if (subject === "other" && args.birth_fields !== undefined) {
+    if (useSuppliedBirth && args.birth_fields !== undefined) {
       const fields = ["date", "time", "place"].map((field) => {
         const selected = args.birth_fields?.[field];
         const source =
@@ -188,7 +193,7 @@ export async function openCalculationAnswer(
       });
       proof = matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`);
     }
-    const birth = subject === "other" ? confirmedFormBirth(proof) : value.birth;
+    const birth = useSuppliedBirth ? confirmedFormBirth(proof) : value.birth;
     if (subject && !birthKey(birth)) {
       throw Object.assign(Error("Confirmed birth details required"), {
         code: "birth_details_required",

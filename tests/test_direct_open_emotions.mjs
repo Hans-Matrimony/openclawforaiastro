@@ -3,8 +3,42 @@ import test from "node:test";
 import { openCalculationFlow } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
 
 const response = (content) => ({ finish_reason: "stop", message: { content } });
+
+void test("latest user turn remains distinct from historical assistant text and keeps source indices redacted", async () => {
+  const privateId = "+919000000001";
+  const query = `Now my confidence is shaken, ${privateId}. No advice, please.`;
+  const history = [
+    { role: "user", text: "14 March 1995, 10:30 AM, Delhi" },
+    { role: "assistant", text: "I am listening. Nothing needs fixing right now." },
+  ];
+  let calls = 0;
+  const result = await openCalculationFlow(
+    { query, history, reply_surface: "web", user_gender: "male" },
+    {
+      reviewEnabled: false,
+      redact: (text) => text.replaceAll(privateId, "[account]"),
+      execute: () => assert.fail("Listening must not require a calculation"),
+      generate: async ({ messages }) => {
+        calls++;
+        const context = JSON.parse(messages[1].content);
+        assert.equal(context.latest_message_index, history.length);
+        assert.deepEqual(
+          context.history,
+          history.map((turn, index) => ({ ...turn, index })),
+        );
+        assert.equal(messages.at(-1).role, "user");
+        assert.equal(messages.at(-1).content, query.replace(privateId, "[account]"));
+        assert.ok(!JSON.stringify(messages).includes(privateId));
+        return response("Repeated rejection can wear down confidence.");
+      },
+    },
+  );
+  assert.equal(calls, 1);
+  assert.deepEqual(result.tools, []);
+});
+
 for (const surface of ["app", "web", "whatsapp"]) {
-  test(`${surface} carries emotion and listening preference through the ordinary reply without another route`, async () => {
+  void test(`${surface} carries emotion and listening preference through the ordinary reply without another route`, async () => {
     const history = [
       {
         role: "user",
@@ -51,7 +85,7 @@ for (const surface of ["app", "web", "whatsapp"]) {
   });
 }
 
-test("comfort does not replace the requested calculation or alter its reviewed timing", async () => {
+void test("comfort does not replace the requested calculation or alter its reviewed timing", async () => {
   let calls = 0;
   const timing = { status: "estimated_windows", selected: { from: "2027-09", to: "2027-11" } };
   const reply =

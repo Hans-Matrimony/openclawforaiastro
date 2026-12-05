@@ -267,6 +267,9 @@ function areaSignals(chart, dasha, sarva) {
 
 // ---------- geocoding (bundled cities) ----------
 const CITIES = [
+  // Alwar city, RPCB action plan: 27°33'39.3552" N, 76°37'30.0540" E.
+  // https://environment.rajasthan.gov.in/content/dam/environment/RPCB/NGTORDERS/Action%20plan-681-2018.pdf
+  ["Alwar", 27.560932, 76.625015, "+05:30"],
   ["Mumbai", 19.076, 72.8777, "+05:30"], ["Delhi", 28.6139, 77.209, "+05:30"], ["New Delhi", 28.6139, 77.209, "+05:30"],
   ["Bangalore", 12.9716, 77.5946, "+05:30"], ["Bengaluru", 12.9716, 77.5946, "+05:30"], ["Hyderabad", 17.385, 78.4867, "+05:30"],
   ["Chennai", 13.0827, 80.2707, "+05:30"], ["Kolkata", 22.5726, 88.3639, "+05:30"], ["Pune", 18.5204, 73.8567, "+05:30"],

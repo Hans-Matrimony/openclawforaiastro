@@ -11,6 +11,17 @@ export function matchingFormText(text) {
     return "";
   }
   const normalized = text
+    // Expand a short birth year into the most recent non-future century.
+    // Punctuation in an explicit meridiem does not make the clock ambiguous.
+    .replace(/\b(\d{1,2})([/-])(\d{1,2})\2(\d{2})\b/g, (_match, day, separator, month, year) => {
+      const currentYear = new Date().getUTCFullYear();
+      let fullYear = Math.floor(currentYear / 100) * 100 + Number(year);
+      if (fullYear > currentYear) {
+        fullYear -= 100;
+      }
+      return `${day}${separator}${month}${separator}${fullYear}`;
+    })
+    .replace(/\b([ap])\s*\.\s*m\.?/gi, "$1m")
     .replace(datePattern, (date) => {
       const parts = /^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)\.?\s*,?\s*(\d{4})$/i.exec(date);
       return `${parts[1]}/${months.indexOf(parts[2].slice(0, 3).toLowerCase()) + 1}/${parts[3]}`;
