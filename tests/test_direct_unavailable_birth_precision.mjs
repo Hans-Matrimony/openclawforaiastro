@@ -134,6 +134,7 @@ void test("unknown-time and ambiguous-place follow-ups keep the calculator's cap
             /Do not promise a partial chart, a timing calculation or an event window/,
           );
           assert.match(body.messages[0].content, /if already acknowledged.*without repeating it/);
+          assert.match(body.messages[0].content, /End the reply immediately after the missing-field question or form/);
           assert.match(body.messages[0].content, /place names, abbreviations/);
           assert.match(
             body.messages[0].content,
