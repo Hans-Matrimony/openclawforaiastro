@@ -20,6 +20,59 @@ const env = {
   ASTROFRIEND_CONVERSATION_MODEL: "synthetic/extractor",
 };
 
+void test("a literal birthplace confirmation remains one extraction with the original user source", async () => {
+  const place = "Sample Village, Sample District";
+  const proposed = {
+    intent: "update",
+    reading_requested: true,
+    uncertain: [],
+    profiles: [
+      {
+        subject: "self",
+        relationship: "",
+        fields: {
+          place: {
+            value: place,
+            evidence: "Ji",
+            prior_user_evidence: place,
+            confidence: 1,
+            ambiguous: false,
+          },
+        },
+      },
+    ],
+  };
+  let calls = 0;
+  const output = await extractProfile(
+    {
+      ...value,
+      message: "Ji",
+      history: [
+        { role: "user", text: "Mera janam sthan " + place },
+        { role: "assistant", text: "Kya aapka janam sthan " + place + " hai?" },
+      ],
+    },
+    {
+      env,
+      fetchImpl: async (_, options) => {
+        calls++;
+        const body = JSON.parse(options.body);
+        assert.match(body.messages[0].content, /Literal birthplace confirmation/u);
+        assert.match(
+          body.messages[0].content,
+          /Do not propose a place supplied only by the assistant/u,
+        );
+        assert.equal(body.tools, undefined);
+        return Response.json({
+          choices: [{ finish_reason: "stop", message: { content: JSON.stringify(proposed) } }],
+        });
+      },
+    },
+  );
+  assert.equal(calls, 1);
+  assert.deepEqual(output.extraction, proposed);
+});
+
 void test("a slow extraction completes once beyond the old deadline and caller cancellation still stops it", async () => {
   let calls = 0;
   const fetchImpl = async (_, { signal }) => {
