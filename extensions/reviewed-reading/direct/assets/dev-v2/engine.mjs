@@ -3,7 +3,7 @@
 // Same tool names as VedAstro MCP so the system prompt needs no changes.
 import sweph from "sweph";
 import { gunaMilan } from "./guna-milan.mjs";
-import { matchingBirth } from "./matching-birth.mjs";
+import { matchingBirth, localBirthTime } from "./matching-birth.mjs";
 import { supplementalLocation } from "./city-locations.mjs";
 import { indiaPlace } from "./india-place-lookup.mjs";
 import { countryQualifiedIndianCity } from "./country-qualified-city.mjs";
@@ -327,11 +327,7 @@ function parseBirth(dateStr, timeStr, locationName) {
   if (!m || !t) throw new Error("Bad date/time format (need DD/MM/YYYY and HH:MM)");
   const [_, dd, mm, yyyy] = m.map(Number);
   const hh = Number(t[1]), mi = Number(t[2]);
-  const tz = loc.tzOffset || "+05:30";
-  const [tzH, tzM] = tz.split(":").map(Number);
-  const sign = tz.startsWith("-") ? -1 : 1;
-  const utc = new Date(Date.UTC(yyyy, mm - 1, dd, hh - sign * tzH, mi - sign * tzM));
-  return { utc, loc };
+  return localBirthTime(Date.UTC(yyyy, mm - 1, dd, hh, mi), loc);
 }
 
 function fmtChart(r, label) {
