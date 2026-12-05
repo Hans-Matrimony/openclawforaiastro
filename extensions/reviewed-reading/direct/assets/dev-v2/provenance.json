@@ -91,11 +91,11 @@
     },
     {
       "path": "india-supplemental-places.json",
-      "sha256": "2b08c2a2ce443f3d6d1aa072c755e2aeba5693dbbe7cdaacfd20fbb95416ecc9"
+      "sha256": "7bb35e4344784a698cefd70124a4aadb65ac0a233a3f17daefffcab87694d6d6"
     },
     {
       "path": "india-supplemental-places.LICENSE.txt",
-      "sha256": "dd2e2f0f72c2620e80c6f5463febf343de250c35f27567f3ed220f566c323f08"
+      "sha256": "4e7db093c70b635ee052eb9a62c55cd26f2b0bc2c91448c1f7bf1f9e7deb56e1"
     },
     {
       "path": "india-admin-centre-places.json",
@@ -115,7 +115,7 @@
     {
       "path": "india-settlement-shards/manifest.json",
       "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
-      "sha256": "5438098bcd6f8a3a9567377bc54e832f54bc360e3c1d2ddb8aeec0d60557ccb3"
+      "sha256": "455f0a236feb176b76888edb5e3b50948a539b46109526d45f90df73c7689969"
     },
     {
       "path": "india-settlement-shards.LICENSE.txt",
