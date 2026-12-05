@@ -190,6 +190,7 @@ export async function openCalculationFlow(
     execute,
     savedContext = [],
     memoryUpdateStatus = null,
+    reviewEnabled = true,
     now = () => new Date(),
     signal,
     redact = (text) => text,
@@ -211,6 +212,12 @@ export async function openCalculationFlow(
           name: value.user_name ?? null,
           neutral_fragment_language_hint: value.language ?? null,
         },
+        assistant_identity:
+          value.user_gender === "female"
+            ? { name: "Aarav", grammatical_gender: "male" }
+            : value.user_gender === "male"
+              ? { name: "Meera", grammatical_gender: "female" }
+              : { name: "AstroFriend", grammatical_gender: "neutral" },
         saved_context: savedContext
           .filter((item) => typeof item === "string")
           .slice(0, 20)
@@ -225,6 +232,7 @@ export async function openCalculationFlow(
       role: "system",
       content:
         instruction +
+        "\nFor a fresh question about when a personal event will happen, call calculate_event_timing for the requested topic. A natal reading, transit or period schedule alone cannot establish an event date. Use both month/year bounds only from a returned selected event window. A successful result without a selected window needs a short natural explanation, not a verification-failure message or a refusal-to-guess sentence." +
         "\nA request not to use saved memory excludes saved_context, not the supplied profile or birth details provided in this conversation. Use those explicit details unless the user also asks not to use their profile or birth details. Do not ask for already supplied birth fields merely because memory is excluded." +
         "\nChat style: be concise and conversational. For an ordinary single question, aim for 40-65 words total in two or three small bubbles, usually one short sentence per bubble and around 15-25 words each. A simple acknowledgment or emotional-support reply can be shorter. Give the direct answer first, then only the most relevant reason or balanced difficulty. Keep both calculated month/year boundaries, the correct person, negation and any limitation that changes the meaning. Use everyday words instead of numbered-house lists or jargon unless requested. Avoid greetings, repeated conclusions, filler and separate uncertainty disclaimers. When useful, a warm acknowledgment or one brief follow-up should fit within this reply rather than become extra paragraphs. If the user asks for a detailed, multi-part or technical answer, use the space needed to answer all parts; do not omit facts merely to meet the default length. Never truncate a sentence or remove emotional warmth to save words." +
         "\nNatural wording: describe the user's outlook, not the internal calculation process. Avoid phrases such as 'calculation mein', 'samay-avdhi ubhar kar', 'activate', 'seedhe activate nahi karta' and literal translations of technical English. When a successful calculation selects no event window, say simply that no particular month stands out, then give one short, plain explanation from the returned factors. This does not establish failure, a delay or a date. Mention a planet or period only when it helps explain the answer, and explain its practical meaning without changing the calculated distinction between natal condition, period and transit. Keep one idea per sentence. Honor two-bubble requests with two brief sentences when the question allows; preserve both timing boundaries and any material limit. Emotional acknowledgment should sound like everyday conversation, not commentary about speaking or listening gently. These are wording instructions only: do not change evidence, invent dates or remove a genuine uncertainty." +
@@ -306,6 +314,22 @@ export async function openCalculationFlow(
     if (!reply) {
       throw Error("Empty open calculation answer");
     }
+    // The optional second model call must not gate the direct writer path.
+    // Tool execution, user-authored birth sources and complete-output checks
+    // still apply before a reply reaches this boundary.
+    const result = () => ({
+      reply,
+      modelCalls,
+      tools: [
+        ...new Set(
+          evidence.filter((e) => e.result?.status !== "unavailable").map((e) => bare(e.name)),
+        ),
+      ],
+      evidence,
+    });
+    if (!reviewEnabled) {
+      return result();
+    }
     const reviewed = await call({
       messages: [
         {
@@ -335,16 +359,7 @@ export async function openCalculationFlow(
       review.issues.push(scriptIssue);
     }
     if (review.ok === true && Array.isArray(review.issues) && review.issues.length === 0) {
-      return {
-        reply,
-        modelCalls,
-        tools: [
-          ...new Set(
-            evidence.filter((e) => e.result?.status !== "unavailable").map((e) => bare(e.name)),
-          ),
-        ],
-        evidence,
-      };
+      return result();
     }
     if (repairs++ >= 1 || !Array.isArray(review.issues)) {
       throw Error("Open calculation factual review failed");

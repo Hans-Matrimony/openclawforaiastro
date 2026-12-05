@@ -82,6 +82,7 @@ export async function openCalculationAnswer(
   const usage = [],
     toolRunners = new Map(),
     knowledgeCache = new Map();
+  const reviewEnabled = env.ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED !== "0";
   // Only editorial examples are reused, within this answer. Calculations and
   // each area's applicability remain separate from the retrieval cache.
   const knowledgeFor = (row) => {
@@ -308,6 +309,7 @@ export async function openCalculationAnswer(
   };
   try {
     const result = await openCalculationFlow(value, {
+      reviewEnabled,
       savedContext,
       memoryUpdateStatus,
       signal,
@@ -360,7 +362,9 @@ export async function openCalculationAnswer(
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,
       answer_usage: usage,
-      answer_validation: ["open_calculation_evidence_reviewed"],
+      answer_validation: [
+        reviewEnabled ? "open_calculation_evidence_reviewed" : "open_calculation_direct_writer",
+      ],
       answer_response_flow: "open_calculation",
     };
   } catch (error) {
