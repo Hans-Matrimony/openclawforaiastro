@@ -81,6 +81,7 @@ void test("asset provenance records the matching adaptation and preserves the na
   const preservedNatalCore = fs.readFileSync(new URL("engine.mjs", assets), "utf8")
     .replace(/\r\n?/g, "\n")
     .split("export function get_match_report")[0]
+    .replace("  return localBirthTime(Date.UTC(yyyy, mm - 1, dd, hh, mi), loc);", "  const tz = loc.tzOffset || \"+05:30\";\n  const [tzH, tzM] = tz.split(\":\").map(Number);\n  const sign = tz.startsWith(\"-\") ? -1 : 1;\n  const utc = new Date(Date.UTC(yyyy, mm - 1, dd, hh - sign * tzH, mi - sign * tzM));\n  return { utc, loc };")
     .replace(
       "  // Alwar city, RPCB action plan: 27\u00b033'39.3552\" N, 76\u00b037'30.0540\" E.\n",
       "",
@@ -93,7 +94,7 @@ void test("asset provenance records the matching adaptation and preserves the na
     .replace("  const exact = CITIES.find(c => c[0].toLowerCase() === q || (c[0] === \"Alwar\" && /^alwar[,\\s]+rajasthan(?:[,\\s]+india)?$/.test(q)));", "  const exact = CITIES.find(c => c[0].toLowerCase() === q);")
     .replace("  const partial = CITIES.find(c => c[0] !== \"Alwar\" && (c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase())));", "  const partial = CITIES.find(c => c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase()));")
     .replace('import { gunaMilan } from "./guna-milan.mjs";\n', "")
-    .replace('import { matchingBirth } from "./matching-birth.mjs";\n', "")
+    .replace('import { matchingBirth, localBirthTime } from "./matching-birth.mjs";\n', "")
     .replace("function runChart(dateStr, timeStr, locationName, checkedBirth) {", "function runChart(dateStr, timeStr, locationName) {")
     .replace("const { utc, loc } = checkedBirth || parseBirth(dateStr, timeStr, locationName);", "const { utc, loc } = parseBirth(dateStr, timeStr, locationName);");
   assert.equal(createHash("sha256").update(preservedNatalCore).digest("hex"),

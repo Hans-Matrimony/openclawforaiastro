@@ -4,12 +4,12 @@
   "files": [
     {
       "path": "engine.mjs",
-      "sha256": "b9b9afc58efeff436ef29577906154c899b84b183f801f3031e932592f6d40a3",
+      "sha256": "46c71ddf55ccc772df03617df8123cebaf01e50e9d0c8385fe83eefbdb6e0c06",
       "source_revision": "fb060c30c10568ab9d954b9e990ba4696528e1a9",
       "upstream_sha256": "e3ab64bc053e6236b7da7c25bce75065aab0aac8a91da206d1a3a8430d2fee86",
       "adaptation_revision": "f9b80ebfff197c284b03a24d85106e99dd094652",
       "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested.",
-      "non_instruction_lf_sha256": "3ad87c61c88e178ab442d72f9cff5f4246953902559a10dc1943c32e68ac7184",
+      "non_instruction_lf_sha256": "a721c45c92095d402f650c902035f074368cb733b3c8b8b9118fd0dab2852174",
       "natal_core_lf_sha256": "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
       "matching_ruleset": "astrofriend-north-base-v1",
       "matching_adaptation_revision": "00091fa90bd897ce13978dd0bf809b92e7e3052d",
@@ -20,6 +20,12 @@
         "tzOffset": "+05:30",
         "source": "https://environment.rajasthan.gov.in/content/dam/environment/RPCB/NGTORDERS/Action%20plan-681-2018.pdf",
         "scope": "Alwar and explicit Rajasthan/India qualifiers only; excluded from legacy substring matching so Talwara cannot resolve as Alwar. Calculation bodies unchanged; natal-core check removes only the documented location adaptation."
+      },
+      "birth_time_adaptation": {
+        "scope": "Natal/transit birth wall-clock conversion only; planetary calculation and interpretation bodies unchanged.",
+        "iana": "Reuse the existing international-city timezone map and round-trip DST resolver from matching-birth.mjs.",
+        "offset": "Other resolved locations retain their explicit fixed offset, applied with its sign once.",
+        "verification": "Independent Python Swiss Ephemeris audit and UTC/DST regression tests. Original natal-core hash excludes this documented input-boundary adaptation."
       }
     },
     {
@@ -56,7 +62,7 @@
     {
       "path": "matching-birth.mjs",
       "source": "AstroFriend local matching implementation",
-      "sha256": "e7d4227de6e73ba2be9c18f2d70d73cebaaaade88a43e80767b7f25ed0185413",
+      "sha256": "843d4f07f8dd14cf90c449cc17cb895beecd988e4ebbed2d5778eb5ec51b74b3",
       "city_addition": {
         "city": "Kolhapur",
         "latitude": 16.7,

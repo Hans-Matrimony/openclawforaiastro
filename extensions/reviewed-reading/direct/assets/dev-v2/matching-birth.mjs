@@ -99,3 +99,21 @@ export function matchingBirth(date, time, place, geocode) {
   const { utc, tzOffset } = zonedBirth(Date.UTC(year, month - 1, day, hour, +clock[2]), timezone);
   return { utc, loc: { ...loc, timezone, tzOffset } };
 }
+
+
+// Reuse the existing IANA conversion for the supported international cities.
+// Other resolved locations retain their explicit offset, with its sign once.
+export function localBirthTime(wallTime, loc) {
+  const timezone = loc.timezone || INTERNATIONAL[loc.name]?.[0];
+  if (timezone) {
+    const { utc, tzOffset } = zonedBirth(wallTime, timezone);
+    return { utc, loc: { ...loc, timezone, tzOffset } };
+  }
+  const offset = loc.tzOffset || "+05:30";
+  const match = /^([+-])(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(offset);
+  if (!match || +match[2] > 23 || +match[3] > 59 || +(match[4] || 0) > 59) {
+    throw new Error("Invalid birthplace UTC offset");
+  }
+  const seconds = (+match[2] * 3600 + +match[3] * 60 + +(match[4] || 0)) * (match[1] === "-" ? -1 : 1);
+  return { utc: new Date(wallTime - seconds * 1000), loc };
+}
