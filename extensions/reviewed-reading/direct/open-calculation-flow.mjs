@@ -80,6 +80,36 @@ export function removeRedundantTimingDisclaimer(reply) {
     )
     .trim();
 }
+export function removeRedundantPersonalitySuffix(reply, query) {
+  if (
+    typeof reply !== "string" ||
+    !/\b(?:personality|mizaj|swabhav|achhai|burai)\b/iu.test(query ?? "")
+  ) {
+    return reply;
+  }
+  const parts = reply.split(/\n\s*\n/u);
+  if (parts.length < 2) {
+    return reply;
+  }
+  const suffix = parts.at(-1).trim();
+  // Only the observed standalone stock suffix is redundant. Keep specific
+  // limitations, failed calculations and any uncertainty in the answer itself.
+  if (
+    !/^Bachpan ke khaas waqiat ya [“"']?chhupi aadatein[”"']? kundli se pakke taur par nahi bata sakt[ai]; yeh bas mumkin mizaj ke rujhan hain[.!]?$/iu.test(
+      suffix,
+    )
+  ) {
+    return reply;
+  }
+  const base = parts.slice(0, -1).join("\n\n");
+  if (
+    !/\b(?:ho sakti|ho sakte|aa sakte|sambhavit|mumkin)\b/iu.test(base) ||
+    /\bbachpan\b/iu.test(base)
+  ) {
+    return reply;
+  }
+  return base;
+}
 const birthFieldsSchema = {
   type: "object",
   description:
@@ -455,7 +485,10 @@ export async function openCalculationFlow(
       }
       continue;
     }
-    const reply = removeRedundantTimingDisclaimer(message?.content?.trim());
+    const reply = removeRedundantPersonalitySuffix(
+      removeRedundantTimingDisclaimer(message?.content?.trim()),
+      value.query,
+    );
     if (!reply) {
       throw Error("Empty open calculation answer");
     }

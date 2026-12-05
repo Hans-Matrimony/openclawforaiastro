@@ -1,6 +1,49 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openCalculationFlow } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
+import {
+  openCalculationFlow,
+  removeRedundantPersonalitySuffix,
+} from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
+
+void test("qualified personality keeps its content without the observed repeated suffix", async () => {
+  const base =
+    "Aap mein samajhdari aur logon ko observe karne ki khoobi ho sakti hai.\n\nKabhi-kabhi aap zyada sochkar apne aap par sakht ho sakte hain.";
+  const suffix =
+    "Bachpan ke khaas waqiat ya “chhupi aadatein” kundli se pakke taur par nahi bata sakti; yeh bas mumkin mizaj ke rujhan hain.";
+  assert.equal(
+    removeRedundantPersonalitySuffix(base + "\n\n" + suffix, "Meri personality batao"),
+    base,
+  );
+  for (const text of [
+    suffix,
+    "Bachpan mein aap bahut akele the.\n\n" + suffix,
+    "Aapke saath bachpan mein yeh hua tha.\n\n" + suffix,
+    base + "\n\nJanm-sthan ka exact gaon abhi nahi mila.",
+    base + "\n\nYeh aapki girlfriend ke lautne ki timing nahi batati.",
+  ]) {
+    assert.equal(removeRedundantPersonalitySuffix(text, "Meri personality batao"), text);
+  }
+  assert.equal(
+    removeRedundantPersonalitySuffix(
+      base + "\n\n" + suffix,
+      "Kya aap mere bachpan ki exact ghatna bata sakte ho?",
+    ),
+    base + "\n\n" + suffix,
+  );
+  let calls = 0;
+  const result = await openCalculationFlow(
+    { query: "Meri personality batao" },
+    {
+      reviewEnabled: false,
+      generate: async () => {
+        calls++;
+        return { finish_reason: "stop", message: { content: base + "\n\n" + suffix } };
+      },
+    },
+  );
+  assert.equal(result.reply, base);
+  assert.equal(calls, 1);
+});
 
 void test("unknown-time acknowledgments retain original context and skip the optional reviewer", async () => {
   let calls = 0;
