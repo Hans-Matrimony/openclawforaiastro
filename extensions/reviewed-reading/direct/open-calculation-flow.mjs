@@ -317,13 +317,27 @@ export async function openCalculationFlow(
   const evidence = [],
     cache = new Map(),
     names = new Set(openCalculationTools.map((t) => t.function.name));
-  const closingAcknowledgement =
-    /^(?:thanks(?: a lot)?|thank you(?: so much)?|dhanyavaad|shukriya)(?: ji)?$/i.test(
-      String(value.query ?? "")
-        .replace(/[^\p{L}\p{N}\s]/gu, " ")
-        .replace(/\s+/g, " ")
-        .trim(),
+  const latestText = String(value.query ?? "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const previousUser = (value.history ?? []).findLast(
+    (turn) =>
+      turn.role === "user" && String(turn.text ?? "").trim() !== String(value.query ?? "").trim(),
+  );
+  // Acknowledging an explicit pause must not restart collection. Bare yes/OK
+  // after a question or a newly supplied field still continues the request.
+  const deferredAcknowledgement =
+    /^(?:ok(?:ay)?|acha|achha|accha|theek hai|haan|अच्छा|ठीक है|हाँ)$/iu.test(latestText) &&
+    !(value.history ?? [])
+      .slice(-1)
+      .some((turn) => turn.role === "assistant" && /[?？]\s*$/.test(turn.text ?? "")) &&
+    /^(?:(?:main|mai|mein)\s+)?(?:ghar\s+par|family\s+se)\s+poochh?(?:\s+kar)?\s+bata(?:unga|ungi|oonga|oongi)[.!।]*$/iu.test(
+      String(previousUser?.text ?? "").trim(),
     );
+  const closingAcknowledgement =
+    deferredAcknowledgement ||
+    /^(?:thanks(?: a lot)?|thank you(?: so much)?|dhanyavaad|shukriya)(?: ji)?$/i.test(latestText);
   const genericAdEntry = isGenericAdEntry(value);
   if (genericAdEntry) {
     messages.push({
@@ -336,7 +350,7 @@ export async function openCalculationFlow(
     messages.push({
       role: "user",
       content:
-        "The latest message is a standalone thank-you or closing acknowledgement. Reply warmly and briefly to that message. Do not resume an earlier unresolved reading, retry a calculation, request more birth details or make a new chart claim.",
+        "The latest message is a standalone thank-you or closing acknowledgement. Reply warmly in one short sentence to that message. Do not resume an earlier unresolved reading, retry a calculation, request more birth details, remind them to return with details, recap the unavailable time or make a new chart claim.",
     });
   }
   let modelCalls = 0,

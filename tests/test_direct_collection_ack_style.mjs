@@ -22,6 +22,9 @@ void test("unknown-time acknowledgments retain original context and skip the opt
       generate: async (body) => {
         calls++;
         assert.ok(!body.review);
+        assert.equal(body.tool_choice, "none");
+        assert.match(body.messages.at(-1).content, /one short sentence/);
+        assert.match(body.messages.at(-1).content, /recap the unavailable time/);
         assert.match(body.messages[0].content, /Do not ask whether a stated estimate is exact/);
         assert.match(body.messages[0].content, /do not repeat the exact-time request/);
         const context = JSON.parse(body.messages[1].content);
@@ -33,6 +36,32 @@ void test("unknown-time acknowledgments retain original context and skip the opt
   );
   assert.equal(calls, 1);
   assert.equal(result.reply, "Theek hai, apna khayal rakhiye.");
+});
+
+void test("yes after a pending question or supplied field still permits calculation", async () => {
+  for (const history of [
+    [{ role: "assistant", text: "Ab shaadi ka samay dekhoon?" }],
+    [
+      { role: "user", text: "Ghar par pooch kar bataungi." },
+      { role: "assistant", text: "Filhaal career par baat karein?" },
+    ],
+    [
+      { role: "user", text: "Ghar par pooch kar bataungi." },
+      { role: "user", text: "Subah 11 baje hi hua tha, hospital record mil gaya." },
+    ],
+    [{ role: "user", text: "Ghar par pooch kar bataungi. Par abhi career batao." }],
+  ]) {
+    await openCalculationFlow(
+      { query: "Haan", history },
+      {
+        reviewEnabled: false,
+        generate: async (body) => {
+          assert.equal(body.tool_choice, "auto");
+          return { finish_reason: "stop", message: { content: "Synthetic routing check." } };
+        },
+      },
+    );
+  }
 });
 
 void test("a requested long personality answer cannot invent the user's biography", async () => {
