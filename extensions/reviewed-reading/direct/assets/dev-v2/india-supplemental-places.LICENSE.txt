@@ -135,3 +135,30 @@ Native spelling aliases retain the user-supplied locality text. Require
 Patratu, Ramgarh or 829125; bare Sayal/Jharkhand must not choose this point
 over the existing Sayal/Keredari namesake. No nearby-city substitution and
 no change to any stored customer coordinates is made.
+
+Chorma, Pakri Dayal, Purba Champaran, Bihar, retrieved 2026-12-05:
+Census 2011 village code 218492 identifies this village independently:
+https://censusindia.gov.in/nada/index.php/catalog/300/download/850/DH_2011_1002_PART_A_DCHB_PURBA_CHAMPARAN.pdf
+The Bihar registration-unit directory also lists native spelling चोरमा under
+पकड़ीदयाल, पूर्वी चम्पारण:
+https://des.bihar.gov.in/old/Publications/_VITAL%20DETAILS%20OF%20REGISTRATION%20UNITS.pdf
+Village boundary geometry published by Quantox Technologies / GISConvert:
+https://gisconvert.org/boundaries/bihar/purba-champaran/pakri-dayal/
+https://gisconvert.org/boundary-data/bihar/01052
+Publisher-declared Government Open Data License India:
+https://www.ogd.gov.in/license
+Retrieved GeoJSON SHA-256:
+086e516cab3eee3564161f9d488b0b7b794ec76b7100c483fdf122e05bbe0779
+Feature village_lgd 218492, village Chorma, taluka Pakri Dayal, district Purba
+Champaran, state Bihar; 199 vertices, one polygon ring. The area centroid is
+26.51104 N, 85.08615 E and lies inside the source village polygon. This is an
+APPROXIMATE VILLAGE REFERENCE, not a surveyed address or individual birthplace.
+No wetland point, nearby-town substitution or user-profile coordinate write is
+used. Keep the existing Chhattisgarh namesake separate; bare Latin Chorma is
+ambiguous, while explicit Bihar/Pakri Dayal qualifiers select this record.
+The existing GeoNames expanded-settlement row 10728076 (Chorma, Bilaspur,
+Chhattisgarh; 22.17047 N, 81.87706 E; qualifier Takhatpur) is also promoted
+unchanged into this small index. This preserves the namesake rather than
+allowing a new curated alias to hide the expanded-source result. GeoNames
+attribution and license remain those of the existing settlement source:
+https://www.geonames.org/10728076/chorma.html
