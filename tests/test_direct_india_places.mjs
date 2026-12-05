@@ -6,6 +6,43 @@ import {
 } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
+void test("Bhuindhara native address uses its sourced village reference and retains namesake guards", () => {
+  const point = {
+    name: "Bhuindhara",
+    latitude: 25.7904,
+    longitude: 82.23816,
+    tzOffset: "+05:30",
+  };
+  for (const query of [
+    "Bhuindhara Jaunpur Uttar Pradesh",
+    "Bhuindhara Uttar Pradesh",
+    "Bhuiendhara Sujanganj Jaunpur",
+    "भुईंधरा उत्तर प्रदेश",
+    "भुईधरा सुजानगंज जौनपुर उत्तर प्रदेश",
+    "भुईंधरा दक्षिण, पोस्ट बेलवार, ब्लॉक सुजानगंज, तहसील मछली शहर, जिला जौनपुर, उत्तर प्रदेश",
+    "भुईंधरा दक्षिण का पूरा सुजानगंज जौनपुर",
+  ]) {
+    assert.deepEqual(geocode(query), point, query);
+  }
+  for (const query of [
+    "भुईंधरा",
+    "भुईंधरा दक्षिण बिहार",
+    "भुईंधरा सुजानगंज वाराणसी उत्तर प्रदेश",
+    "भुईंधरा सुजानगंज अज्ञात गांव",
+  ]) {
+    assert.equal(indiaPlace(query), null, query);
+  }
+  assert.equal(indiaPlace("Bhuindhara Begusarai Bihar").latitude, 25.59013);
+  const chart = get_horoscope_predictions({
+    birth_date: "08/05/1991",
+    birth_time: "08:30 AM",
+    location_name: "भुईंधरा दक्षिण, पोस्ट बेलवार, ब्लॉक सुजानगंज, तहसील मछली शहर, जिला जौनपुर, उत्तर प्रदेश",
+  });
+  const used = JSON.parse(chart.content[0].text).birth_chart.location_used;
+  assert.equal(used.latitude, point.latitude);
+  assert.equal(used.longitude, point.longitude);
+});
+
 void test("Buteri uses its mapped village point with supplied Bansur or postcode", () => {
   const point = { name: "Buteri", latitude: 27.7302994, longitude: 76.2588072, tzOffset: "+05:30" };
   for (const query of [

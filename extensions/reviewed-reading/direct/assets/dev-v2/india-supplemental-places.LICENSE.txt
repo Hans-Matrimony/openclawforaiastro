@@ -101,3 +101,20 @@ https://forest.rajasthan.gov.in/content/dam/raj/forest/ForestDepartment/PDFs/REV
 This row retains the historical Alwar qualifier. Explicit Bansur/Bansoor,
 बानसूर or postcode 301402 is required. The point is the named village,
 not the Bansur/Kotputli town centre, a PIN centroid or a birth address.
+
+Bhuindhara / Bhuiendhara / भुईधरा, retrieved 2026-12-05:
+Existing GeoNames India PPL record 10538434 supplies 25.7904 N, 82.23816 E.
+https://download.geonames.org/export/dump/IN.zip
+https://www.geonames.org/10538434/bhuindhara.html
+The existing settlement shard already contains this coordinate; this curated
+row adds closed spelling/address aliases, not a nearby-town replacement.
+UP Jal Jeevan Mission identifies Bhuiendhara village 469253, Sujanganj, Jaunpur:
+https://jjm.up.gov.in/SiteReport/__School_Anganwadi_VeryfyStatus?Action1=28.1&DistrictId=520&M_Scheme_Status_Id=Yes&M_Scheme_Type_Id=School
+UP government village reports list भुईधरा, revenue code 201036, Machhlishahr:
+https://svamitva.up.gov.in/public/cmdashboard/villageformdetails.jsp?dcode=194&tcode=00983&type=form5
+https://upbhulekh.gov.in/GeoDashboard/public_report?distCode=194&tehsilCode=00983
+Require Uttar Pradesh, Jaunpur or Sujanganj in the supplied qualifiers to avoid
+Bihar namesakes, preserving the existing English village/state lookup.
+The local directional qualifier दक्षिण refers to the supplied village address;
+the coordinate remains the named VILLAGE REFERENCE, not a separately verified
+hamlet, home or individual birth address. No user-profile coordinates change.
