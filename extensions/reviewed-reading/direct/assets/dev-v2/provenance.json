@@ -4,12 +4,12 @@
   "files": [
     {
       "path": "engine.mjs",
-      "sha256": "963b1a7052ba14d5936558affd6ac97a2b83e8b9c2c088a0a5c0715b83608811",
+      "sha256": "b9b9afc58efeff436ef29577906154c899b84b183f801f3031e932592f6d40a3",
       "source_revision": "fb060c30c10568ab9d954b9e990ba4696528e1a9",
       "upstream_sha256": "e3ab64bc053e6236b7da7c25bce75065aab0aac8a91da206d1a3a8430d2fee86",
       "adaptation_revision": "f9b80ebfff197c284b03a24d85106e99dd094652",
       "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested.",
-      "non_instruction_lf_sha256": "1630ed8bbcf2b330d807cb38090bf38c0adf2386daa270a4f5609b732e95b119",
+      "non_instruction_lf_sha256": "3ad87c61c88e178ab442d72f9cff5f4246953902559a10dc1943c32e68ac7184",
       "natal_core_lf_sha256": "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
       "matching_ruleset": "astrofriend-north-base-v1",
       "matching_adaptation_revision": "00091fa90bd897ce13978dd0bf809b92e7e3052d",
@@ -19,7 +19,7 @@
         "longitude": 76.625015,
         "tzOffset": "+05:30",
         "source": "https://environment.rajasthan.gov.in/content/dam/environment/RPCB/NGTORDERS/Action%20plan-681-2018.pdf",
-        "scope": "One city datum added; calculation bodies unchanged. Original natal-core hash excludes these three added datum/comment lines."
+        "scope": "Alwar and explicit Rajasthan/India qualifiers only; excluded from legacy substring matching so Talwara cannot resolve as Alwar. Calculation bodies unchanged; natal-core check removes only the documented location adaptation."
       }
     },
     {

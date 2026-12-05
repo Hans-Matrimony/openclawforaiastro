@@ -90,6 +90,8 @@ void test("asset provenance records the matching adaptation and preserves the na
       "",
     )
     .replace('  ["Alwar", 27.560932, 76.625015, "+05:30"],\n', "")
+    .replace("  const exact = CITIES.find(c => c[0].toLowerCase() === q || (c[0] === \"Alwar\" && /^alwar[,\\s]+rajasthan(?:[,\\s]+india)?$/.test(q)));", "  const exact = CITIES.find(c => c[0].toLowerCase() === q);")
+    .replace("  const partial = CITIES.find(c => c[0] !== \"Alwar\" && (c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase())));", "  const partial = CITIES.find(c => c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase()));")
     .replace('import { gunaMilan } from "./guna-milan.mjs";\n', "")
     .replace('import { matchingBirth } from "./matching-birth.mjs";\n', "")
     .replace("function runChart(dateStr, timeStr, locationName, checkedBirth) {", "function runChart(dateStr, timeStr, locationName) {")

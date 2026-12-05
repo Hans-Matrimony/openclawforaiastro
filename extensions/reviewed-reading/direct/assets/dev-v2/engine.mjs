@@ -306,9 +306,9 @@ const CITIES = [
 export function geocode(name) {
   const q = String(name || "").trim().toLowerCase();
   if (!q) return null;
-  const exact = CITIES.find(c => c[0].toLowerCase() === q);
+  const exact = CITIES.find(c => c[0].toLowerCase() === q || (c[0] === "Alwar" && /^alwar[,\s]+rajasthan(?:[,\s]+india)?$/.test(q)));
   if (exact) return { name: exact[0], latitude: exact[1], longitude: exact[2], tzOffset: exact[3] };
-  const partial = CITIES.find(c => c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase()));
+  const partial = CITIES.find(c => c[0] !== "Alwar" && (c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase())));
   if (partial) return { name: partial[0], latitude: partial[1], longitude: partial[2], tzOffset: partial[3] };
   return null;
 }

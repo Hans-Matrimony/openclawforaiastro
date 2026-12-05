@@ -4,6 +4,17 @@ import { openCalculationAnswer } from "../extensions/reviewed-reading/direct/ope
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
 import { sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
 
+import { geocode } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
+
+void test("Alwar datum accepts explicit qualifiers without substring substitution", () => {
+  for (const place of ["Alwar", "Alwar Rajasthan", "Alwar, Rajasthan, India"]) {
+    assert.equal(geocode(place)?.name, "Alwar");
+  }
+  for (const place of ["Talwara", "Alwar Punjab", "Alwar Rajasthan Punjab"]) {
+    assert.equal(geocode(place), null);
+  }
+});
+
 const env = { OPENROUTER_API_KEY: "test", ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" };
 const history = [
   { role: "user", text: "Meri naukri ke baare mein batao." },
