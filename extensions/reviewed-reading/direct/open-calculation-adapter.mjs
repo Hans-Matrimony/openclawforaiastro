@@ -98,7 +98,9 @@ export async function openCalculationAnswer(
     fetchImpl,
     enabled: true,
     takeCall: () => {
-      if (transportCalls >= 8) throw Error("Open calculation model-call limit");
+      if (transportCalls >= 8) {
+        throw Error("Open calculation model-call limit");
+      }
       transportCalls++;
     },
     // Reserve room for final drafting/review after a single transient rejection.
@@ -200,7 +202,8 @@ export async function openCalculationAnswer(
       }
       proof = matchingFormText(proof);
     }
-    const copiedFields = {};
+    const copiedFields = {},
+      unavailableFields = new Set();
     // Self tools deliberately prefer the authenticated profile. If it contains
     // an unresolved place, a model's location_name alone would be discarded.
     // Request source-backed field arguments instead of reporting that the new
@@ -242,9 +245,10 @@ export async function openCalculationAnswer(
           !selected.text.trim() ||
           /[\r\n;]/.test(selected.text) ||
           !source.text.includes(selected.text) ||
-          /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(
-            source.text,
-          )
+          ((field !== "time" || selected.availability !== "unavailable") &&
+            /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(
+              source.text,
+            ))
         ) {
           return {
             status: "retry_arguments",
@@ -254,6 +258,12 @@ export async function openCalculationAnswer(
               field +
               " with its exact text and the index of the user message that actually contains it. Do not combine different messages into one field. This is a tool argument error, not evidence that the user omitted the detail; inspect the supplied conversation before asking them anything.",
           };
+        }
+        // An explicit user statement can close an unavailable time without
+        // supplying a clock or reopening the form. It never replaces a value.
+        if (field === "time" && selected.availability === "unavailable") {
+          unavailableFields.add(field);
+          continue;
         }
         copiedFields[field === "place" ? "location_name" : field] = selected.text.trim();
         if (field === "place" && selected.qualifier_sources !== undefined) {
@@ -380,13 +390,29 @@ export async function openCalculationAnswer(
       if (!supplied?.location_name?.trim() || supplied.location_name.toLowerCase() === "unknown") {
         fields.push("place");
       }
+      const unavailable = fields.filter((field) => unavailableFields.has(field));
+      const needed = fields.filter((field) => !unavailableFields.has(field));
+      if (unavailable.length && !needed.length) {
+        return {
+          status: "precision_unavailable",
+          unavailable_fields: unavailable,
+          reason:
+            "The user already said these birth fields are unavailable: " +
+            unavailable.join(", ") +
+            ". Do not ask for them again or suggest returning with them later. No exact chart or timing was calculated. Briefly explain only the necessary precision limit, then answer the supported or practical part of the user's question naturally. Do not reopen birth collection or invent a clock/date.",
+        };
+      }
       return {
         status: "needs_birth_details",
-        fields,
+        fields: needed,
+        ...(unavailable.length ? { unavailable_fields: unavailable } : {}),
         reason:
           "Only these missing or invalid birth fields need clarification: " +
-          fields.join(", ") +
-          ". First inspect ordered user replies and use birth_fields for each listed field with exact user-written text and source index. Raw birth_date/birth_time/location_name arguments do not fill self fields. Source-checked fields are retained for this turn. Ask only for a genuinely absent or ambiguous field; keep the pending question. Never guess a two-digit year's century or restart the form.",
+          needed.join(", ") +
+          (unavailable.length
+            ? ". Already declared unavailable; do not request again: " + unavailable.join(", ")
+            : "") +
+          ". First inspect ordered user replies and use birth_fields for each listed field with exact user-written text and source index. If a listed time is explicitly unknown or declined, select that user statement with birth_fields.time.availability unavailable instead of asking for it. Raw birth_date/birth_time/location_name arguments do not fill self fields. Source-checked fields are retained for this turn. Ask only for a genuinely absent or ambiguous field; keep the pending question. Never guess a two-digit year's century or restart the form.",
       };
     }
     const key = JSON.stringify([subject ?? "matching", birth, proof]);

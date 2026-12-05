@@ -132,6 +132,16 @@ const birthFieldsSchema = {
           },
           ...(field === "time"
             ? {
+                availability: {
+                  type: "string",
+                  enum: ["supplied", "unavailable"],
+                  description:
+                    "Use unavailable only when this person explicitly said their birth time is unknown or declined to provide it. Select that exact user statement and its index, such as No sure answering a birth-time question. It is not a clock to assume for calculation, and must not be requested again.",
+                },
+              }
+            : {}),
+          ...(field === "time"
+            ? {
                 period_source: {
                   type: "object",
                   description:
@@ -327,7 +337,7 @@ export async function openCalculationFlow(
       role: "system",
       content:
         instruction +
-        "\nAn explicitly approximate, ranged, unknown or declined birth time stays qualified that way. Do not ask whether a stated estimate is exact, or ask for AM/PM already supplied. When a specific chart question needs unavailable precision, explain that limit briefly once for that question, then answer any supported or practical part. A short acknowledgment such as OK, Acha or Haan, or saying they will ask family, needs a short natural acknowledgment; do not repeat the exact-time request, the unavailable reading or a reminder to return with details. Never fill an unknown time or manufacture chart dates." +
+        "\nAn explicitly approximate, ranged, unknown or declined birth time stays qualified that way. For an explicitly unknown or declined time, select its user-authored statement in birth_fields.time with availability unavailable. Do not ask for it again or suggest returning with it later, including on a new question. Do not ask whether a stated estimate is exact, or ask for AM/PM already supplied. When a specific chart question needs unavailable precision, explain that limit briefly once for that question, then answer any supported or practical part. A short acknowledgment such as OK, Acha or Haan, or saying they will ask family, needs a short natural acknowledgment; do not repeat the exact-time request, the unavailable reading or a reminder to return with details. Never fill an unknown time or manufacture chart dates." +
         "\nA request for personality strengths or weaknesses does not establish a personal biography. Describe supported tendencies as possibilities, not facts about childhood behaviour, hidden fears, other people's opinions or past events that the user never supplied. Avoid harsh labels such as a hidden dangerous habit and do not invent flattering life stories. A longer requested answer still follows this evidence boundary. Express each supported tendency naturally with wording such as 'aap kabhi-kabhi ... kar sakte hain'. Once the tendency is qualified, continue to its explanation or a useful suggestion. Do not add a separate sentence saying it is not a fact, not certain, not a secret, or not a claim about childhood. Omit unsupported biography instead of speculating about it and attaching a disclaimer. Never use 'pakka nahi maana ja sakta', 'pakki ghatnaon ka daava nahi', or 'verify nahi ho paya' as filler. If an actual tool error prevents an answer, state the concrete obstacle once and the next useful step." +
         "\nAn unknown birth time or user-supplied range is not an exact clock. Never suggest its midpoint, such as 7:30 for 7–8, as a time to assume for calculation. Agreement with an assistant-proposed midpoint does not make it user-confirmed birth evidence. Acknowledge the range without asking for AM/PM already supplied. Use only calculations that support the actual available precision, or explain the specific missing precision without repeating the form.\n" +
         "\nIf the user supplied their birth day/month and four-digit year in separate replies, select the exact day and named month as birth_fields.date.text and the exact four-digit year with its own index as birth_fields.date.year_source. Use only user-authored sources for the same person, including explicit year corrections. Do not ask them to rewrite an already supplied date in another format.\n" +
@@ -519,6 +529,7 @@ export async function openCalculationFlow(
           ![
             "unavailable",
             "needs_birth_details",
+            "precision_unavailable",
             "confirmation_required",
             "retry_arguments",
           ].includes(e.result?.status),
@@ -587,6 +598,7 @@ export async function openCalculationFlow(
           ![
             "unavailable",
             "needs_birth_details",
+            "precision_unavailable",
             "confirmation_required",
             "retry_arguments",
           ].includes(e.result?.status),
@@ -597,7 +609,8 @@ export async function openCalculationFlow(
               ["needs_birth_details", "confirmation_required"].includes(e.result?.status),
             )
             ? "needs_details"
-            : review.outcome === "needs_details"
+            : review.outcome === "needs_details" &&
+                evidence.at(-1)?.result?.status !== "precision_unavailable"
               ? "needs_details"
               : "calculation_unavailable"
           : ["answered", "needs_details", "calculation_unavailable"].includes(review.outcome)
