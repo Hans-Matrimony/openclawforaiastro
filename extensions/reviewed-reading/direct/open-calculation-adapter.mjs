@@ -410,7 +410,9 @@ export async function openCalculationAnswer(
           "Only these missing or invalid birth fields need clarification: " +
           needed.join(", ") +
           (unavailable.length
-            ? ". Already declared unavailable; do not request again: " + unavailable.join(", ")
+            ? ". Already declared unavailable; do not request again: " +
+              unavailable.join(", ") +
+              ". Collecting the remaining fields does not restore this missing precision. Do not promise a partial chart or event timing after those fields are supplied"
             : "") +
           ". First inspect ordered user replies and use birth_fields for each listed field with exact user-written text and source index. If a listed time is explicitly unknown or declined, select that user statement with birth_fields.time.availability unavailable instead of asking for it. Raw birth_date/birth_time/location_name arguments do not fill self fields. Source-checked fields are retained for this turn. Ask only for a genuinely absent or ambiguous field; keep the pending question. Never guess a two-digit year's century or restart the form.",
       };

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openCalculationAnswer } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
+import { openCalculationFlow } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
 
 const env = {
   OPENROUTER_API_KEY: "test",
@@ -94,6 +95,52 @@ void test("a missing birthplace is collected without reopening an explicitly una
   assert.deepEqual(evidence[0].fields, ["place"]);
   assert.deepEqual(evidence[0].unavailable_fields, ["time"]);
   assert.equal(result.answer_outcome, "needs_details");
+  assert.match(evidence[0].reason, /does not restore this missing precision/);
+  assert.match(evidence[0].reason, /Do not promise a partial chart or event timing/);
+});
+
+void test("unknown-time and ambiguous-place follow-ups keep the calculator's capability boundary in the initial draft", async () => {
+  for (const query of ["Taim nhi pata", "Bhor, my"]) {
+    let calls = 0;
+    const history = [
+      { role: "user", text: "Meri naukri ke baare mein batao" },
+      { role: "assistant", text: "Janam ki tareekh, samay aur jagah bata dijiye" },
+      { role: "user", text: "18 October 1996" },
+      { role: "user", text: "Taim nhi pata" },
+      { role: "assistant", text: "Janam ka shehar ya gaon bata dijiye" },
+    ];
+    const reply = "Aap naukri dhoondh rahe hain ya badalne ka soch rahe hain?";
+    const result = await openCalculationFlow(
+      { query, language: "hinglish", history, birth: { date: "18 October 1996" } },
+      {
+        reviewEnabled: false,
+        execute: () => assert.fail("The draft must not fabricate a chart result"),
+        generate: async (body) => {
+          calls++;
+          assert.equal(body.review, undefined);
+          assert.equal(body.tool_choice, "auto");
+          const context = JSON.parse(body.messages[1].content);
+          assert.deepEqual(
+            context.history,
+            history.map((item, index) => ({ ...item, index })),
+          );
+          assert.equal(context.latest_message, query);
+          assert.match(
+            body.messages[0].content,
+            /Collecting a missing birthplace does not restore an unknown clock/,
+          );
+          assert.match(
+            body.messages[0].content,
+            /Do not promise a partial chart, a timing calculation or an event window/,
+          );
+          assert.match(body.messages[0].content, /if already acknowledged.*without repeating it/);
+          return { finish_reason: "stop", message: { content: reply } };
+        },
+      },
+    );
+    assert.equal(calls, 1);
+    assert.equal(result.reply, reply);
+  }
 });
 
 void test("an assistant statement cannot declare a user birth field unavailable", async () => {
