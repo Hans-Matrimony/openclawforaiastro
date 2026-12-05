@@ -399,7 +399,7 @@ export async function openCalculationAnswer(
           reason:
             "The user already said these birth fields are unavailable: " +
             unavailable.join(", ") +
-            ". Do not ask for them again or suggest returning with them later. No exact chart or timing was calculated. Briefly explain only the necessary precision limit, then answer the supported or practical part of the user's question naturally. Do not reopen birth collection or invent a clock/date.",
+            ". Do not ask for them again or suggest returning with them later. No exact chart or timing was calculated. If timing is the only question, give one short sentence about the unavailable precision and end there. Otherwise answer the supported or practical part. Omit refusal-to-guess sentences, verification language and certainty disclaimers. Do not reopen birth collection or invent a clock/date.",
         };
       }
       return {
