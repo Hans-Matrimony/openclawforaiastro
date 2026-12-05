@@ -125,6 +125,52 @@ const tool = (id, name, args) => ({
   function: { name, arguments: JSON.stringify(args) },
 });
 
+for (const [user_gender, name, gender, first_person] of [
+  ["female", "Aarav", "male", "main kar sakta hoon"],
+  ["male", "Meera", "female", "main kar sakti hoon"],
+]) {
+  void test(`calculation drafting keeps ${name}'s speaker identity separate from the user`, async () => {
+    let calls = 0;
+    const result = await openCalculationFlow(
+      { ...value, user_gender, query: "Main car kab khareed paungi?" },
+      {
+        reviewEnabled: false,
+        execute: async () => ({ status: "ok", event_timing: { selected: null } }),
+        generate: async ({ messages }) => {
+          const envelope = JSON.parse(messages[1].content);
+          assert.equal(envelope.user_context.gender, user_gender);
+          assert.deepEqual(envelope.assistant_identity, { name, gender, first_person });
+          assert.match(
+            messages[0].content,
+            /user_context.gender describes the user, not the speaker/,
+          );
+          if (++calls === 1) {
+            return {
+              finish_reason: "tool_calls",
+              message: {
+                tool_calls: [
+                  tool("car", "calculate_event_timing", {
+                    topic: "vehicle",
+                    event: "purchase",
+                    subject: "self",
+                  }),
+                ],
+              },
+            };
+          }
+          assert.equal(messages.at(-1).role, "tool");
+          return reply(
+            "Filhaal iske samay ka saaf sanket nahi dikh raha. Budget se planning shuru kar sakte hain.",
+          );
+        },
+      },
+    );
+    assert.equal(result.outcome, "answered");
+    assert.equal(result.reviewed, false);
+    assert.equal(calls, 2);
+  });
+}
+
 void test("a standalone thank-you cannot restart an unresolved reading", async () => {
   let calls = 0;
   const result = await openCalculationFlow(

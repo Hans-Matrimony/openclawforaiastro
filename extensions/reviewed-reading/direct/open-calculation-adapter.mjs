@@ -467,7 +467,7 @@ export async function openCalculationAnswer(
     if (!eventTiming.selected) {
       delete eventTiming.horizon;
       eventTiming.interpretation =
-        "No qualifying event window was calculated. This is not a negative forecast or a waiting deadline. Keep that internal result brief in the reply: one natural sentence such as 'Filhaal iske samay ka saaf sanket nahi dikh raha', then one useful supporting factor or practical next step. Do not discuss calculation verification, promise not to invent dates, repeat certainty disclaimers or turn this into a long refusal. Do not infer an adverse period or that the event cannot happen from an empty result.";
+        "No qualifying event window was calculated. This is not a negative forecast or a waiting deadline. Reply in two short sentences: acknowledge the timing once, for example 'Filhaal iske samay ka saaf sanket nahi dikh raha.' Then give one useful supporting factor or practical next step. End there. Omit any explanation of your refusal to guess or invent a date, calculation verification or certainty disclaimers. An empty result establishes no adverse period and does not mean the event cannot happen.";
     }
     return {
       event_timing: eventTiming,

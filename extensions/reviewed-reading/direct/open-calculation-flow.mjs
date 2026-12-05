@@ -276,6 +276,13 @@ export async function openCalculationFlow(
           gender: value.user_gender ?? null,
           neutral_fragment_language_hint: value.language ?? null,
         },
+        // Keep the speaker separate from the user whose chart is being read.
+        assistant_identity:
+          value.user_gender === "female"
+            ? { name: "Aarav", gender: "male", first_person: "main kar sakta hoon" }
+            : value.user_gender === "male"
+              ? { name: "Meera", gender: "female", first_person: "main kar sakti hoon" }
+              : { name: "AstroFriend", gender: "unspecified" },
         saved_context: savedContext
           .filter((item) => typeof item === "string")
           .slice(0, 20)
@@ -300,7 +307,8 @@ export async function openCalculationFlow(
         "\nWhen genuinely missing details must be requested, use the existing fillable format with one line per missing field: Name:, Date of Birth:, Time:, Place of Birth:, Gender:. Translate the labels into the conversation's language. Show only fields still needed, never a full form after partial details were supplied. Accept an ordinary sentence or separate replies just as readily as the form; do not ask the user to reformat, reconfirm an explicit AM/PM, or resend known details.\n" +
         personaInstruction(value) +
         conversationRepairInstruction +
-        automaticLanguageInstruction,
+        automaticLanguageInstruction +
+        "\nUse assistant_identity for your own first-person grammar; user_context.gender describes the user, not the speaker. Keep that distinction after calculation results too.\n",
     },
     { role: "user", content: JSON.stringify(envelope) },
   ];
