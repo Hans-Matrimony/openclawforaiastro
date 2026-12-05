@@ -118,3 +118,20 @@ Bihar namesakes, preserving the existing English village/state lookup.
 The local directional qualifier दक्षिण refers to the supplied village address;
 the coordinate remains the named VILLAGE REFERENCE, not a separately verified
 hamlet, home or individual birth address. No user-profile coordinates change.
+
+Sayal / Sayal D locality reference, retrieved 2026-12-05:
+OpenStreetMap village node 5178262658, version 2, 2026-11-24T07:49:11Z,
+supplies 23.6867445 N, 85.3230753 E and postcode 829125:
+https://api.openstreetmap.org/api/0.6/node/5178262658.json
+OpenStreetMap contributors, ODbL 1.0 as linked above. This is the mapped
+Sayal VILLAGE REFERENCE, not a mine bounding-box midpoint or a birth address.
+Government land-acquisition schedule ties Sayal D Colliery to Sayal village:
+https://forestsclearance.nic.in/DownloadPdfFile.aspx?FileName=0_0_111116121912121Complianceofthequery.pdf&FilePath=..%2Fwritereaddata%2FAddinfo%2F
+The environmental record identifies Sayal D in Ramgarh, Patratu tehsil:
+https://environmentclearance.nic.in/auth/FORM_A_PDF.aspx?cat_id=IA%2FJH%2FCMIN%2F27582%2F2015
+Ministry of Labour records also identify Syal D Colliery, PO Sayal, Ramgarh:
+https://cgit.labour.gov.in/cause-list?page=954
+Native spelling aliases retain the user-supplied locality text. Require
+Patratu, Ramgarh or 829125; bare Sayal/Jharkhand must not choose this point
+over the existing Sayal/Keredari namesake. No nearby-city substitution and
+no change to any stored customer coordinates is made.

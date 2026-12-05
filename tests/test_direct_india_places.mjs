@@ -6,6 +6,37 @@ import {
 } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
+void test("Sayal D with Patratu resolves the mapped village and preserves Keredari namesake safety", () => {
+  const point = { name: "Sayal", latitude: 23.6867445, longitude: 85.3230753, tzOffset: "+05:30" };
+  for (const query of [
+    "Sayal D Colliery Patratu Jharkhand",
+    "Syal D Colliery Ramgarh Jharkhand",
+    "Sayal 829125 Jharkhand",
+    "स्याल डी कोलवारी, पतरातू क्षेत्र, झारखंड",
+    "सयाल पतरातू रामगढ़ झारखंड",
+  ]) {
+    assert.deepEqual(geocode(query), point, query);
+  }
+  for (const query of [
+    "Sayal",
+    "Sayal Jharkhand",
+    "Sayal D Colliery Patratu Bihar",
+    "Sayal D Colliery Patratu Ranchi Jharkhand",
+    "स्याल डी कोलवारी पतरातू अज्ञात गांव",
+  ]) {
+    assert.equal(indiaPlace(query), null, query);
+  }
+  assert.equal(indiaPlace("Sayal Keredari Hazaribag Jharkhand").latitude, 23.84125);
+  const chart = get_horoscope_predictions({
+    birth_date: "18/04/1996",
+    birth_time: "11:15 AM",
+    location_name: "स्याल डी कोलवारी, पतरातू क्षेत्र, झारखंड",
+  });
+  const used = JSON.parse(chart.content[0].text).birth_chart.location_used;
+  assert.equal(used.latitude, point.latitude);
+  assert.equal(used.longitude, point.longitude);
+});
+
 void test("Bhuindhara native address uses its sourced village reference and retains namesake guards", () => {
   const point = {
     name: "Bhuindhara",
