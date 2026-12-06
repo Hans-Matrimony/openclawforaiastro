@@ -12,6 +12,7 @@ import { sourceDate, sourceTime } from "./source-engine.mjs";
 import { selfPlaceSource } from "./self-place-source.mjs";
 import { splitTimeEvidence } from "./split-time-evidence.mjs";
 import { createTools } from "./tools.mjs";
+import { userSourceText } from "./user-source-text.mjs";
 
 // Fixed categories only: never log provider bodies, drafts or birth details.
 export function openCalculationFailureStage(error) {
@@ -227,7 +228,7 @@ export async function openCalculationAnswer(
     if (["self", "other"].includes(subject) && args.birth_fields !== undefined) {
       const fields = [];
       for (const field of ["date", "time", "place"]) {
-        const selected = args.birth_fields?.[field];
+        let selected = args.birth_fields?.[field];
         let autoTimePeriod = false;
         if (selected === undefined) {
           fields.push(null);
@@ -240,12 +241,13 @@ export async function openCalculationAnswer(
             : Number.isInteger(selected?.message_index) && selected.message_index >= 0
               ? (value.history ?? []).slice(-20)[selected.message_index]
               : null;
+        const copiedText = source?.role === "user" && userSourceText(source.text, selected?.text);
         if (
           source?.role !== "user" ||
           typeof selected?.text !== "string" ||
           !selected.text.trim() ||
           /[\r\n;]/.test(selected.text) ||
-          !source.text.includes(selected.text) ||
+          !copiedText ||
           ((field !== "time" || selected.availability !== "unavailable") &&
             /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(
               source.text,
@@ -260,6 +262,7 @@ export async function openCalculationAnswer(
               " with its exact text and the index of the user message that actually contains it. Do not combine different messages into one field. This is a tool argument error, not evidence that the user omitted the detail; inspect the supplied conversation before asking them anything.",
           };
         }
+        selected = { ...selected, text: copiedText };
         // An explicit user statement can close an unavailable time without
         // supplying a clock or reopening the form. It never replaces a value.
         if (field === "time" && selected.availability === "unavailable") {
@@ -277,12 +280,13 @@ export async function openCalculationAnswer(
             const message = qualifier?.message_index === -1 || qualifier?.message_index === history.length
               ? {role:"user",text:value.query}
               : Number.isInteger(qualifier?.message_index) && qualifier.message_index >= 0 ? history[qualifier.message_index] : null;
+            const copiedQualifier = message?.role === "user" && userSourceText(message.text, qualifier?.text);
             if (message?.role !== "user" || typeof qualifier?.text !== "string" || !qualifier.text.trim()
-                || qualifier.text.length > 120 || /[\r\n;]/.test(qualifier.text) || !message.text.includes(qualifier.text)
+                || qualifier.text.length > 120 || /[\r\n;]/.test(qualifier.text) || !copiedQualifier
                 || /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(message.text)) {
               return {status:"retry_arguments",field:"place",reason:"The location qualifier is not exact user-authored evidence. Select the actual village and its explicitly supplied district/state/taluka from their original user messages. Do not substitute another city or repeat known details."};
             }
-            copiedFields.location_name += " " + qualifier.text.trim();
+            copiedFields.location_name += " " + copiedQualifier.trim();
           }
         }
         if (field === "date" && selected.year_source !== undefined) {

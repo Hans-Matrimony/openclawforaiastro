@@ -1,3 +1,5 @@
+import { spellingTownSource } from "./spelling-town-source.mjs";
+
 // Reuse explicit self address qualifiers even when the bare name resolves to
 // a different namesake. Assistant prose is context, never birth-place evidence.
 const nameKey = text => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
@@ -18,6 +20,12 @@ export function selfPlaceSource(value, savedPlace, resolve) {
   }
   const name = savedPlace.trim();
   const resolved = resolve(name);
+  if (!resolved) {
+    const town = spellingTownSource(value, savedPlace, resolve);
+    if (town) {
+      return town;
+    }
+  }
   // A genuinely qualified saved location keeps the existing profile-change
   // flow. A bare-name match must not discard user-authored region evidence.
   if (resolved && nameKey(resolved.name) !== nameKey(name)) {
