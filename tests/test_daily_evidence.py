@@ -167,6 +167,8 @@ class DailyEvidenceTests(unittest.TestCase):
             self.assertEqual(len(text.split('\n\n')),3)
             self.assertNotIn('100%',text)
             self.assertNotIn('lucky',text.lower())
+            self.assertNotIn('guaranteed outcome',text.lower())
+            self.assertNotIn('success ka vaada',text.lower())
             self.assertIn(str(evidence['transits']['Moon']['house_from_natal_moon']),text)
         for value in (False,True):
             evidence['event_prediction_available'] = value

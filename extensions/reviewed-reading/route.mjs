@@ -201,11 +201,16 @@ export function calculateReading(value, run = execFile, contractVersion = 1) {
   });
 }
 
-export function createReadingHandler(
-  calculate = calculateReading,
-  validate = validateReadingInput,
-) {
-  let active = 0;
+export function createReadingHandler(calculate = calculateReading, options = {}) {
+  // Daily and summary callers supply named options; older callers may still
+  // supply the validator directly. Keep their shared admission counter intact.
+  const {
+    validate = validateReadingInput,
+    concurrency = { active: 0 },
+    maxBody = MAX_BODY,
+    failureStatus = 422,
+    failureCode = "birth_details_unresolved",
+  } = typeof options === "function" ? { validate: options } : options;
   return async (req, res) => {
     const send = (status, body) => {
       if (res.destroyed || res.writableEnded) {
@@ -219,11 +224,11 @@ export function createReadingHandler(
       send(405, { error: "method_not_allowed" });
       return;
     }
-    if (active >= MAX_CONCURRENT) {
+    if (concurrency.active >= MAX_CONCURRENT) {
       send(503, { error: "reading_busy" });
       return;
     }
-    active += 1;
+    concurrency.active += 1;
     const timer = setTimeout(() => {
       send(408, { error: "request_timeout" });
       req.destroy();
@@ -234,7 +239,7 @@ export function createReadingHandler(
       const chunks = [];
       for await (const chunk of req) {
         size += Buffer.byteLength(chunk);
-        if (size > MAX_BODY) {
+        if (size > maxBody) {
           send(413, { error: "request_too_large" });
           return;
         }
@@ -248,7 +253,7 @@ export function createReadingHandler(
         if (contractHeader !== undefined && !["1", "2"].includes(contractHeader)) {
           throw new Error("Unsupported reading contract");
         }
-        value = validate(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+        value = validate(JSON.parse(Buffer.concat(chunks).toString("utf8")), contractVersion);
       } catch {
         send(400, { error: "invalid_reading_request" });
         return;
@@ -257,13 +262,13 @@ export function createReadingHandler(
         send(200, await calculate(value, undefined, contractVersion));
       } catch {
         // Never expose child output, birth details or filesystem information.
-        send(422, { error: "birth_details_unresolved" });
+        send(failureStatus, { error: failureCode });
       }
     } catch {
       send(400, { error: "invalid_reading_request" });
     } finally {
       clearTimeout(timer);
-      active -= 1;
+      concurrency.active -= 1;
     }
   };
 }

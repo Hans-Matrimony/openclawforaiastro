@@ -47,8 +47,8 @@ def render_daily(evidence, language):
     date = when.strftime('%d %B %Y').lstrip('0')
     marked = sum(row['kaksha_score'] for row in evidence['kakshas'].values())
     if marked == 7:
-        lead = (f'{date} ki traditional transit reading mein supportive points hain; yeh har kaam mein success ka vaada nahi hai.' if hi else
-                f'The traditional transit indicators for {date} contain supportive points, without promising success in every activity.')
+        lead = (f'{date} ke gochar mein sahayak sanket dikh rahe hain.' if hi else
+                f'The traditional transit indicators for {date} show support.')
     elif marked == 0:
         lead = (f'{date} ke transit indicators mein favorable point nahi mila; iska matlab pakka bura din nahi hai.' if hi else
                 f'The transit indicators for {date} have no favorable points; this does not establish a bad day.')
@@ -106,6 +106,5 @@ def render_daily(evidence, language):
         categories = (' aur ' if hi else ' and ').join(parts)
         period = (f'{label} ki broader period table {categories} dikhati hai; yeh ek din ka forecast nahi hai. ' if hi else
                   f'The broader {label} period table suggests {categories}; this is not a one-day forecast. ')
-    practical = (f'Practical focus: {task}. Yeh traditional guidance hai, guaranteed outcome nahi.' if hi else
-                 f'Practical focus: {task}. These are traditional indicators, without a guaranteed outcome.')
+    practical = f'Aaj ka focus: {task}.' if hi else f'Practical focus: {task}.'
     return '\n\n'.join((lead + (' ' + nuance if nuance else ''), detail, period + practical))
