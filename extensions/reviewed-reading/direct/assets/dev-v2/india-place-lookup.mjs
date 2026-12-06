@@ -66,6 +66,9 @@ const stateAliases = {
 const districtAliases = {
   "ahmadabad": ["amdabad", "amdavad", "amadavad"],
   "jalgaon": ["jalgav"],
+  // Common omitted-vowel spelling, restricted to the existing district
+  // qualifier. Never changes a village name or its reference coordinates.
+  "muzaffarnagar": ["muzaffarnagr"],
 };
 // Spoken Marathi gaav/gaon variants apply only to an already known qualifier,
 // never to a village name or to coordinates. Canonical administration:
