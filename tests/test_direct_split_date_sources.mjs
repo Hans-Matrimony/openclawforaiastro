@@ -5,6 +5,26 @@ import {sourceDate, sourceTime} from '../extensions/reviewed-reading/direct/sour
 import {matchingFormText} from '../extensions/reviewed-reading/direct/matching-text.mjs';
 
 const env={OPENROUTER_API_KEY:'test',ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED:'0'};
+
+void test('explicit chat separators and spaced AM time reach a real chart directly',async()=>{
+  for(const date of ['18:10:1998','18_10_1998']) {
+    assert.equal(sourceDate(date),'18/10/1998');
+    assert.equal(sourceTime('12 15 am'),'00:15');
+    let calls=0;
+    const answer=await openCalculationAnswer({user_id:'synthetic-format-user',query:'Please explain my chart',
+      language:'english',birth:{date,time:'12 15 am',location_name:'Jaipur Rajasthan India'}},
+      {env,fetchImpl:async(_url,options)=>{
+        const body=JSON.parse(options.body);
+        if(++calls===1) { return Response.json({choices:[{finish_reason:'tool_calls',message:{tool_calls:[{
+          id:'format',type:'function',function:{name:'mcp__VedAstro__get_horoscope_predictions',arguments:JSON.stringify({subject:'self'})},
+        }]}}]}); }
+        assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+        return Response.json({choices:[{finish_reason:'stop',message:{content:'Here is your chart reading.'}}]});
+      }});
+    assert.equal(calls,2);
+    assert.deepEqual(answer.answer_reading_tools,['get_horoscope_predictions']);
+  }
+});
 const value={user_id:'synthetic-split-date',language:'hinglish',reply_surface:'whatsapp',
   query:'Ab meri shaadi ka samay batao',history:[
     {role:'user',text:'Meri birth details: 18.9.94 rat 11baje Jaipur Rajasthan'},

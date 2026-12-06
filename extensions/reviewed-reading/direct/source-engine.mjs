@@ -7,6 +7,7 @@ export function sourceDate(value) {
     // Preserve that source format when reading older history or another person.
     .replace(/^(\d{4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})$/, "$1-$2-$3")
     .replace(/^(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{4})$/, "$1/$2/$3")
+    .replace(/^(\d{1,2})\s*([_:])\s*(\d{1,2})\s*\2\s*(\d{4})$/, "$1/$3/$4")
     .replace(/^(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{1,4})$/, "$1$2$3$2$4");
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
   const dmy = /^(\d{1,2})([/. -])(\d{1,2})\2(\d{4})$/.exec(text);
@@ -96,6 +97,7 @@ export function sourceTime(value) {
     // Normalize the daypart first so an explicit hour such as "8 morning"
     // has the same meaning as the collector's already accepted "8 AM".
     .replace(/^(\d{1,2})[ \t]*(AM|PM)$/i, "$1:00 $2")
+    .replace(/^(\d{1,2})[ \t]+(\d{2})\s*(AM|PM)$/i, "$1:$2 $3")
     .replace(/^(\d{1,2})\s*[:.,/-]\s*(\d{2})\s*(AM|PM)$/i, "$1:$2 $3");
   const match = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(AM|PM))?$/i.exec(text);
   if (!match) {

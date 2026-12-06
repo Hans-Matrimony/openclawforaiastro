@@ -154,15 +154,7 @@ for (const subject of ["self", "other"]) {
           fetchImpl: async (_, options) => {
             const body = JSON.parse(options.body);
             calls++;
-            if (omitFirstPeriod && calls === 2) {
-              assert.equal(JSON.parse(body.messages.at(-1).content).status, "retry_arguments");
-              assert.equal(
-                readings,
-                0,
-                "A bare clock must not become AM when the user already said evening",
-              );
-            }
-            if (calls === 1 || (omitFirstPeriod && calls === 2)) {
+            if (calls === 1) {
               return new Response(
                 JSON.stringify({
                   choices: [
@@ -217,6 +209,7 @@ for (const subject of ["self", "other"]) {
         },
       );
       assert.equal(readings, 1);
+      assert.equal(calls, 2, 'An explicit user daypart needs no additional model correction round');
       assert.ok(result.reply);
     });
   }

@@ -228,6 +228,7 @@ export async function openCalculationAnswer(
       const fields = [];
       for (const field of ["date", "time", "place"]) {
         const selected = args.birth_fields?.[field];
+        let autoTimePeriod = false;
         if (selected === undefined) {
           fields.push(null);
           continue;
@@ -301,10 +302,16 @@ export async function openCalculationAnswer(
         if (field === "time") {
           if (selected.period_source === undefined && /^(0?[1-9]|1[0-2])(?:[:.]([0-5]\d))?$/.test(selected.text.trim())) {
             const history = (value.history ?? []).slice(-20);
-            const separatePeriod = [...history, { role: "user", text: value.query }].findIndex((message, index) =>
-              message.role === "user" && splitTimeEvidence({ ...selected, period_source: { message_index: index, text: message.text.trim() } }, history, value.query));
-            if (separatePeriod >= 0) {
-              return { status: "retry_arguments", field: "time", reason: "A separate explicit user daypart answer is already present. Select its exact text and message_index in time.period_source instead of treating the bare clock as AM or asking the user again." };
+            const periods = [...history, { role: "user", text: value.query }].flatMap((message, index) => {
+              const combined = message.role === "user" && splitTimeEvidence({ ...selected, period_source: { message_index: index, text: message.text.trim() } }, history, value.query);
+              return combined ? [combined] : [];
+            });
+            if (new Set(periods).size === 1) {
+              // The exact user clock and a unique explicit daypart already
+              // establish the value. Do not spend another model/tool round
+              // asking it to recopy provenance the application has checked.
+              copiedFields.time = periods[0];
+              autoTimePeriod = true;
             }
           }
           if (selected.period_source !== undefined) {
@@ -326,7 +333,7 @@ export async function openCalculationAnswer(
             }
           }
         }
-        fields.push(field === "time" && selected.period_source ? copiedFields.time
+        fields.push(field === "time" && (selected.period_source || autoTimePeriod) ? copiedFields.time
           : field === "date" && selected.year_source ? copiedFields.date
           : field === "place" && selected.qualifier_sources ? copiedFields.location_name : selected.text.trim());
       }
