@@ -508,11 +508,11 @@ export async function openCalculationAnswer(
       event_timing: eventTiming,
       subject,
       calculation_scope: args.topic,
-      requested_event: args.event,
+      requested_event: args.topic === "relationship" ? "general_relationship_opportunities" : args.event,
       interpretation:
         "These are astrological estimates for the calculated topic. Express uncertainty naturally in the outlook, without a separate stock disclaimer. No qualifying window does not mean the event cannot happen." +
         (args.topic === "relationship"
-          ? " A general relationship period does not establish a specific person's decision to return or unblock."
+          ? " These dates describe general relationship opportunities for the selected person. Label that scope in the opening sentence, not a named person's return, reply, unblocking or renewed contact date. Do not write 'dobara baat hone ke liye' before this window. Address the particular person's communication through the known conversation and mutual choices, without making the user wait for this general window or adding a 'pakki tareekh' / guarantee disclaimer."
           : ""),
     };
   };
