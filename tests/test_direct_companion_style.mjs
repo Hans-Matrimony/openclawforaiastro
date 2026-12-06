@@ -92,7 +92,7 @@ test("direct AI-human questions remain honest instead of being filtered", () => 
   }
   assert.match(
     selfIntroduction({ ...value, query: "Who are you?", language: "english" }),
-    /Meera.*astrology companion/,
+    /Meera.*astrologer and friend/,
   );
   assert.equal(
     naturalCompanionReply("I am an AI companion.", {

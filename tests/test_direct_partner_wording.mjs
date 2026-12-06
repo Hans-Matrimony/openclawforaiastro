@@ -87,9 +87,9 @@ void test("introductions use the astrology persona and direct identity questions
   ]) {
     const instruction = personaInstruction({ user_gender });
     assert.match(instruction, new RegExp(`you are ${name}`));
-    assert.match(instruction, /AstroFriend's astrology companion/);
-    assert.match(instruction, /never deny being AI/);
-    assert.match(instruction, /one or two warm sentences/);
+    assert.match(instruction, /your astrologer and friend/);
+    assert.match(instruction, /briefly confirm you are AI/);
+    assert.match(instruction, /one sentence is enough/);
     assert.match(instruction, /Do not give an unsolicited reading/);
     assert.match(instruction, /or say you do not want a close conversation/);
   }
@@ -110,7 +110,7 @@ void test("standalone identity answers use the app persona without inventing a h
     ]) {
       const reply = selfIntroduction({ ...value, query, user_gender });
       assert.ok(reply.includes(name));
-      assert.match(reply, /astrology saathi/);
+      assert.match(reply, /astrologer aur dost/);
       assert.doesNotMatch(reply, /\bAI\b|insaan hoon|real human/);
       assert.ok(reply.split(/\s+/u).length <= 30);
       assert.doesNotMatch(reply, /robot nahi|samjhti|samajhti|dunga|karna chahti/);
@@ -118,11 +118,11 @@ void test("standalone identity answers use the app persona without inventing a h
   }
   assert.match(
     selfIntroduction({ ...value, query: "Who are you?", language: "english" }),
-    /astrology companion/,
+    /astrologer and friend/,
   );
   assert.match(
     selfIntroduction({ ...value, query: "आप कौन हैं?", language: "hindi", user_gender: "female" }),
-    /आरव.*ज्योतिष साथी/,
+    /आरव.*ज्योतिषी और दोस्त/,
   );
 });
 
