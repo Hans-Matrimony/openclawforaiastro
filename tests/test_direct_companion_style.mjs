@@ -59,6 +59,25 @@ test("normal warm replies, questions and opted-out preferences remain unchanged"
   );
 });
 
+test("direct AI identity answers stay brief and name the correct persona", () => {
+  for (const [user_gender, language, expected] of [
+    ["male", "hinglish", "Haan, main Meera hoon, AstroFriend ki AI dost."],
+    ["female", "hinglish", "Haan, main Aarav hoon, AstroFriend ka AI dost."],
+    ["male", "english", "Yes, I'm Meera, AstroFriend's AI companion."],
+    ["female", "hindi", "हाँ, मैं आरव हूँ, AstroFriend का AI साथी।"],
+  ]) {
+    assert.equal(
+      naturalCompanionReply("I am a real human.", {
+        ...value,
+        query: "Tum AI ho?",
+        user_gender,
+        language,
+      }),
+      expected,
+    );
+  }
+});
+
 test("direct AI-human questions remain honest instead of being filtered", () => {
   for (const query of [
     "Are you a real human or AI?",
@@ -73,7 +92,7 @@ test("direct AI-human questions remain honest instead of being filtered", () => 
   }
   assert.match(
     selfIntroduction({ ...value, query: "Who are you?", language: "english" }),
-    /Meera.*AI companion/,
+    /Meera.*astrology companion/,
   );
   assert.equal(
     naturalCompanionReply("I am an AI companion.", {

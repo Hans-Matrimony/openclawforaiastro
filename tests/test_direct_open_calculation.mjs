@@ -5,6 +5,45 @@ import {
   contradictedScriptComplaint,
   removeRedundantTimingDisclaimer,
 } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
+import { selfIntroduction } from "../extensions/reviewed-reading/direct/persona.mjs";
+
+void test("standalone introductions reuse app persona facts without a generated identity aside", async () => {
+  for (const [user_gender, language, query] of [
+    ["male", "hinglish", "Tum kaun ho?"],
+    ["female", "english", "Introduce yourself."],
+    ["female", "hindi", "आप कौन हैं?"],
+  ]) {
+    const value = { user_gender, language, query, history: [] };
+    const result = await openCalculationFlow(value, {
+      generate: () => assert.fail("Known app facts need no generation"),
+      execute: () => assert.fail("Introductions need no chart"),
+    });
+    assert.equal(result.reply, selfIntroduction(value));
+    assert.doesNotMatch(result.reply, /\bAI\b|real human|insaan hoon/);
+    assert.equal(result.modelCalls, 0);
+    assert.deepEqual(result.tools, []);
+  }
+});
+
+void test("the introduction shortcut does not hide direct AI identity questions", async () => {
+  let calls = 0;
+  const result = await openCalculationFlow(
+    { user_gender: "male", language: "hinglish", query: "Tum AI ho?", history: [] },
+    {
+      reviewEnabled: false,
+      execute: () => assert.fail("Identity needs no chart"),
+      generate: async () => {
+        calls++;
+        return {
+          finish_reason: "stop",
+          message: { content: "Haan, main Meera hoon, AstroFriend ki AI dost." },
+        };
+      },
+    },
+  );
+  assert.equal(calls, 1);
+  assert.match(result.reply, /AI dost/);
+});
 
 void test("a false Devanagari complaint cannot reject a Latin reply", async () => {
   const complaint =

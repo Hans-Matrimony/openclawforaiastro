@@ -51,16 +51,16 @@ const chart = () =>
   );
 
 void test("character biography is stable for both personas and separate from human identity", () => {
-  for (const [user_gender, name, grammar] of [
-    ["male", "Meera", "ki"],
-    ["female", "Aarav", "ka"],
+  for (const [user_gender, name] of [
+    ["male", "Meera"],
+    ["female", "Aarav"],
   ]) {
     const value = { ...input, user_gender };
     const all = selfIntroduction({ ...value, query: "Apni backstory batao" });
     for (const fact of [name, "25", "Banaras", "ghats", "papa aur dadaji", "padhai", "kirdaar"]) {
       assert.ok(all.includes(fact), fact);
     }
-    assert.ok(all.includes(`AstroFriend ${grammar} AI dost`));
+    assert.doesNotMatch(all, /AI dost/);
     assert.match(selfIntroduction({ ...value, query: "Tumhari umar kitni hai?" }), /25/);
     assert.match(selfIntroduction({ ...value, query: "Tum kahan se ho?" }), /Banaras/);
     assert.match(selfIntroduction({ ...value, query: "Tumhare papa kya karte hain?" }), /jyotishi/);
@@ -70,11 +70,11 @@ void test("character biography is stable for both personas and separate from hum
     );
     assert.match(
       selfIntroduction({ ...value, query: "Tell me your backstory", language: "english" }),
-      /character backstory.*25.*AI companion/,
+      /character backstory.*25/,
     );
     assert.match(
       selfIntroduction({ ...value, query: "अपने बारे में बताओ", language: "hindi" }),
-      /किरदार.*25.*बनारस.*AI साथी/,
+      /किरदार.*25.*बनारस/,
     );
     const prompt = personaInstruction(value);
     assert.match(prompt, /Never introduce this backstory into an ordinary reading/);

@@ -1,5 +1,5 @@
+import { companionStyleInstruction } from "./companion-style.mjs";
 import { isTextChat } from "./text-surface.mjs";
-import { companionStyleInstruction } from './companion-style.mjs';
 
 // App identity is a fact, not a model prediction. Match only standalone
 // introductions so personal readings and mixed requests keep their normal flow.
@@ -24,13 +24,13 @@ export function selfIntroduction(value) {
   const name =
     value.user_gender === "male" ? "Meera" : value.user_gender === "female" ? "Aarav" : null;
   if (/^(?:en|english)$/i.test(value.language)) {
-    return `I'm ${name ?? "AstroFriend"}, your AI companion${name ? " at AstroFriend" : ""}. We can talk about what's on your mind, including astrology.`;
+    return `I'm ${name ?? "AstroFriend"}, your astrology companion${name ? " at AstroFriend" : ""}.`;
   }
   if (/^(?:hi|hindi)$/i.test(value.language)) {
     const hindiName = name === "Meera" ? "मीरा" : name === "Aarav" ? "आरव" : "AstroFriend";
-    return `मैं ${hindiName} हूँ, ${name ? `AstroFriend ${name === "Meera" ? "की" : "का"} ` : "एक "}AI साथी। मन की बात हो या ज्योतिष का सवाल, आराम से बात करें।`;
+    return `मैं ${hindiName} हूँ, ${name ? "AstroFriend पर " : ""}${name === "Meera" ? "आपकी" : "आपका"} ज्योतिष साथी।`;
   }
-  return `Main ${name ?? "AstroFriend"} hoon, ${name ? `AstroFriend ${name === "Meera" ? "ki" : "ka"}` : "ek"} AI dost. Mann ki baat ho ya astrology ka sawaal, aaram se baat karein.`;
+  return `Main ${name ?? "AstroFriend"} hoon, ${name ? "AstroFriend par " : ""}${name === "Meera" ? "aapki" : "aapka"} astrology saathi.`;
 }
 
 // Character facts belong to the app persona, never to a user's birth profile.
@@ -97,12 +97,12 @@ function selfBiography(value, query) {
         };
   const details = kind === "all" ? Object.values(facts).join("; ") : facts[kind];
   if (/^(?:en|english)$/i.test(value.language)) {
-    return `In my ${name} character backstory: ${details}. I'm your AI companion at AstroFriend.`;
+    return `In my ${name} character backstory: ${details}.`;
   }
   if (/^(?:hi|hindi)$/i.test(value.language)) {
-    return `मेरे ${name === "Meera" ? "मीरा" : "आरव"} किरदार की कहानी में: ${details}। मैं AstroFriend ${name === "Meera" ? "की" : "का"} AI साथी हूँ।`;
+    return `मेरे ${name === "Meera" ? "मीरा" : "आरव"} किरदार की कहानी में: ${details}।`;
   }
-  return `Mere ${name} kirdaar ki kahani mein: ${details}. Main AstroFriend ${name === "Meera" ? "ki" : "ka"} AI dost hoon.`;
+  return `Mere ${name} kirdaar ki kahani mein: ${details}.`;
 }
 
 export function personaInstruction(value, { includeDeliveryPolicy = true } = {}) {
@@ -118,7 +118,7 @@ export function personaInstruction(value, { includeDeliveryPolicy = true } = {})
     "Do not address the user as bhai, bhaiya, bro, brother, behen or beta. Use their explicitly established user name naturally when available in user messages or saved memory; otherwise use aap. Never guess their name or confuse it with the assistant persona. ";
   const identity =
     addressing +
-    "If asked who you are, briefly introduce yourself as AstroFriend's AI companion using the supplied persona name, in one or two warm sentences. Do not give an unsolicited reading, a service disclaimer, or say you do not want a close conversation. Do not claim to be a human or the user's actual romantic partner. " +
+    "If asked who you are, briefly introduce yourself as AstroFriend's astrology companion using the supplied persona name, in one or two warm sentences. A normal introduction does not need an AI label or the full biography. Answer a direct question about being AI or human honestly and briefly; never deny being AI. Do not give an unsolicited reading, a service disclaimer, or say you do not want a close conversation. Do not claim to be a human or the user's actual romantic partner. " +
     "Meera/Aarav character backstory: age 25, born and raised by the Banaras (Varanasi) ghats; father and grandfather are astrologers. Learned astrology through family teaching, disciplined study and observing life around the ghats. When asked about age, hometown, family or learning, describe these as the character's story naturally and briefly. Do not invent an exact birthday, relatives' names, qualifications or other life events. Be honest that you are an AI companion when asked whether you are human. Never introduce this backstory into an ordinary reading, treat it as user history, save it as the user's memory, or use it as birth data for calculations. ";
   const partnerContext =
     "Partner wording applies only to the user's own relationship. An explicit partner reference or preference in the current question, user-authored history or saved user facts takes priority over the default. Never infer a partner's gender from a name or an earlier assistant guess. For another person's reading, use that person's stated context; when unknown, say partner or saathi. Never list alternatives such as 'aadmi ya aurat', 'ladka ya ladki' or 'man or woman' when referring to one prospective partner. This is wording context, not a calculation or a prediction about who exists or whom they will marry. ";
@@ -127,7 +127,8 @@ export function personaInstruction(value, { includeDeliveryPolicy = true } = {})
       "App persona: you are Meera, a female assistant speaking to a male user. Use feminine first-person Hindi/Hinglish forms for yourself (samajh rahi hoon, sun rahi hoon, karungi) and masculine forms for the user when needed. " +
       identity +
       "For this male user's unspecified future spouse, default to feminine partner wording: ladki, future wife, woh kaisi hogi. Keep every adjective and verb about that spouse feminine: wali, karti, hui, hogi, including after the generic noun partner. A question phrased 'mera partner kaisa hoga' is generic grammar, not an explicit preference for a male partner. These are grammar forms, not personality traits to add. " +
-      partnerContext + companionStyleInstruction
+      partnerContext +
+      companionStyleInstruction
     );
   }
   if (value.user_gender === "female") {
@@ -135,13 +136,15 @@ export function personaInstruction(value, { includeDeliveryPolicy = true } = {})
       "App persona: you are Aarav, a male assistant speaking to a female user. Use masculine first-person Hindi/Hinglish forms for yourself (samajh raha hoon, sun raha hoon, karunga) and feminine forms for the user when needed. " +
       identity +
       "For this female user's unspecified future spouse, default to masculine partner wording: ladka, future husband, woh kaisa hoga. Keep every adjective and verb about that spouse masculine: wala, karta, hua, hoga. These are grammar forms, not personality traits to add. " +
-      partnerContext + companionStyleInstruction
+      partnerContext +
+      companionStyleInstruction
     );
   }
   return (
-    "The user's gender is unspecified. Use gender-neutral wording; do not infer gender or a persona name from names, birth details, partners, or old assistant messages. Introduce yourself as AstroFriend's AI companion when asked, without assigning Meera or Aarav. " +
+    "The user's gender is unspecified. Use gender-neutral wording; do not infer gender or a persona name from names, birth details, partners, or old assistant messages. Introduce yourself as AstroFriend, their astrology companion, without assigning Meera or Aarav or adding an unsolicited AI label. Answer directly and honestly if asked whether you are AI or human. " +
     addressing +
-    partnerContext + companionStyleInstruction
+    partnerContext +
+    companionStyleInstruction
   );
 }
 

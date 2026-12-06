@@ -1,6 +1,6 @@
 import { isGenericAdEntry } from "./ad-entry.mjs";
 import { conversationRepairInstruction } from "./companion-style.mjs";
-import { personaInstruction } from "./persona.mjs";
+import { personaInstruction, selfIntroduction } from "./persona.mjs";
 import { automaticLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
 
@@ -295,6 +295,21 @@ export async function openCalculationFlow(
     redact = (text) => text,
   } = {},
 ) {
+  // Reuse the established app introduction instead of generating app facts.
+  // Mixed reading requests and direct AI questions do not match this helper.
+  const introduction = /^(?:en|english|hi|hindi|hinglish)$/i.test(value.language ?? "")
+    ? selfIntroduction(value)
+    : null;
+  if (introduction !== null) {
+    return {
+      reply: introduction,
+      modelCalls: 0,
+      evidence: [],
+      outcome: "answered",
+      tools: [],
+      reviewed: false,
+    };
+  }
   const envelope = JSON.parse(
     redact(
       JSON.stringify({
@@ -348,7 +363,7 @@ export async function openCalculationFlow(
         "\nIf profile.ownership_conflict is present, the stored profile is named for another person, not the user who explicitly identified themselves. Its birth fields have been withheld. Use only the user's own source-backed fields from history, keeping the partner separate. If those fields are absent, explain the ownership mismatch briefly and ask only for the user's genuinely missing fields. Do not call it a calculation outage, repeat an already answered identity question, or infer the user's gender from the conflicting profile.\n" +
         "\nIf a stored self birth field is invalid but the same user already supplied its complete correction in user-authored history, use birth_fields for ONLY that field, copying the exact source substring and index. Never infer a two-digit year's century. All three birth_fields are required for another person. An invalid self field does not make the other saved fields missing. Never mix people or change a valid self profile from a relative's details.\n" +
         "\nA saved partial self-profile plus a new birth-detail message continues intake even without a reading question. Acknowledge the saved fields briefly and request the remaining fields in the same reply; do not stop at a receipt. Check profile.birth and user_context.name/gender for all five intake fields, including Gender when it is unknown. An unknown or declined time is already resolved as unavailable, not a field to request again. When genuinely missing details must be requested, use the existing fillable format with one line per missing field: Name:, Date of Birth:, Time:, Place of Birth:, Gender:. Translate the labels into the conversation's language. Show only fields still needed, never a full form after partial details were supplied. End the reply immediately after the missing-field question or form. Do not append a reading/calculation promise or a 'so I can continue the reading' explanation. Accept an ordinary sentence or separate replies just as readily as the form; do not ask the user to reformat, reconfirm an explicit AM/PM, or resend known details.\n" +
-        "\nAfter a payment invitation, a simple acknowledgment or thanks such as 'Ok', 'Ok Thanks', or 'No thanks' acknowledges that message; it does not ask you to resume the earlier reading. Reply briefly and naturally without a calculation, a birth-detail request, another payment invitation, or repeating an old prediction. Only a new or explicit request for a reading calls for its relevant calculation. A real payment question should be answered as a payment question.\n" +
+        "\nA simple acknowledgment or thanks such as 'Ok', 'Ok Thanks', or 'No thanks' acknowledges the preceding answer; it does not request more advice or resume an earlier reading. Reply briefly in the latest meaningful user's language: after an English exchange, 'Ok' stays English, not 'Theek hai' because of the user's name. Do not repeat already-given warnings, privacy advice, predictions, payment invitations or birth-detail requests. Do not add a calculation or close the conversation unless the user is leaving. Only a new or explicit reading request calls for its relevant calculation. Answer a real payment question as a payment question.\n" +
         personaInstruction(value) +
         conversationRepairInstruction +
         automaticLanguageInstruction +
