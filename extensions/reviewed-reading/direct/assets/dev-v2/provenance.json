@@ -77,8 +77,8 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "667f256fe1ca57cbe9b5747971456accd09b23c8debb417b8510ddb077693844",
-      "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used."
+      "sha256": "6b7a3f0a31440477a8f9569d91817d6231f5a50f8ae8faeeddf1e54754a358e6",
+      "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used. Official Hindi Baloda Bazar aliases from https://balodabazar.gov.in/ reuse the existing locality point and retain state/district checks."
     },
     {
       "path": "india-places.json",

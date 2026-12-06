@@ -20,6 +20,16 @@ for (const row of [...places.filter(row => !correctedIds.has(row[0])), ...admini
   }
 }
 
+// Official bilingual town name: https://balodabazar.gov.in/ and
+// https://balodabazar.gov.in/en/about-district/. Reuse the existing reference
+// point and qualifier checks; a district mention never selects a nearby village.
+for (const alias of ['बलौदाबाजार', 'बलौदा बाजार', 'बलौदा बाज़ार']) {
+  const rows = index.get(normalize('Baloda Bazar'));
+  if (rows) {
+    index.set(normalize(alias), rows);
+  }
+}
+
 const stateAliases = {
   "uttar pradesh": ["up"], "madhya pradesh": ["mp"], "west bengal": ["wb"],
   "bihar": ["br"], "chhattisgarh": ["cg"], "maharashtra": ["mh"],

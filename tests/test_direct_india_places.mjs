@@ -6,6 +6,18 @@ import {
 } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
+void test('official native Baloda Bazar aliases reuse its existing point and retain state checks', () => {
+  const expected=indiaPlace('Baloda Bazar Chhattisgarh');
+  assert.ok(expected);
+  for(const place of ['बलौदाबाजार छत्तीसगढ़','बलौदा बाजार छत्तीसगढ़','बलौदा बाज़ार छत्तीसगढ़']) {
+    assert.deepEqual(indiaPlace(place),expected);
+    const chart=get_horoscope_predictions({birth_date:'18/10/1998',birth_time:'03:30 AM',location_name:place});
+    assert.equal(JSON.parse(chart.content[0].text).birth_chart.location_used.latitude,expected.latitude);
+  }
+  assert.equal(indiaPlace('बलौदा बाजार Bihar'),null);
+  assert.equal(indiaPlace('Unknown Village बलौदा बाजार छत्तीसगढ़'),undefined);
+});
+
 void test("Sayal D with Patratu resolves the mapped village and preserves Keredari namesake safety", () => {
   const point = { name: "Sayal", latitude: 23.6867445, longitude: 85.3230753, tzOffset: "+05:30" };
   for (const query of [
