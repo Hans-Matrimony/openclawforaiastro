@@ -456,6 +456,14 @@ export async function openCalculationAnswer(
       if (!factors) {
         throw Error("Missing calculated chart");
       }
+      // A bindu-score label is not an overall career or financial forecast.
+      // Retain the calculated values without passing that interpretation to the writer.
+      factors.house_strengths = Object.fromEntries(
+        Object.entries(factors.house_strengths).map(([house, strength]) => [
+          house,
+          { sign: strength.sign, bindus: strength.bindus },
+        ]),
+      );
       // Source instructions belonged to the old multi-stage writer and suppress
       // companion follow-ups. Only calculated data belongs in this tool result.
       const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
@@ -472,6 +480,16 @@ export async function openCalculationAnswer(
       return {
         subject,
         chart_factors: factors,
+        traditional_interpretation: {
+          scope: "Rule-based traditional associations, not verified personal abilities, outcomes or event dates. Consider supporting and opposing factors together.",
+          areas: (Array.isArray(row.verdict_signals) ? row.verdict_signals : []).map(
+            ({ area, positive, negative }) => ({
+              area,
+              supporting: Array.isArray(positive) ? positive : [],
+              opposing: Array.isArray(negative) ? negative : [],
+            }),
+          ),
+        },
         ashtakavarga: row.ashtakavarga,
         sade_sati: row.sade_sati,
         period_scope: args.include_dasha_schedule === true

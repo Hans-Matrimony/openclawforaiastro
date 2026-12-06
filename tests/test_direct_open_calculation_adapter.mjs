@@ -67,6 +67,42 @@ const selected = (subject, extra = {}) => ({
 });
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
 
+void test("writer receives calculated house scores without standalone outcome labels", async () => {
+  let calls = 0;
+  let source;
+  await openCalculationAnswer(value, {
+    env: { ...env, ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" },
+    makeTools: options => createTools({ ...options, reading: async (name, args) => {
+      const result = await sourceReading(name, args, null, { rawSource: true });
+      source = JSON.parse(result.content[0].text);
+      return result;
+    } }),
+    fetchImpl: async (_url, options) => {
+      if (++calls === 1) {
+        return response(selected("self"));
+      }
+      const packet = JSON.parse(JSON.parse(options.body).messages.at(-1).content);
+      const original = source.birth_chart.ashtakavarga_house_bindus;
+      assert.equal(Object.keys(packet.chart_factors.house_strengths).length, 12);
+      for (const [house, strength] of Object.entries(original)) {
+        assert.deepEqual(packet.chart_factors.house_strengths[house], {
+          sign: strength.sign, bindus: strength.bindus,
+        });
+        assert.equal(typeof strength.verdict, "string");
+      }
+      assert.deepEqual(packet.chart_factors.planets, source.birth_chart.planets);
+      assert.deepEqual(packet.traditional_interpretation.areas, source.verdict_signals.map(
+        ({ area, positive, negative }) => ({ area, supporting: positive, opposing: negative }),
+      ));
+      assert.match(packet.traditional_interpretation.scope, /not verified personal abilities/);
+      assert.equal(Object.hasOwn(packet, "instruction"), false);
+      assert.equal(Object.hasOwn(packet.traditional_interpretation.areas[0], "trend"), false);
+      return response(choice("Here is the calculated chart."));
+    },
+  });
+  assert.equal(calls, 2);
+});
+
 void test("failure diagnostics expose only fixed categories, never source text", () => {
   assert.equal(
     openCalculationFailureStage(Error("Open calculation factual review failed")),
