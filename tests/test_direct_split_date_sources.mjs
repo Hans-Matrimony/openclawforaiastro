@@ -25,6 +25,25 @@ void test('explicit chat separators and spaced AM time reach a real chart direct
     assert.deepEqual(answer.answer_reading_tools,['get_horoscope_predictions']);
   }
 });
+
+void test('relative field evidence preserves the same explicit date and clock formats through the final handoff',async()=>{
+  for(const date of ['18:10:1998','18_10_1998']) {
+    let calls=0;
+    const answer=await openCalculationAnswer({user_id:'synthetic-relative-format',query:'12 15 am',language:'hinglish',
+      history:[{role:'user',text:'My husband'},{role:'user',text:date},{role:'user',text:'Mohammadabad Ghazipur Uttar Pradesh'}]},
+      {env,fetchImpl:async(_url,options)=>{
+        const body=JSON.parse(options.body);
+        if(++calls===1) { return Response.json({choices:[{finish_reason:'tool_calls',message:{tool_calls:[{
+          id:'relative-format',type:'function',function:{name:'mcp__VedAstro__get_horoscope_predictions',arguments:JSON.stringify({subject:'other',birth_fields:{
+            date:{message_index:1,text:date},time:{message_index:-1,text:'12 15 am'},place:{message_index:2,text:'Mohammadabad Ghazipur Uttar Pradesh'},
+          }})},
+        }]}}]}); }
+        assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+        return Response.json({choices:[{finish_reason:'stop',message:{content:'Unke kaam ke baare mein yeh sanket hain.'}}]});
+      }});
+    assert.equal(calls,2);assert.deepEqual(answer.answer_reading_tools,['get_horoscope_predictions']);
+  }
+});
 const value={user_id:'synthetic-split-date',language:'hinglish',reply_surface:'whatsapp',
   query:'Ab meri shaadi ka samay batao',history:[
     {role:'user',text:'Meri birth details: 18.9.94 rat 11baje Jaipur Rajasthan'},
