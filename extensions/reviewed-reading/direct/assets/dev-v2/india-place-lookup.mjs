@@ -29,6 +29,15 @@ for (const alias of ['बलौदाबाजार', 'बलौदा बा�
     index.set(normalize(alias), rows);
   }
 }
+// The district administration uses Mohammadabad; the existing source record
+// spells the same Ghazipur town Muhammadabad. Preserve other namesakes.
+// https://ghazipur.nic.in/contact-directory/
+const ghazipurTown = (index.get(normalize('Muhammadabad')) ?? [])
+  .filter(row => normalize(row[5]) === 'ghazipur');
+if (ghazipurTown.length) {
+  const key = normalize('Mohammadabad');
+  index.set(key, [...new Set([...(index.get(key) ?? []), ...ghazipurTown])]);
+}
 
 const stateAliases = {
   "uttar pradesh": ["up"], "madhya pradesh": ["mp"], "west bengal": ["wb"],
@@ -72,7 +81,8 @@ function qualifiersMatch(text, row) {
 // Exact name/alias lookup only. Never choose a nearby city or the largest
 // population when the supplied state/district still leaves multiple places.
 export function indiaPlace(value) {
-  const text = normalize(value), words = text.split(" ");
+  const labelledVillage = /^village\s+/.test(normalize(value));
+  const text = normalize(value).replace(/^village\s+/, ''), words = text.split(" ");
   let knownName = false;
   for (let end = words.length; end > 0; end--) {
     const rows = index.get(words.slice(0, end).join(" "));
@@ -96,7 +106,7 @@ export function indiaPlace(value) {
   }
   // Existing resolved cities and existing ambiguities always win. Only an
   // unmatched place reaches the expanded source; never rank by population.
-  if (text.length > 200 || words.length > 24) return knownName ? null : undefined;
+  if (text.length > 200 || words.length > 24) return knownName || labelledVillage ? null : undefined;
   for (let end = words.length; end > 0; end--) {
     const alias = words.slice(0, end).join(" ");
     const rows = settlementRows(alias);
@@ -107,5 +117,5 @@ export function indiaPlace(value) {
     const row = matches[0];
     return { name: row[1], latitude: row[2], longitude: row[3], tzOffset: "+05:30" };
   }
-  return knownName ? null : undefined;
+  return knownName || labelledVillage ? null : undefined;
 }

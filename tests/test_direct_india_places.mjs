@@ -18,6 +18,16 @@ void test('official native Baloda Bazar aliases reuse its existing point and ret
   assert.equal(indiaPlace('Unknown Village बलौदा बाजार छत्तीसगढ़'),undefined);
 });
 
+void test('a village label and official Mohammadabad spelling retain exact locality lookup', () => {
+  assert.deepEqual(geocode('Village Mangial Pathankot Punjab'),geocode('Mangial Pathankot Punjab'));
+  assert.ok(geocode('Village Mangial Pathankot Punjab'));
+  assert.deepEqual(geocode('Mohammadabad Ghazipur Uttar Pradesh'),geocode('Muhammadabad Ghazipur Uttar Pradesh'));
+  assert.ok(geocode('Mohammadabad Ghazipur Uttar Pradesh'));
+  assert.equal(geocode('Village Unknown Fictional Settlement Pathankot Punjab'),null);
+  assert.equal(geocode('Village Mangial Bihar'),null);
+  assert.equal(indiaPlace('Mohammadabad Ghazipur Bihar'),null);
+});
+
 void test("Sayal D with Patratu resolves the mapped village and preserves Keredari namesake safety", () => {
   const point = { name: "Sayal", latitude: 23.6867445, longitude: 85.3230753, tzOffset: "+05:30" };
   for (const query of [
