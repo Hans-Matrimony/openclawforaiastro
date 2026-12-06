@@ -39,6 +39,24 @@ if (ghazipurTown.length) {
   index.set(key, [...new Set([...(index.get(key) ?? []), ...ghazipurTown])]);
 }
 
+// Official bilingual city name: https://jalna.gov.in/ and
+// https://jalna.gov.in/en/about-district/administrative-setup/.
+// Reuse the existing point; do not infer a different town from its district.
+const jalnaCity = (index.get(normalize('Jalna')) ?? [])
+  .filter(row => normalize(row[4]) === 'maharashtra' && normalize(row[5]) === 'jalna');
+if (jalnaCity.length) {
+  const key = normalize('जालना');
+  index.set(key, [...new Set([...(index.get(key) ?? []), ...jalnaCity])]);
+}
+
+const cityLabels = new Set(['city', 'सिटी', 'शहर'].map(normalize));
+function cityQualifier(text) {
+  const words = text.split(' ');
+  // Only a label immediately after a known full place alias is redundant.
+  // Unknown neighbourhoods and contradictory regions still have to match.
+  return cityLabels.has(words[0]) ? words.slice(1).join(' ') : text;
+}
+
 const stateAliases = {
   "uttar pradesh": ["up"], "madhya pradesh": ["mp"], "west bengal": ["wb"],
   "bihar": ["br"], "chhattisgarh": ["cg"], "maharashtra": ["mh"],
@@ -82,13 +100,21 @@ function qualifiersMatch(text, row) {
 // population when the supplied state/district still leaves multiple places.
 export function indiaPlace(value) {
   const labelledVillage = /^village\s+/.test(normalize(value));
-  const text = normalize(value).replace(/^village\s+/, ''), words = text.split(" ");
+  const supplied = String(value ?? '').trim();
+  // Retain literal full names first. Closed conversational wrappers do not
+  // change the place ("In Jalna city", "सिटी जालना जी"). Never extract a
+  // familiar city from arbitrary address prose or discard its qualifiers.
+  const unwrapped = index.has(normalize(supplied)) ? supplied : supplied
+    .replace(/^(?:in|city|सिटी|शहर)\s+/iu, '')
+    .replace(/\s+(?:ji|जी)$/iu, '');
+  const text = normalize(unwrapped).replace(/^village\s+/, ''), words = text.split(" ");
   let knownName = false;
   for (let end = words.length; end > 0; end--) {
     const rows = index.get(words.slice(0, end).join(" "));
     if (!rows) continue;
     knownName = true;
-    const matching = rows.filter(row => qualifiersMatch(words.slice(end).join(" "), row));
+    const qualifier = cityQualifier(words.slice(end).join(" "));
+    const matching = rows.filter(row => qualifiersMatch(qualifier, row));
     const canonical = matching.filter(row => normalize(row[1]) === words.slice(0, end).join(" "));
     const matches = canonical.length ? canonical : matching;
     if (matches.length > 1) return null;
@@ -97,7 +123,7 @@ export function indiaPlace(value) {
       // state/district already match. Do not silently select a different
       // expanded-source village while that qualifier remains unresolved.
       const pendingQualifier = rows.some(row => row[8]?.length &&
-        qualifiersMatch(words.slice(end).join(" "), row.slice(0, 8)));
+        qualifiersMatch(qualifier, row.slice(0, 8)));
       if (pendingQualifier) return null;
       continue;
     }
@@ -111,7 +137,7 @@ export function indiaPlace(value) {
     const alias = words.slice(0, end).join(" ");
     const rows = settlementRows(alias);
     if (rows.length) knownName = true;
-    const matches = rows.filter(row => qualifiersMatch(words.slice(end).join(" "), row));
+    const matches = rows.filter(row => qualifiersMatch(cityQualifier(words.slice(end).join(" ")), row));
     if (matches.length > 1) return null;
     if (!matches.length) continue;
     const row = matches[0];

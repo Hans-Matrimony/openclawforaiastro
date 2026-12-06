@@ -77,8 +77,8 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "7130d3a451ea134ec87ce33967f3865641f7c316ec789455a513df61eee71d52",
-      "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used. Official Hindi Baloda Bazar aliases from https://balodabazar.gov.in/ and the Mohammadabad spelling from https://ghazipur.nic.in/contact-directory/ reuse existing locality points and retain state/district checks. A leading Village label is removed only for exact lookup; an unresolved labelled village cannot fall back to its district city."
+      "sha256": "a49c18866f1c96d83fab9378d08b50690474223199cf4293447d26ed29720e4e",
+      "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used. Official Hindi Baloda Bazar aliases from https://balodabazar.gov.in/ and the Mohammadabad spelling from https://ghazipur.nic.in/contact-directory/ reuse existing locality points and retain state/district checks. A leading Village label is removed only for exact lookup; an unresolved labelled village cannot fall back to its district city. Official Jalna/जालना names from https://jalna.gov.in/ and closed city/in/honorific wrappers reuse the existing point while retaining conflicting-region and namesake checks."
     },
     {
       "path": "india-places.json",
