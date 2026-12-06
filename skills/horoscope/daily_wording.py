@@ -2,6 +2,7 @@
 from datetime import datetime
 from reading_language import HINDI_PLANETS, HINDI_SIGNS
 from vedha_geometry import validate_vedha
+from daily_localization import LANGUAGES, render_regional_daily
 
 THEMES = {
     1: ('personal plans', 'apni planning'), 2: ('family conversations and spending', 'family ki baat aur kharch'),
@@ -28,7 +29,7 @@ TASKS = {
 
 
 def render_daily(evidence, language):
-    if evidence['schema'] != 'reviewed-daily-evidence-v1' or language not in ('english', 'hinglish'):
+    if evidence['schema'] != 'reviewed-daily-evidence-v1' or language not in LANGUAGES:
         raise ValueError('Unsupported daily reading contract')
     if evidence['event_prediction_available'] is not False or type(evidence['obstruction_evaluated']) is not bool:
         raise ValueError('Unreviewed daily outcome claim')
@@ -44,6 +45,8 @@ def render_daily(evidence, language):
             for row in evidence['kakshas'].values()):
         raise ValueError('Invalid daily transit indicators')
     when = datetime.fromisoformat(evidence['as_of_utc'])
+    if language not in ('english', 'hinglish'):
+        return render_regional_daily(evidence, language)
     date = when.strftime('%d %B %Y').lstrip('0')
     marked = sum(row['kaksha_score'] for row in evidence['kakshas'].values())
     if marked == 7:

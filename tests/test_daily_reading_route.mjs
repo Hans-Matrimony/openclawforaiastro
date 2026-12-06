@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { Readable } from "node:stream";
 import test from "node:test";
 import {
+  DAILY_LANGUAGES,
   calculateDaily,
   createDailyHandler,
   validateDailyInput,
@@ -28,6 +29,29 @@ const result = {
   prediction: "A mixed traditional reading.",
   evidence: fixture.evidence,
 };
+
+void test("all scheduled regional languages use the bounded daily calculator", async () => {
+  const before = process.env.VEDASTRO_DAILY_ENABLED;
+  process.env.VEDASTRO_DAILY_ENABLED = "1";
+  try {
+    for (const language of DAILY_LANGUAGES) {
+      const request = { ...value, language };
+      assert.equal(validateDailyInput(request), request);
+      const packet = await calculateDaily(request, (_binary, args, _options, callback) => {
+        assert.equal(args[args.indexOf("--language") + 1], language);
+        callback(null, JSON.stringify({ ...result, language }));
+      });
+      assert.equal(packet.language, language);
+      assert.equal(packet.model_calls, 0);
+    }
+  } finally {
+    if (before === undefined) {
+      delete process.env.VEDASTRO_DAILY_ENABLED;
+    } else {
+      process.env.VEDASTRO_DAILY_ENABLED = before;
+    }
+  }
+});
 
 void test("real native fixture is accepted; date, source, frame and score corruption rejected", () => {
   assert.equal(validDailyEvidence(fixture.evidence, value), true);

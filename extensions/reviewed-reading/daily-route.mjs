@@ -20,6 +20,19 @@ const SIGNS = [
 ];
 const SEVEN = ["Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn"];
 const PLANETS = [...SEVEN, "Rahu", "Ketu"];
+export const DAILY_LANGUAGES = [
+  "english",
+  "hinglish",
+  "hindi",
+  "tamil",
+  "telugu",
+  "punjabi",
+  "urdu",
+  "tamilish",
+  "telugish",
+  "punjabish",
+  "urdish",
+];
 const REVISION = "40763952742f76369a505d8db2e9e9fa67f75d78";
 const sameKeys = (value, keys) =>
   value &&
@@ -37,7 +50,7 @@ export function validateDailyInput(value, contractVersion = 1) {
     typeof value !== "object" ||
     Array.isArray(value) ||
     Object.keys(value).some((key) => !["dob", "tob", "place", "language", "date"].includes(key)) ||
-    !["english", "hinglish"].includes(value.language ?? "english")
+    !DAILY_LANGUAGES.includes(value.language ?? "english")
   ) {
     throw new Error("Invalid daily request");
   }

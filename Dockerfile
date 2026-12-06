@@ -84,7 +84,7 @@ COPY skills/kundli/prediction_assessment.py skills/kundli/outcome_language.py sk
     /app/bootstrap/skills/kundli/
 COPY skills/vedastro/vedastro_client.py skills/vedastro/natal_client.py skills/vedastro/engine_profile.py skills/vedastro/summary_client.py skills/vedastro/SKILL.md /app/bootstrap/skills/vedastro/
 COPY skills/horoscope/calculate.py skills/horoscope/scheduler.py skills/horoscope/vedic_rules.json \
-    skills/horoscope/daily_provider.py skills/horoscope/daily_wording.py skills/horoscope/vedha_geometry.py \
+    skills/horoscope/daily_provider.py skills/horoscope/daily_wording.py skills/horoscope/daily_localization.py skills/horoscope/vedha_geometry.py \
     skills/horoscope/SKILL.md /app/bootstrap/skills/horoscope/
 COPY skills/qdrant/qdrant_client.py /app/bootstrap/skills/qdrant/qdrant_client.py
 COPY skills/qdrant/interpretation-examples.json /app/skills/qdrant/interpretation-examples.json

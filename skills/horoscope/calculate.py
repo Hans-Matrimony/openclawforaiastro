@@ -45,6 +45,7 @@ except ImportError as e:
 
 from vimshottari import current_period
 from reading_provider import configured_profile
+from daily_localization import LANGUAGES
 
 # Load Vedic rules
 RULES_FILE = os.path.join(SCRIPT_DIR, 'vedic_rules.json')
@@ -207,7 +208,7 @@ def generate_daily_horoscope(
 
     # Calculate birth chart (uses pyswisseph)
     try:
-        if language not in ('english', 'hinglish'):
+        if language not in LANGUAGES:
             raise ValueError('Unsupported daily reading language')
         # Date-only requests use 12:00 UTC as an explicit, reproducible snapshot.
         # Without a date, evaluate the actual current UTC instant.
@@ -254,6 +255,8 @@ def generate_daily_horoscope(
                 'transit_house_reference': 'natal_moon_whole_sign', 'evidence': evidence,
             }
 
+        if language not in ('english', 'hinglish'):
+            raise ValueError('Regional daily readings require the calculated evidence provider')
         rules = load_rules()
         if not isinstance(rules, dict) or not isinstance(rules.get('moon_transit_effects'), dict):
             raise ValueError('Daily interpretation rules are invalid')
@@ -403,7 +406,7 @@ if __name__ == "__main__":
     parser.add_argument('--tob', required=True, help='Time of Birth (HH:MM or HH:MM AM/PM)')
     parser.add_argument('--place', required=True, help='Place of Birth')
     parser.add_argument('--date', help='Date for horoscope (YYYY-MM-DD, default: today)')
-    parser.add_argument('--language', choices=['english', 'hinglish', 'auto'], default='auto',
+    parser.add_argument('--language', choices=[*LANGUAGES, 'auto'], default='auto',
                         help='Output language (default: auto-detect)')
     parser.add_argument('--user-input', help='User message for language detection')
 
