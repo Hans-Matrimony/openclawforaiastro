@@ -275,3 +275,12 @@ void test("actual Dev calculation produces complete natal, transit, horary and m
   );
   assert.ok(match.compatibility);
 });
+
+void test("complete apostrophe-separated dates preserve literal day, month and year", () => {
+  for (const date of ["18'04'1996", "18\u201904\u20191996", "18 ' 04 ' 1996"]) {
+    assert.equal(sourceDate(date), "18/4/1996");
+  }
+  for (const date of ["31'02'1996", "18'04'96", "18'04'1996 or 1997"]) {
+    assert.throws(() => sourceDate(date));
+  }
+});

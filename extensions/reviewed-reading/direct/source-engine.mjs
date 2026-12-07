@@ -7,7 +7,7 @@ export function sourceDate(value) {
     // Preserve that source format when reading older history or another person.
     .replace(/^(\d{4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})$/, "$1-$2-$3")
     .replace(/^(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{4})$/, "$1/$2/$3")
-    .replace(/^(\d{1,2})\s*([_:])\s*(\d{1,2})\s*\2\s*(\d{4})$/, "$1/$3/$4")
+    .replace(/^(\d{1,2})\s*([_:\u0027\u2019])\s*(\d{1,2})\s*\2\s*(\d{4})$/, "$1/$3/$4")
     .replace(/^(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{1,4})$/, "$1$2$3$2$4");
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
   const dmy = /^(\d{1,2})([/. -])(\d{1,2})\2(\d{4})$/.exec(text);

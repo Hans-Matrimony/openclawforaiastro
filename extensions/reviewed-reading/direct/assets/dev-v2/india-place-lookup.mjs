@@ -10,7 +10,14 @@ const index = new Map();
 // Source-backed corrections replace the matching GeoNames ID, avoiding a
 // second conflicting entry (for example Nipani's incorrect border state).
 const correctedIds = new Set(supplementalPlaces.map(row => row[0]));
-for (const row of [...places.filter(row => !correctedIds.has(row[0])), ...administrativePlaces.filter(row => !correctedIds.has(row[0])), ...supplementalPlaces]) {
+for (const sourceRow of [...places.filter(row => !correctedIds.has(row[0])), ...administrativePlaces.filter(row => !correctedIds.has(row[0])), ...supplementalPlaces]) {
+  // The Odisha government locates Chainpal Colony within Talcher, Angul,
+  // and the locality directory maps it to the existing Chainpal point.
+  // https://www.optcl.co.in/writereaddata/Tender/275123125109TSpec_04_2023-24.pdf
+  // https://indiamapia.com/Anugul/Chainpal_Colony.html
+  const row = sourceRow[0] === 10281811
+    ? [...sourceRow.slice(0, 6), [...sourceRow[6], 'Chainpal Colony'], [...(sourceRow[7] ?? []), 'Talcher', 'Talcher Sadar', '759104'], ...sourceRow.slice(8)]
+    : sourceRow;
   for (const alias of row[6]) {
     const key = normalize(alias);
     if (!key) continue;
@@ -133,7 +140,10 @@ function indiaPlaceOrdered(value) {
   // geography or a village-to-city substitution. Reuse the existing Jhansi
   // point; extra locality words or contradictory qualifiers stay unresolved.
   const jhansiWithState = /^(?:(?:up|uttar pradesh) (?:jhansi|jhasie)|jhasie (?:up|uttar pradesh))$/.test(normalized);
-  const text = jhansiWithState ? 'jhansi uttar pradesh' : normalized, words = text.split(" ");
+  // Gazette and district sources identify Talcher as a town in Angul district.
+  // Reverse this exact district-first wording without accepting extra locations.
+  const angulFirst = /^(?:angul|anugul)(?: district)? talcher(?: odisha| orissa)?$/.test(normalized);
+  const text = jhansiWithState ? 'jhansi uttar pradesh' : angulFirst ? 'talcher angul odisha' : normalized, words = text.split(" ");
   let knownName = false;
   for (let end = words.length; end > 0; end--) {
     const rows = index.get(words.slice(0, end).join(" "));
