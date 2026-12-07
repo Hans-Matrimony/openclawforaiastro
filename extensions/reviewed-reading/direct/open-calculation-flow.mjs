@@ -1,6 +1,6 @@
 import { isGenericAdEntry } from "./ad-entry.mjs";
 import { conversationRepairInstruction } from "./companion-style.mjs";
-import { personaInstruction, selfIntroduction } from "./persona.mjs";
+import { personaInstruction } from "./persona.mjs";
 import { automaticLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
 
@@ -301,21 +301,6 @@ export async function openCalculationFlow(
     redact = (text) => text,
   } = {},
 ) {
-  // Reuse the established app introduction instead of generating app facts.
-  // Mixed reading requests and direct AI questions continue through the writer.
-  const introduction = /^(?:en|english|hi|hindi|hinglish)$/i.test(value.language ?? "")
-    ? selfIntroduction(value)
-    : null;
-  if (introduction !== null) {
-    return {
-      reply: introduction,
-      modelCalls: 0,
-      evidence: [],
-      outcome: "answered",
-      tools: [],
-      reviewed: false,
-    };
-  }
   const envelope = JSON.parse(
     redact(
       JSON.stringify({
