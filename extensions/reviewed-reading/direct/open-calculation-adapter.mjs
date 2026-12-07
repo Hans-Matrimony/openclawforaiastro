@@ -14,6 +14,27 @@ import { splitTimeEvidence } from "./split-time-evidence.mjs";
 import { createTools } from "./tools.mjs";
 import { userSourceText } from "./user-source-text.mjs";
 
+// Keep a generated opening range/reason together when it fits the normal
+// first-bubble budget; subsequent verdict and follow-up paragraphs stay intact.
+// Presentation never adds, reverses or infers a chart conclusion.
+export function formatOpenCalculationBubbles(reply, tools = []) {
+  const paragraphs = reply.split(/\n\s*\n/u);
+  if (!tools.includes("calculate_event_timing") || paragraphs.length < 2 || /```|https?:\/\/|(?:^|\n)\s*\||^\s*[\[{]/u.test(reply)) {
+    return splitReadingBubbles(reply);
+  }
+  // A final verdict and follow-up sometimes arrive in one paragraph. Split
+  // only a complete explicitly prefixed verdict followed by a question.
+  const last = paragraphs.at(-1);
+  const merged = /^(?<verdict>(?:\*\*)?(?:haan|nahi|yes|no)\b[^?\n]*?[.!](?:\*\*)?)\s+(?<followup>[^.!?\n]+\?)$/iu.exec(last);
+  if (merged) {
+    paragraphs.splice(-1, 1, merged.groups.verdict, merged.groups.followup);
+  }
+  return [
+    splitReadingBubbles(paragraphs[0], 45),
+    ...paragraphs.slice(1).map((paragraph) => splitReadingBubbles(paragraph)),
+  ].join("\n\n");
+}
+
 // Fixed categories only: never log provider bodies, drafts or birth details.
 export function openCalculationFailureStage(error) {
   if (["AbortError", "TimeoutError"].includes(error?.name)) {
@@ -524,7 +545,7 @@ export async function openCalculationAnswer(
     if (!eventTiming.selected) {
       delete eventTiming.horizon;
       eventTiming.interpretation =
-        "No qualifying event window was calculated. This is not a negative forecast or a waiting deadline. Reply in two short sentences: acknowledge the timing once, for example 'Filhaal iske samay ka saaf sanket nahi dikh raha.' Then give one useful supporting factor or practical next step. End there. Omit any explanation of your refusal to guess or invent a date, calculation verification or certainty disclaimers. An empty result establishes no adverse period and does not mean the event cannot happen.";
+        "No qualifying event window was calculated. This is not a negative forecast or a waiting deadline. Reply in two short sentences: acknowledge the timing once, for example 'Filhaal iske samay ka saaf sanket nahi dikh raha.' Then briefly explain one relevant available current-period factor, if supported, or give a practical next step. Do not force a negative or positive verdict solely from an empty window. A brief relevant closing question is welcome when the user wants to continue; respect the normal contextual closing exceptions. Omit any explanation of your refusal to guess or invent a date, calculation verification or certainty disclaimers. An empty result establishes no adverse period and does not mean the event cannot happen.";
     }
     return {
       event_timing: eventTiming,
@@ -599,7 +620,7 @@ export async function openCalculationAnswer(
     });
     return {
       schema: "vedastro-direct-reply-v1",
-      reply: splitReadingBubbles(result.reply),
+      reply: formatOpenCalculationBubbles(result.reply, result.tools),
       answer_model_calls: result.modelCalls,
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,
