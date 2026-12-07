@@ -368,6 +368,11 @@ void test("event conclusion is its own bubble and retains the companion follow-u
           assert.match(prompt, /Mixed with genuine supporting factors: Haan,/);
           assert.match(
             prompt,
+            /That No answers favorability only, NOT whether the event can ever happen/,
+          );
+          assert.match(prompt, /Nahi, filhaal kharidari ke yog anukool nahi dikhte/);
+          assert.match(
+            prompt,
             /Mixed with predominantly opposing factors for the requested period: Nahi,/,
           );
           assert.match(prompt, /If no directional outlook is supported, do not force yes\/no/);
