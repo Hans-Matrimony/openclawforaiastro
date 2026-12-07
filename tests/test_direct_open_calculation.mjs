@@ -362,12 +362,14 @@ void test("event conclusion is its own bubble and retains the companion follow-u
           }
           const prompt = body.messages[0].content;
           assert.match(prompt, /one short separate paragraph with the bottom-line outlook/);
+          assert.match(prompt, /SAME paragraph, without a blank line/);
+          assert.match(prompt, /ideally 5-12 words/);
           assert.match(
             prompt,
             /before any existing useful personalized follow-up or companion response/,
           );
           assert.match(prompt, /explanation-only follow-ups unchanged/);
-          assert.match(prompt, /Never turn a missing window into impossibility/);
+          assert.match(prompt, /never turn a missing window into impossibility/i);
           if (++turn === 1) {
             return {
               finish_reason: "tool_calls",
