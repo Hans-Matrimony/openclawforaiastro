@@ -1,6 +1,6 @@
 {
   "source_sha256": "8e127f4b73a977c64d0ccdb7bed97a66b1300cf927c4ffe27935fd09970b41a5",
-  "records": 534687,
+  "records": 534686,
   "buckets": {
     "10": {
       "sha256": "181b863e63ceb39ee0b169adce7fb9e6874b91c51d3e8f7c8786ef8ee617ec02",
@@ -773,9 +773,9 @@
       "expanded_bytes": 227656
     },
     "9a": {
-      "sha256": "44c637fb684d26d74fbbb988274d4b4914303798034335ef31d80636116d6a11",
-      "bytes": 83858,
-      "expanded_bytes": 270952
+      "sha256": "37623044eba6da6bd2bafe510ddfd9b75cf93f4b2326fe344cf8a229eb6c7ce8",
+      "bytes": 83361,
+      "expanded_bytes": 270833
     },
     "9b": {
       "sha256": "ca52bce9f383529636598de0e400feaf5ccf02f0afa8bf4492ab8ccf8f20ec8d",
@@ -1284,5 +1284,5 @@
     }
   },
   "administrative_centroids_used": 0,
-  "curated_ids_excluded": 9162
+  "curated_ids_excluded": 9164
 }

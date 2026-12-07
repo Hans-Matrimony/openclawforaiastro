@@ -162,3 +162,19 @@ unchanged into this small index. This preserves the namesake rather than
 allowing a new curated alias to hide the expanded-source result. GeoNames
 attribution and license remain those of the existing settlement source:
 https://www.geonames.org/10728076/chorma.html
+
+Maharajpura, Orchha, retrieved 2026-12-07:
+Census village 456518 belongs to Orchha (03416), historically Tikamgarh:
+https://censusindia.gov.in/nada/index.php/catalog/6615
+https://censusindia.gov.in/nada/index.php/catalog/764/download/2706/DH_2011_2307_PART_A_DCHB_TIKAMGARH.pdf
+Mapped village reference: OpenStreetMap node 12003467430, 25.3347561 N,
+78.5731888 E, place=village, name=Maharajpura:
+https://api.openstreetmap.org/api/0.6/node/12003467430.json
+OpenStreetMap contributors, ODbL 1.0 as linked above. This is a village
+reference, not an individual birth address. Orchha is now in Niwari; retain
+the historical Tikamgarh qualifier. Do not copy the source postcode into
+matching aliases because published directories conflict on that field.
+Keep GeoNames 6991516 (Mahārājpura, 24.73971 N, 78.81602 E) separately,
+promoted unchanged from the expanded settlement source. Bare Maharajpura
+and Maharajpura Tikamgarh remain ambiguous; Orchha selects the mapped village.
+https://www.geonames.org/6991516/maharajpura.html
