@@ -102,6 +102,24 @@ function qualifiersMatch(text, row) {
 // Exact name/alias lookup only. Never choose a nearby city or the largest
 // population when the supplied state/district still leaves multiple places.
 export function indiaPlace(value) {
+  const direct = indiaPlaceOrdered(value);
+  const text = normalize(value);
+  if (direct || index.has(text) || text.length > 200) return direct;
+  // A state may precede the town in a supplied address. Move only a known
+  // state label, retaining every other word and the original qualifier checks.
+  const matches = new Map();
+  for (const state of Object.keys(regions.states)) {
+    const labels = [state, ...(regions.states[state] ?? []), ...(stateAliases[normalize(state)] ?? [])];
+    for (const label of labels.map(normalize).filter(Boolean)) {
+      if (!text.startsWith(label + ' ')) continue;
+      const candidate = indiaPlaceOrdered(text.slice(label.length).trim() + ' ' + normalize(state));
+      if (candidate) matches.set(JSON.stringify(candidate), candidate);
+    }
+  }
+  return matches.size === 1 ? [...matches.values()][0] : direct;
+}
+
+function indiaPlaceOrdered(value) {
   const labelledVillage = /^village\s+/.test(normalize(value));
   const supplied = String(value ?? '').trim();
   // Retain literal full names first. Closed conversational wrappers do not
