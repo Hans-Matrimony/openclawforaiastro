@@ -161,7 +161,13 @@ function indiaPlaceOrdered(value) {
   if (text.length > 200 || words.length > 24) return knownName || labelledVillage ? null : undefined;
   for (let end = words.length; end > 0; end--) {
     const alias = words.slice(0, end).join(" ");
-    const rows = settlementRows(alias);
+    // Preserve the expanded GeoNames record, including its original point.
+    // Census village 247392 identifies Baisa Dih in Piro, Bhojpur, Bihar;
+    // the postal directory confirms 802207 and police station Piro.
+    // https://censusindia.gov.in/nada/index.php/catalog/260/download/690/DH_2011_1029_PART_A_DCHB_BHOJPUR.pdf
+    // https://www.mapsofindia.com/pincode/india/bihar/bhojpur/baisa-dih.html
+    const rows = (alias === 'baisa dih' ? [...settlementRows(alias), ...settlementRows('baisadih').filter(row => row[0] === 10837664)] : settlementRows(alias))
+      .map(row => row[0] === 10837664 ? [...row.slice(0, 7), [...(row[7] ?? []), 'Piro', 'Piru', '802207', 'PS Piro'], ...row.slice(8)] : row);
     if (rows.length) knownName = true;
     const matches = rows.filter(row => qualifiersMatch(cityQualifier(words.slice(end).join(" ")), row));
     if (matches.length > 1) return null;
