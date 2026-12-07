@@ -357,7 +357,9 @@ void test("event conclusion is its own bubble and retains the companion follow-u
       {
         execute: async () => ({ status: "checked" }),
         generate: async (body) => {
-          if (body.review) return reply('{"ok":true,"issues":[]}');
+          if (body.review) {
+            return reply('{"ok":true,"issues":[]}');
+          }
           const prompt = body.messages[0].content;
           assert.match(prompt, /one short separate paragraph with the bottom-line outlook/);
           assert.match(
@@ -366,7 +368,7 @@ void test("event conclusion is its own bubble and retains the companion follow-u
           );
           assert.match(prompt, /explanation-only follow-ups unchanged/);
           assert.match(prompt, /Never turn a missing window into impossibility/);
-          if (++turn === 1)
+          if (++turn === 1) {
             return {
               finish_reason: "tool_calls",
               message: {
@@ -379,6 +381,7 @@ void test("event conclusion is its own bubble and retains the companion follow-u
                 ],
               },
             };
+          }
           return reply(draft);
         },
       },
