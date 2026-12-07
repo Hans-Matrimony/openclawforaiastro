@@ -110,7 +110,12 @@ export function indiaPlace(value) {
   const unwrapped = index.has(normalize(supplied)) ? supplied : supplied
     .replace(/^(?:in|city|सिटी|शहर)\s+/iu, '')
     .replace(/\s+(?:ji|जी)$/iu, '');
-  const text = normalize(unwrapped).replace(/^village\s+/, ''), words = text.split(" ");
+  const normalized = normalize(unwrapped).replace(/^village\s+/, '');
+  // Closed input spelling correction with an explicit state, not fuzzy
+  // geography or a village-to-city substitution. Reuse the existing Jhansi
+  // point; extra locality words or contradictory qualifiers stay unresolved.
+  const jhansiWithState = /^(?:(?:up|uttar pradesh) (?:jhansi|jhasie)|jhasie (?:up|uttar pradesh))$/.test(normalized);
+  const text = jhansiWithState ? 'jhansi uttar pradesh' : normalized, words = text.split(" ");
   let knownName = false;
   for (let end = words.length; end > 0; end--) {
     const rows = index.get(words.slice(0, end).join(" "));
