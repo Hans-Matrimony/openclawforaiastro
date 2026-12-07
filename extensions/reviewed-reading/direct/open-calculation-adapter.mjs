@@ -13,6 +13,23 @@ import {
   knowledgeConfig,
 } from "./interpretation-knowledge.mjs";
 
+// A generated timing explanation and verdict already have a paragraph boundary.
+// Allow the first paragraph a slightly larger display budget so the verdict
+// stays the next bubble, without changing wording or the companion paragraphs.
+export function formatOpenCalculationBubbles(reply, tools = []) {
+  const paragraphs = reply.split(/\n\s*\n/u);
+  if (
+    !tools.includes("calculate_event_timing") ||
+    paragraphs.length < 2 ||
+    /```|https?:\/\/|(?:^|\n)\s*\||^\s*[[{]/u.test(reply)
+  ) {
+    return splitReadingBubbles(reply, 25, 180);
+  }
+  return [
+    splitReadingBubbles(paragraphs[0], 35, 240),
+    splitReadingBubbles(paragraphs.slice(1).join("\n\n"), 25, 180),
+  ].join("\n\n");
+}
 // Fixed categories only: never log provider bodies, draft text or birth details.
 export function openCalculationFailureStage(error) {
   if (["AbortError", "TimeoutError"].includes(error?.name)) {
@@ -362,7 +379,7 @@ export async function openCalculationAnswer(
     });
     return {
       schema: "vedastro-direct-reply-v1",
-      reply: splitReadingBubbles(result.reply, 25, 180),
+      reply: formatOpenCalculationBubbles(result.reply, result.tools),
       answer_model_calls: result.modelCalls,
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,

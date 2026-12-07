@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
-import { openCalculationAnswer } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
+import {
+  formatOpenCalculationBubbles,
+  openCalculationAnswer,
+} from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
 import { sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
 
@@ -806,4 +809,21 @@ test("repeated chart evidence reuses dev examples only within the current answer
   const firstTurn = retrievals;
   await run();
   assert.equal(retrievals, firstTurn * 2, "a later answer gets a fresh retrieval");
+});
+
+void test("timing explanation remains one bubble before the explicit verdict and follow-up", () => {
+  const first =
+    "Agle mahine, January 2027 ke liye koi khaas gaadi-kharidne ka samay nahi ubharta; suvidha/vehicle se jude kundli ke sanket achhe hain, par chal raha daur kam seedha sahara deta hai.";
+  const verdict = "Nahi, ise khaas anukool nahi kahungi; yog mile-jule hain.";
+  const followup = "Aap kis tarah ki gaadi dekh rahe hain?";
+  const draft = [first, verdict, followup].join("\n\n");
+  assert.deepEqual(formatOpenCalculationBubbles(draft, ["calculate_event_timing"]).split("\n\n"), [
+    first,
+    verdict,
+    followup,
+  ]);
+  // The compact ordinary-answer policy is unchanged; no words are discarded.
+  const ordinary = formatOpenCalculationBubbles(draft, []);
+  assert.ok(ordinary.split("\n\n").length > 3);
+  assert.equal(ordinary.replace(/\s+/gu, " "), draft.replace(/\s+/gu, " "));
 });
