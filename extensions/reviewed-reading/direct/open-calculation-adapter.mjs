@@ -16,7 +16,19 @@ import {
 // A generated timing explanation and verdict already have a paragraph boundary.
 // Allow the first paragraph a slightly larger display budget so the verdict
 // stays the next bubble, without changing wording or the companion paragraphs.
-export function formatOpenCalculationBubbles(reply, tools = []) {
+// A literal negative answer about favorability can be made explicit without
+// judging the chart, negating the event, or changing an uncertain conclusion.
+function explicitFavorabilityPrefix(paragraph, query) {
+  if (/\b(?:yog|sanket)\s+(?:khaas\s+)?anukool\s+hain?\b/iu.test(query)) {
+    return paragraph.replace(
+      /^(?:seedhi baat|seedha jawab)\s*:\s*((?:saaf|khaas)\s+anukool\s+sanket\s+nahi\b)/iu,
+      "Nahi, $1",
+    );
+  }
+  return paragraph;
+}
+
+export function formatOpenCalculationBubbles(reply, tools = [], query = "") {
   const paragraphs = reply.split(/\n\s*\n/u);
   if (
     !tools.includes("calculate_event_timing") ||
@@ -25,6 +37,7 @@ export function formatOpenCalculationBubbles(reply, tools = []) {
   ) {
     return splitReadingBubbles(reply, 25, 180);
   }
+  paragraphs[1] = explicitFavorabilityPrefix(paragraphs[1], query);
   return [
     splitReadingBubbles(paragraphs[0], 35, 240),
     splitReadingBubbles(paragraphs.slice(1).join("\n\n"), 25, 180),
@@ -379,7 +392,7 @@ export async function openCalculationAnswer(
     });
     return {
       schema: "vedastro-direct-reply-v1",
-      reply: formatOpenCalculationBubbles(result.reply, result.tools),
+      reply: formatOpenCalculationBubbles(result.reply, result.tools, value.query),
       answer_model_calls: result.modelCalls,
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,

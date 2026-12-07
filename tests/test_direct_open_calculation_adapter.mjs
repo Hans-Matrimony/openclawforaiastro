@@ -827,3 +827,25 @@ void test("timing explanation remains one bubble before the explicit verdict and
   assert.ok(ordinary.split("\n\n").length > 3);
   assert.equal(ordinary.replace(/\s+/gu, " "), draft.replace(/\s+/gu, " "));
 });
+
+void test("explicit negative favorability wording starts with Nahi without inferring an event outcome", () => {
+  const first =
+    "January 2027 ke liye gaadi kharidne ka koi khaas samay nahi ubharta; ghar-gaadi ka yog achha hai, par chal raha daur is faisle ko seedha sahara nahi deta.";
+  const verdict = "Seedhi baat: saaf anukool sanket nahi, yog mile-jule hain.";
+  const followup = "Aap kis tarah ki gaadi dekh rahe hain?";
+  const draft = [first, verdict, followup].join("\n\n");
+  const tools = ["calculate_event_timing"];
+  const query = "Meri kundli ke hisaab se kya agle mahine gaadi kharidne ke yog anukool hain?";
+  assert.deepEqual(formatOpenCalculationBubbles(draft, tools, query).split("\n\n"), [
+    first,
+    "Nahi, saaf anukool sanket nahi, yog mile-jule hain.",
+    followup,
+  ]);
+  assert.equal(formatOpenCalculationBubbles(draft, tools, "Gaadi kab kharid paunga?"), draft);
+  assert.equal(
+    formatOpenCalculationBubbles(first + "\n\nKoi khaas samay nahi dikh raha.", tools, query),
+    first + "\n\nKoi khaas samay nahi dikh raha.",
+  );
+  const mixed = first + "\n\nHaan, sambhavana hai, lekin rukawatein bhi hain.";
+  assert.equal(formatOpenCalculationBubbles(mixed, tools, query), mixed);
+});
