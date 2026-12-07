@@ -11,6 +11,7 @@ const chartNames = new Set([
   "get_horary_prediction",
 ]);
 const bare = (name) => name.replace(/^mcp__VedAstro__/u, "");
+
 export function contradictedScriptComplaint(issue, reply) {
   // Only discard a demonstrably false, script-only complaint. Mixed factual
   // complaints and actual native-script output still require correction.
@@ -38,6 +39,7 @@ export function contradictedScriptComplaint(issue, reply) {
         ),
     );
 }
+
 export function removeRedundantTimingDisclaimer(reply) {
   if (
     typeof reply !== "string" ||
@@ -80,6 +82,7 @@ export function removeRedundantTimingDisclaimer(reply) {
     )
     .trim();
 }
+
 export function removeRedundantPersonalitySuffix(reply, query) {
   if (
     typeof reply !== "string" ||
@@ -110,6 +113,7 @@ export function removeRedundantPersonalitySuffix(reply, query) {
   }
   return base;
 }
+
 const birthFieldsSchema = {
   type: "object",
   description:
@@ -190,6 +194,7 @@ const birthFieldsSchema = {
   required: [],
   additionalProperties: false,
 };
+
 export const openCalculationTools = SOURCE_TOOLS.filter((t) =>
   chartNames.has(bare(t.function.name)),
 )
@@ -297,7 +302,7 @@ export async function openCalculationFlow(
   } = {},
 ) {
   // Reuse the established app introduction instead of generating app facts.
-  // Mixed reading requests and direct AI questions do not match this helper.
+  // Mixed reading requests and direct AI questions continue through the writer.
   const introduction = /^(?:en|english|hi|hindi|hinglish)$/i.test(value.language ?? "")
     ? selfIntroduction(value)
     : null;
