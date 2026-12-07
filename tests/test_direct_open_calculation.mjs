@@ -340,3 +340,55 @@ test("a relatives missing birth details produce a clarification instead of accou
   assert.equal(result.tools.length, 0);
   assert.match(result.reply, /son/);
 });
+
+void test("event conclusion is its own bubble and retains the companion follow-up", async () => {
+  for (const conclusion of [
+    "Yes, the indications are favorable.",
+    "For now, the indications are weak.",
+    "There is potential, but obstacles remain.",
+  ]) {
+    const first =
+      "January to April 2027 is the relevant period. The chart factors explain the outlook.";
+    const followUp = "What matters most to you about this change?";
+    const draft = [first, conclusion, followUp].join("\n\n");
+    let turn = 0;
+    const result = await openCalculationFlow(
+      { ...value, query: "Will I get married?" },
+      {
+        execute: async () => ({ status: "checked" }),
+        generate: async (body) => {
+          if (body.review) return reply('{"ok":true,"issues":[]}');
+          const prompt = body.messages[0].content;
+          assert.match(prompt, /one short separate paragraph with the bottom-line outlook/);
+          assert.match(
+            prompt,
+            /before any existing useful personalized follow-up or companion response/,
+          );
+          assert.match(prompt, /explanation-only follow-ups unchanged/);
+          assert.match(prompt, /Never turn a missing window into impossibility/);
+          if (++turn === 1)
+            return {
+              finish_reason: "tool_calls",
+              message: {
+                tool_calls: [
+                  tool("event", "calculate_event_timing", {
+                    subject: "self",
+                    topic: "marriage",
+                    event: "marriage",
+                  }),
+                ],
+              },
+            };
+          return reply(draft);
+        },
+      },
+    );
+    const { splitReadingBubbles } =
+      await import("../extensions/reviewed-reading/direct/pilot-bubbles.mjs");
+    assert.deepEqual(splitReadingBubbles(result.reply, 25, 180).split("\n\n"), [
+      first,
+      conclusion,
+      followUp,
+    ]);
+  }
+});
