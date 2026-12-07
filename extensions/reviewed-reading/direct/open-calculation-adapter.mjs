@@ -29,6 +29,17 @@ export function formatOpenCalculationBubbles(reply, tools = []) {
   if (merged) {
     paragraphs.splice(-1, 1, merged.groups.verdict, merged.groups.followup);
   }
+  // Repair only the observed favorable Hinglish shape: an explicit Haan
+  // attached to a dated favorable opening, with a separate reason and question
+  // but no verdict paragraph. This restates the existing expressed direction.
+  // Never manufacture No, a date or a conclusion from an absent window.
+  const first = paragraphs[0];
+  const existingVerdict = paragraphs.slice(1).some((part) => /^(?:\*\*)?(?:haan|nahi|yes|no)\b/iu.test(part));
+  if (paragraphs.length >= 3 && !existingVerdict && !/\b(?:nahi|nahin|not|mat|na)\b/iu.test(first) && /\?\s*$/u.test(paragraphs.at(-1)) &&
+      /^Haan,\s+[^?\n]*20\d{2}[^?\n]*\b(?:samay behtar dikh raha hai|sambhavana behtar dikh rahi hai|sambhavana achhi dikh rahi hai)[.!]$/iu.test(first)) {
+    paragraphs[0] = first.replace(/^Haan,\s+/iu, "").replace(/^\p{L}/u, (letter) => letter.toUpperCase());
+    paragraphs.splice(-1, 0, "Haan, is dauran sambhavana behtar dikh rahi hai.");
+  }
   return [
     splitReadingBubbles(paragraphs[0], 45),
     ...paragraphs.slice(1).map((paragraph) => splitReadingBubbles(paragraph)),

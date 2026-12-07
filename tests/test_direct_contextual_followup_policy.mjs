@@ -18,6 +18,9 @@ void test("same writer receives contextual closing and exception rules without a
       assert.match(prompt, /payment or access replies, birth intake/);
       assert.match(prompt, /explicit requests for no questions or listening only/);
       assert.match(prompt, /Never repeat a question already answered or just asked/);
+      assert.match(prompt, /Do not repeat the last assistant question, even with different words/);
+      assert.match(prompt, /Do not run a fresh chart or timing calculation unless/);
+      assert.match(prompt, /never tum, tumhara, tumhari, tu, tera or tujhe/);
       assert.match(prompt, /No qualifying window by itself is not unfavorable evidence/);
       assert.match(prompt, /named running or upcoming antardasha\/mahadasha/);
       assert.match(prompt, /never invent a period lord, placement, date or association/);
@@ -72,4 +75,17 @@ void test("actual merged verdict and question are separated without changing any
   const draft = opening + "\n\n" + verdict + " " + question;
   assert.deepEqual(formatOpenCalculationBubbles(draft, ["calculate_event_timing"]).split("\n\n"), [opening, verdict, question]);
   assert.equal(formatOpenCalculationBubbles(draft, []), splitReadingBubbles(draft));
+});
+
+void test("a favorable opening with Haan and no verdict is separated conservatively", () => {
+  const first = "Haan, naukri ke liye January se June 2027 tak ka samay behtar dikh raha hai.";
+  const reason = "Guru career se jude kshetra ko sahara deta hai; Rahu ki kathin sthiti rukavat la sakti hai.";
+  const question = "Aap kis tarah ki naukri ke liye apply kar rahe hain?";
+  const draft = [first, reason, question].join("\n\n");
+  assert.deepEqual(formatOpenCalculationBubbles(draft, ["calculate_event_timing"]).split("\n\n"), [first.replace("Haan, naukri", "Naukri"), reason, "Haan, is dauran sambhavana behtar dikh rahi hai.", question]);
+  const negative = ["Agle mahine koi khaas samay nahi dikh raha.",reason,question].join("\n\n");
+  assert.equal(formatOpenCalculationBubbles(negative,["calculate_event_timing"]),negative);
+  const complete = [first,reason,"Haan, sambhavana hai.",question].join("\n\n");
+  assert.equal(formatOpenCalculationBubbles(complete,["calculate_event_timing"]),complete);
+  assert.equal(formatOpenCalculationBubbles(draft,[]),splitReadingBubbles(draft));
 });
