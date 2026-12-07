@@ -78,7 +78,7 @@ export const TOPIC_PROMPTS = Object.freeze({
   },
   education: {
     description: "Studies, exams, admission or academic direction",
-    check: "Distinguish preparation, exam performance, admission and subject selection. Use known educational goals and relevant tool evidence; effort, eligibility and actual decisions are separate from chart indications.",
+    check: "Distinguish preparation, exam performance, admission and subject selection. Use known educational goals and relevant tool evidence; effort, eligibility and actual decisions are separate from chart indications. A general career or job window is not an exam pass/result date. For a specific exam, use the user's stated attempt/date; if absent and needed, ask only which attempt or when the exam is, not for birth details already supplied. Never turn a multi-year career window into a claim that the user will pass that exam in those years. Give the useful answer or needed attempt question directly, without a separate certainty disclaimer such as 'pakke taur par nahi bataya ja sakta'; do not replace that disclaimer with an unsupported pass/fail claim.",
     answer: "Answer the academic question first, followed by supported reasons and timing if asked. Do not guarantee marks, ranks or admission. Give practical study guidance only when wanted and do not fabricate the user's preparation level.",
   },
   family: {
