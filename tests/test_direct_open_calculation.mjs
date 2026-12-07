@@ -344,8 +344,8 @@ test("a relatives missing birth details produce a clarification instead of accou
 void test("event conclusion is its own bubble and retains the companion follow-up", async () => {
   for (const conclusion of [
     "Yes, the indications are favorable.",
-    "For now, the indications are weak.",
-    "There is potential, but obstacles remain.",
+    "No, the indications are weak for now.",
+    "Yes, there is potential, but obstacles remain.",
   ]) {
     const first =
       "January to April 2027 is the relevant period. The chart factors explain the outlook.";
@@ -364,6 +364,13 @@ void test("event conclusion is its own bubble and retains the companion follow-u
           assert.match(prompt, /one short separate paragraph with the bottom-line outlook/);
           assert.match(prompt, /SAME paragraph, without a blank line/);
           assert.match(prompt, /ideally 5-12 words/);
+          assert.match(prompt, /explicitly begin paragraph 2 with the equivalent of Yes or No/);
+          assert.match(prompt, /Mixed with genuine supporting factors: Haan,/);
+          assert.match(
+            prompt,
+            /Mixed with predominantly opposing factors for the requested period: Nahi,/,
+          );
+          assert.match(prompt, /If no directional outlook is supported, do not force yes\/no/);
           assert.match(
             prompt,
             /before any existing useful personalized follow-up or companion response/,
