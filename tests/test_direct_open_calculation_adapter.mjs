@@ -92,9 +92,11 @@ void test("writer receives calculated house scores without standalone outcome la
       }
       assert.deepEqual(packet.chart_factors.planets, source.birth_chart.planets);
       assert.deepEqual(packet.traditional_interpretation.areas, source.verdict_signals.map(
-        ({ area, positive, negative }) => ({ area, supporting: positive, opposing: negative }),
+        ({ area, positive, negative }) => ({ area, supporting: positive, opposing: negative, factor_balance: positive.length ? (negative.length ? "both_present" : "supporting_only") : (negative.length ? "opposing_only" : "no_factors") }),
       ));
       assert.match(packet.traditional_interpretation.scope, /not verified personal abilities/);
+      assert.equal(packet.traditional_interpretation.areas.find(a => a.area === "marriage").factor_balance, "opposing_only");
+      assert.equal(packet.traditional_interpretation.areas.find(a => a.area === "career").factor_balance, "both_present");
       assert.equal(Object.hasOwn(packet, "instruction"), false);
       assert.equal(Object.hasOwn(packet.traditional_interpretation.areas[0], "trend"), false);
       return response(choice("Here is the calculated chart."));

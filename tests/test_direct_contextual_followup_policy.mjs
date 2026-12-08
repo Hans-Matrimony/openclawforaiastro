@@ -17,6 +17,11 @@ void test("same writer receives contextual closing and exception rules without a
       assert.match(prompt, /date bounds and any verdict before this question/);
       assert.match(prompt, /Make the follow-up genuinely curiosity-driven/);
       assert.match(prompt, /Avoid stock closing questions/);
+      assert.match(prompt, /connect a specific concern, meaningful contrast, or practical implication/);
+      assert.match(prompt, /roughly 8-16 words/);
+      assert.match(prompt, /illustrative approaches, not canned questions/);
+      assert.match(prompt, /Never tease a secret, promise a surprising revelation/);
+      assert.match(prompt, /respond to the answer first; ask another question only if it advances that thread/);
       assert.match(prompt, /withhold an answer, imply a hidden prediction, or pressure the user to reply/);
       assert.match(prompt, /payment or access replies, birth intake/);
       assert.match(prompt, /explicit requests for no questions or listening only/);
@@ -36,6 +41,13 @@ void test("same writer receives contextual closing and exception rules without a
       assert.match(prompt, /never merge the reason into the opening/);
       assert.match(prompt, /only when an adult explicitly welcomes it/);
       assert.match(prompt, /Stay platonic when age is unknown or the user is a minor/);
+      assert.match(prompt, /For a direct yes[/]no personal astrology question without a requested timing window/);
+      assert.match(prompt, /begin the answer with the explicit equivalent of Yes or No/);
+      assert.match(prompt, /A negative direction describes weaker or challenging traditional indications/);
+      assert.match(prompt, /factor_balance opposing_only and no other relevant supporting evidence, answer No/);
+      assert.match(prompt, /do not switch to Yes just because the event remains possible/);
+      assert.match(prompt, /their count is not a severity score/);
+      assert.match(prompt, /do not prefix Yes or No to a different proposition/);
       assert.match(prompt, /Do not add a verdict to greetings, acknowledgments, emotional support, payment, birth intake/);
       return { finish_reason: "stop", message: { content: reply } };
     },

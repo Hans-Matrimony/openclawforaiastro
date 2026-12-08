@@ -513,13 +513,17 @@ export async function openCalculationAnswer(
         subject,
         chart_factors: factors,
         traditional_interpretation: {
-          scope: "Rule-based traditional associations, not verified personal abilities, outcomes or event dates. Consider supporting and opposing factors together.",
+          scope: "Rule-based traditional associations, not verified personal abilities, outcomes or event dates. Consider supporting and opposing factors together. factor_balance describes only which lists contain factors; it is not a probability or prediction.",
           areas: (Array.isArray(row.verdict_signals) ? row.verdict_signals : []).map(
-            ({ area, positive, negative }) => ({
-              area,
-              supporting: Array.isArray(positive) ? positive : [],
-              opposing: Array.isArray(negative) ? negative : [],
-            }),
+            ({ area, positive, negative }) => {
+              const supporting = Array.isArray(positive) ? positive : [];
+              const opposing = Array.isArray(negative) ? negative : [];
+              // Describe the evidence's presence, not a probability or outcome.
+              const factor_balance = supporting.length
+                ? (opposing.length ? "both_present" : "supporting_only")
+                : (opposing.length ? "opposing_only" : "no_factors");
+              return { area, supporting, opposing, factor_balance };
+            },
           ),
         },
         ashtakavarga: row.ashtakavarga,
