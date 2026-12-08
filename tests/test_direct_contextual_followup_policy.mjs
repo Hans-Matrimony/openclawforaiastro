@@ -15,6 +15,9 @@ void test("same writer receives contextual closing and exception rules without a
       const prompt = messages[0].content;
       assert.match(prompt, /ONE brief, context-specific follow-up question in its own final chat paragraph/);
       assert.match(prompt, /date bounds and any verdict before this question/);
+      assert.match(prompt, /Make the follow-up genuinely curiosity-driven/);
+      assert.match(prompt, /Avoid stock closing questions/);
+      assert.match(prompt, /withhold an answer, imply a hidden prediction, or pressure the user to reply/);
       assert.match(prompt, /payment or access replies, birth intake/);
       assert.match(prompt, /explicit requests for no questions or listening only/);
       assert.match(prompt, /Never repeat a question already answered or just asked/);
@@ -26,6 +29,11 @@ void test("same writer receives contextual closing and exception rules without a
       assert.match(prompt, /named running or upcoming antardasha\/mahadasha/);
       assert.match(prompt, /never invent a period lord, placement, date or association/);
       assert.match(prompt, /ONE short separate reason paragraph immediately after the timing bubble/);
+      assert.match(prompt, /one compact sentence of about 15-22 words/);
+      assert.match(prompt, /Preserve material opposing evidence/);
+      assert.match(prompt, /Select AT MOST TWO factors total/);
+      assert.match(prompt, /Do not choose two supportive factors while omitting a material opposing factor/);
+      assert.match(prompt, /never merge the reason into the opening/);
       assert.match(prompt, /only when an adult explicitly welcomes it/);
       assert.match(prompt, /Stay platonic when age is unknown or the user is a minor/);
       assert.match(prompt, /Do not add a verdict to greetings, acknowledgments, emotional support, payment, birth intake/);
