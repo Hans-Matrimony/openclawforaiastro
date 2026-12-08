@@ -20,6 +20,7 @@ void test("same writer receives contextual closing and exception rules without a
       assert.match(prompt, /Never repeat a question already answered or just asked/);
       assert.match(prompt, /Do not repeat the last assistant question, even with different words/);
       assert.match(prompt, /Do not run a fresh chart or timing calculation unless/);
+      assert.match(prompt, /this yes is an acknowledgment, not a new astrology question: do not recalculate or restate that reading/);
       assert.match(prompt, /never tum, tumhara, tumhari, tu, tera or tujhe/);
       assert.match(prompt, /No qualifying window by itself is not unfavorable evidence/);
       assert.match(prompt, /named running or upcoming antardasha\/mahadasha/);
