@@ -7,7 +7,16 @@
 // https://cgwb.gov.in/cgwbpnm/public/uploads/documents/17450213821162590693file.pdf
 // SBI branch directory uses the alternate spelling Banki Mogra:
 // https://sbi.bank.in/documents/136/1364568/Working%2BBranches%2B15042020.pdf/b0771189-c605-0a6d-f056-bdf5523bd272
+// Runni Saidpur: India Post confirms the town/district/PIN 843328:
+// https://www.indiapost.gov.in/sites/PostalCircles/Bihar/Lists/SpeedPostCenters/Offices%20having%20Speed%20Post%20facility.pdf
+// GeoNames locality reference (Runi Saiyadpur, ID 1257981, CC BY 4.0):
+// https://mapcarta.com/14861640 . Locality coordinates, not an address-level point.
+const runniRegions = ["Sitamarhi", "Bihar", "Sitamarhi Bihar", "843328", "Pincode 843328",
+  "Sitamarhi Bihar 843328", "Sitamarhi Bihar Pincode 843328", "Bihar Pincode 843328"];
 const locations = [
+  ...["Runni Saidpur", "Runnisaidpur", "Runisaidpur", "Runi Saidpur", "Runi Saiyadpur"].map(name => ({
+    name, latitude: 26.37456, longitude: 85.49053, regions: runniRegions,
+  })),
   { name: "Banki Mongra", latitude: 22.40702, longitude: 82.60867, regions: ["Korba", "Chhattisgarh", "Korba Chhattisgarh", "CG"] },
   { name: "Banki Mogra", latitude: 22.40702, longitude: 82.60867, regions: ["Korba", "Chhattisgarh", "Korba Chhattisgarh", "CG"] },
   { name: "Hassan", latitude: 13.00715, longitude: 76.0962, regions: ["Karnataka"] },

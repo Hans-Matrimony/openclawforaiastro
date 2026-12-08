@@ -201,6 +201,25 @@ void test("unlisted birth towns resolve from source data without a nearby-city s
   assert.equal(geocode("Banki Mogra, Odisha"), null);
 });
 
+void test("Runni Saidpur qualified locality and PIN resolve without discarding contradictory qualifiers", () => {
+  for (const name of ["Runni Saidpur", "Runni Saidpur Sitamarhi Bihar Pincode 843328", "Runnisaidpur, Sitamarhi, Bihar",
+      "Runi Saidpur, Bihar, 843328", "Runisaidpur Sitamarhi Bihar 843328"]) {
+    const result = geocode(name);
+    assert.equal(result?.latitude, 26.37456, name);
+    assert.equal(result?.longitude, 85.49053, name);
+    assert.equal(result?.tzOffset, "+05:30", name);
+  }
+  const chart = get_horoscope_predictions({
+    birth_date: "05/06/1995", birth_time: "04:30",
+    location_name: "Runni Saidpur Sitamarhi Bihar Pincode 843328",
+  });
+  assert.ok(chart);
+  assert.doesNotMatch(JSON.stringify(chart), /birthplace_unresolved|NaN/);
+  for (const name of ["Runni Saidpur Sitamarhi Bihar Pincode 843329", "Runni Saidpur Maharashtra", "Runnisaidpur, Bihar, USA"]) {
+    assert.equal(geocode(name), null, name);
+  }
+});
+
 void test("contradictory states and unsupported places do not become guessed coordinates", () => {
   assert.equal(indiaPlace("Madhubani Maharashtra India"), null);
   assert.equal(indiaPlace("Unlisted Fictional Village"), undefined);
