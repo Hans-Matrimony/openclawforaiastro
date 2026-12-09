@@ -1,0 +1,189 @@
+import places from "./india-places.json" with { type: "json" };
+import regions from "./india-regions.json" with { type: "json" };
+import supplementalPlaces from "./india-supplemental-places.json" with { type: "json" };
+import administrativePlaces from "./india-admin-centre-places.json" with { type: "json" };
+import { settlementRows } from "./india-settlement-fallback.mjs";
+
+const normalize = (text) => String(text ?? "").normalize("NFKD")
+  .replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const index = new Map();
+// Source-backed corrections replace the matching GeoNames ID, avoiding a
+// second conflicting entry (for example Nipani's incorrect border state).
+const correctedIds = new Set(supplementalPlaces.map(row => row[0]));
+for (const sourceRow of [...places.filter(row => !correctedIds.has(row[0])), ...administrativePlaces.filter(row => !correctedIds.has(row[0])), ...supplementalPlaces]) {
+  // The Odisha government locates Chainpal Colony within Talcher, Angul,
+  // and the locality directory maps it to the existing Chainpal point.
+  // https://www.optcl.co.in/writereaddata/Tender/275123125109TSpec_04_2023-24.pdf
+  // https://indiamapia.com/Anugul/Chainpal_Colony.html
+  const row = sourceRow[0] === 10281811
+    ? [...sourceRow.slice(0, 6), [...sourceRow[6], 'Chainpal Colony'], [...(sourceRow[7] ?? []), 'Talcher', 'Talcher Sadar', '759104'], ...sourceRow.slice(8)]
+    : sourceRow;
+  for (const alias of row[6]) {
+    const key = normalize(alias);
+    if (!key) continue;
+    const rows = index.get(key) ?? [];
+    if (!rows.includes(row)) rows.push(row);
+    index.set(key, rows);
+  }
+}
+
+// Official bilingual town name: https://balodabazar.gov.in/ and
+// https://balodabazar.gov.in/en/about-district/. Reuse the existing reference
+// point and qualifier checks; a district mention never selects a nearby village.
+for (const alias of ['बलौदाबाजार', 'बलौदा बाजार', 'बलौदा बाज़ार']) {
+  const rows = index.get(normalize('Baloda Bazar'));
+  if (rows) {
+    index.set(normalize(alias), rows);
+  }
+}
+// The district administration uses Mohammadabad; the existing source record
+// spells the same Ghazipur town Muhammadabad. Preserve other namesakes.
+// https://ghazipur.nic.in/contact-directory/
+const ghazipurTown = (index.get(normalize('Muhammadabad')) ?? [])
+  .filter(row => normalize(row[5]) === 'ghazipur');
+if (ghazipurTown.length) {
+  const key = normalize('Mohammadabad');
+  index.set(key, [...new Set([...(index.get(key) ?? []), ...ghazipurTown])]);
+}
+
+// Official bilingual city name: https://jalna.gov.in/ and
+// https://jalna.gov.in/en/about-district/administrative-setup/.
+// Reuse the existing point; do not infer a different town from its district.
+const jalnaCity = (index.get(normalize('Jalna')) ?? [])
+  .filter(row => normalize(row[4]) === 'maharashtra' && normalize(row[5]) === 'jalna');
+if (jalnaCity.length) {
+  const key = normalize('जालना');
+  index.set(key, [...new Set([...(index.get(key) ?? []), ...jalnaCity])]);
+}
+
+const cityLabels = new Set(['city', 'सिटी', 'शहर'].map(normalize));
+function cityQualifier(text) {
+  const words = text.split(' ');
+  // Only a label immediately after a known full place alias is redundant.
+  // Unknown neighbourhoods and contradictory regions still have to match.
+  return cityLabels.has(words[0]) ? words.slice(1).join(' ') : text;
+}
+
+const stateAliases = {
+  "uttar pradesh": ["up"], "madhya pradesh": ["mp"], "west bengal": ["wb"],
+  "bihar": ["br"], "chhattisgarh": ["cg"], "maharashtra": ["mh"],
+  "uttarakhand": ["uttaranchal"], "odisha": ["orissa"], "tamil nadu": ["tn"],
+  "gujarat": ["gujrat"],
+};
+const districtAliases = {
+  "ahmadabad": ["amdabad", "amdavad", "amadavad"],
+  "jalgaon": ["jalgav"],
+  // Common omitted-vowel spelling, restricted to the existing district
+  // qualifier. Never changes a village name or its reference coordinates.
+  "muzaffarnagar": ["muzaffarnagr"],
+};
+// Spoken Marathi gaav/gaon variants apply only to an already known qualifier,
+// never to a village name or to coordinates. Canonical administration:
+// https://jalgaon.gov.in/en/tehsil/ and /en/villages/.
+const qualifierAliases = { "chalisgaon": ["chalisgav", "chalisgaav"], "maharashtra": ["maharastr"] };
+
+function qualifiersMatch(text, row) {
+  // Some village names have multiple known namesakes within the same district.
+  // Resolve such a supplemental record only with its explicit required taluka.
+  if (row[8]?.length && !row[8].some(value => (` ${text} `).includes(` ${normalize(value)} `))) return false;
+  const state = normalize(row[4]), district = normalize(row[5]);
+  const abbreviations = stateAliases[state] ?? [];
+  const phrases = [state, district, ...(districtAliases[district] ?? []), ...(row[7] ?? []), ...abbreviations,
+    ...abbreviations.filter(alias => /^[a-z]{2}$/.test(alias)).map(alias => alias.split("").join(" ")),
+    ...(regions.states[row[4]] ?? []), ...(regions.districts[row[4]]?.[row[5]] ?? []),
+    ...regions.country, "तालुका", "जिल्हा", "जिला"]
+    .map(normalize).filter(Boolean).flatMap(p => [p, ...(qualifierAliases[p] ?? [])])
+    .sort((a, b) => b.length - a.length);
+  // User-authored addresses often retain spoken labels such as "gav hai teh".
+  // Remove those labels only from the qualifier tail, never from the village
+  // alias itself. Every remaining state, district and postcode must still match.
+  let remaining = text.replace(/\b(?:district|dist|state|village|gaon|gaav|gav|gaw|hai|jila|zila|block|prakhand|tehsil|tahsil|teh|taluka|taluk|tq|pin|pincode|postal|code)\b/gu, "").replace(/(?:तालुका|जिल्हा|जिला)/gu, "").replace(/\s+/gu, " ").trim();
+  while (remaining) {
+    const phrase = phrases.find(p => remaining === p || remaining.startsWith(p + " "));
+    if (!phrase) return false;
+    remaining = remaining.slice(phrase.length).trim();
+  }
+  return true;
+}
+
+// Exact name/alias lookup only. Never choose a nearby city or the largest
+// population when the supplied state/district still leaves multiple places.
+export function indiaPlace(value) {
+  const direct = indiaPlaceOrdered(value);
+  const text = normalize(value);
+  if (direct || index.has(text) || text.length > 200) return direct;
+  // A state may precede the town in a supplied address. Move only a known
+  // state label, retaining every other word and the original qualifier checks.
+  const matches = new Map();
+  for (const state of Object.keys(regions.states)) {
+    const labels = [state, ...(regions.states[state] ?? []), ...(stateAliases[normalize(state)] ?? [])];
+    for (const label of labels.map(normalize).filter(Boolean)) {
+      if (!text.startsWith(label + ' ')) continue;
+      const candidate = indiaPlaceOrdered(text.slice(label.length).trim() + ' ' + normalize(state));
+      if (candidate) matches.set(JSON.stringify(candidate), candidate);
+    }
+  }
+  return matches.size === 1 ? [...matches.values()][0] : direct;
+}
+
+function indiaPlaceOrdered(value) {
+  const labelledVillage = /^village\s+/.test(normalize(value));
+  const supplied = String(value ?? '').trim();
+  // Retain literal full names first. Closed conversational wrappers do not
+  // change the place ("In Jalna city", "सिटी जालना जी"). Never extract a
+  // familiar city from arbitrary address prose or discard its qualifiers.
+  const unwrapped = index.has(normalize(supplied)) ? supplied : supplied
+    .replace(/^(?:in|city|सिटी|शहर)\s+/iu, '')
+    .replace(/\s+(?:ji|जी)$/iu, '');
+  const normalized = normalize(unwrapped).replace(/^village\s+/, '');
+  // Closed input spelling correction with an explicit state, not fuzzy
+  // geography or a village-to-city substitution. Reuse the existing Jhansi
+  // point; extra locality words or contradictory qualifiers stay unresolved.
+  const jhansiWithState = /^(?:(?:up|uttar pradesh) (?:jhansi|jhasie)|jhasie (?:up|uttar pradesh))$/.test(normalized);
+  // Gazette and district sources identify Talcher as a town in Angul district.
+  // Reverse this exact district-first wording without accepting extra locations.
+  const angulFirst = /^(?:angul|anugul)(?: district)? talcher(?: odisha| orissa)?$/.test(normalized);
+  const text = jhansiWithState ? 'jhansi uttar pradesh' : angulFirst ? 'talcher angul odisha' : normalized, words = text.split(" ");
+  let knownName = false;
+  for (let end = words.length; end > 0; end--) {
+    const rows = index.get(words.slice(0, end).join(" "));
+    if (!rows) continue;
+    knownName = true;
+    const qualifier = cityQualifier(words.slice(end).join(" "));
+    const matching = rows.filter(row => qualifiersMatch(qualifier, row));
+    const canonical = matching.filter(row => normalize(row[1]) === words.slice(0, end).join(" "));
+    const matches = canonical.length ? canonical : matching;
+    if (matches.length > 1) return null;
+    if (!matches.length) {
+      // A curated namesake may require a taluka even though its supplied
+      // state/district already match. Do not silently select a different
+      // expanded-source village while that qualifier remains unresolved.
+      const pendingQualifier = rows.some(row => row[8]?.length &&
+        qualifiersMatch(qualifier, row.slice(0, 8)));
+      if (pendingQualifier) return null;
+      continue;
+    }
+    const row = matches[0];
+    return { name: row[1], latitude: row[2], longitude: row[3], tzOffset: "+05:30" };
+  }
+  // Existing resolved cities and existing ambiguities always win. Only an
+  // unmatched place reaches the expanded source; never rank by population.
+  if (text.length > 200 || words.length > 24) return knownName || labelledVillage ? null : undefined;
+  for (let end = words.length; end > 0; end--) {
+    const alias = words.slice(0, end).join(" ");
+    // Preserve the expanded GeoNames record, including its original point.
+    // Census village 247392 identifies Baisa Dih in Piro, Bhojpur, Bihar;
+    // the postal directory confirms 802207 and police station Piro.
+    // https://censusindia.gov.in/nada/index.php/catalog/260/download/690/DH_2011_1029_PART_A_DCHB_BHOJPUR.pdf
+    // https://www.mapsofindia.com/pincode/india/bihar/bhojpur/baisa-dih.html
+    const rows = (alias === 'baisa dih' ? [...settlementRows(alias), ...settlementRows('baisadih').filter(row => row[0] === 10837664)] : settlementRows(alias))
+      .map(row => row[0] === 10837664 ? [...row.slice(0, 7), [...(row[7] ?? []), 'Piro', 'Piru', '802207', 'PS Piro'], ...row.slice(8)] : row);
+    if (rows.length) knownName = true;
+    const matches = rows.filter(row => qualifiersMatch(cityQualifier(words.slice(end).join(" ")), row));
+    if (matches.length > 1) return null;
+    if (!matches.length) continue;
+    const row = matches[0];
+    return { name: row[1], latitude: row[2], longitude: row[3], tzOffset: "+05:30" };
+  }
+  return knownName || labelledVillage ? null : undefined;
+}

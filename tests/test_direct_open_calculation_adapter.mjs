@@ -151,7 +151,7 @@ for (const supplied of [true, false]) {
           }
           if (!body.response_format) {
             const evidence = JSON.parse(body.messages.at(-1).content);
-            assert.equal(evidence.status === "unavailable", !supplied);
+            assert.equal(evidence.status === "retry_arguments", !supplied);
           }
           return response(
             choice(body.response_format ? '{"ok":true,"issues":[]}' : "Here is the response."),
@@ -185,7 +185,7 @@ test("car argument errors are retryable and corrected purchase reaches the real 
         if (calls <= 3) {
           if (calls > 1) {
             const error = JSON.parse(body.messages.at(-1).content);
-            assert.equal(error.status, "unavailable");
+            assert.equal(error.status, "retry_arguments");
             assert.match(error.reason, /Retry/);
           }
           const args =
@@ -624,7 +624,7 @@ for (const mode of ["app", "web", "whatsapp", "invented", "assistant"]) {
           }
           if (!body.response_format) {
             const evidence = JSON.parse(body.messages.at(-1).content);
-            assert.equal(evidence.status === "unavailable", !valid);
+            assert.equal(evidence.status === "retry_arguments", !valid);
             if (valid) {
               assert.ok(evidence.event_timing);
             }

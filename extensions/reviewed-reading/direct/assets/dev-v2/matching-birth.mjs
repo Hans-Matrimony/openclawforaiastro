@@ -9,7 +9,8 @@ const REGIONS = [
   ["Ahmedabad|Surat|Vadodara|Rajkot", ["Gujarat"]],
   ["Jaipur|Jodhpur|Udaipur|Ajmer|Bikaner|Kota", ["Rajasthan"]],
   ["Kolkata|Howrah|Durgapur|Asansol|Siliguri", ["West Bengal"]],
-  ["Lucknow|Kanpur|Varanasi|Agra|Meerut|Ghaziabad|Noida|Allahabad|Prayagraj|Mathura|Vrindavan", ["Uttar Pradesh", "UP"]],
+  // District administration: https://jhansi.nic.in/about-district/
+  ["Lucknow|Kanpur|Varanasi|Agra|Meerut|Ghaziabad|Noida|Allahabad|Prayagraj|Mathura|Vrindavan|Jhansi", ["Uttar Pradesh", "UP"]],
   ["Faridabad|Gurugram|Gurgaon|Karnal|Panipat|Rohtak|Hisar", ["Haryana"]],
   ["Indore|Bhopal|Gwalior|Jabalpur", ["Madhya Pradesh"]],
   ["Patna|Gaya", ["Bihar"]],
@@ -35,6 +36,13 @@ const INTERNATIONAL = {
   Kathmandu: ["Asia/Kathmandu", ["Nepal", "Bagmati"]],
   Colombo: ["Asia/Colombo", ["Sri Lanka", "Western Province"]],
 };
+// Gazetteer macrons change spelling, not location. Keep the full city name
+// comparison; this must never turn a suburb or nearby village into that city.
+const cityKey = value => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export function isIndianMatchingCity(city) {
+  return REGIONS.some(([cities]) => cityKey(cities).split("|").includes(cityKey(city)));
+}
 
 function localClock(date, formatter) {
   const parts = Object.fromEntries(formatter.formatToParts(date).map(p => [p.type, p.value]));
@@ -88,9 +96,9 @@ export function matchingBirth(date, time, place, geocode) {
   const loc = labels[0] === "kolhapur"
     ? {name:"Kolhapur",latitude:16.7,longitude:74 + 14 / 60,tzOffset:"+05:30"}
     : geocode(labels[0]);
-  if (!loc || loc.name.toLowerCase() !== labels[0]) throw new Error("Birthplace must be a supported exact city, not a guessed nearby location");
+  if (!loc || cityKey(loc.name) !== cityKey(labels[0])) throw new Error("Birthplace must be a supported exact city, not a guessed nearby location");
   const international = INTERNATIONAL[loc.name];
-  const region = REGIONS.find(([cities]) => cities.toLowerCase().split("|").includes(labels[0]));
+  const region = REGIONS.find(([cities]) => cityKey(cities).split("|").includes(cityKey(labels[0])));
   const qualifiers = international?.[1] || (region ? ["India", "IN", ...region[1]] : []);
   if (!qualifiers.length || labels.length > 3 || labels.slice(1).some(label => !qualifiers.some(value => value.toLowerCase() === label))) {
     throw new Error("Birthplace region or country is unsupported or conflicts with the selected city; confirm it");

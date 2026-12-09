@@ -4,23 +4,15 @@
   "files": [
     {
       "path": "engine.mjs",
-      "sha256": "46c71ddf55ccc772df03617df8123cebaf01e50e9d0c8385fe83eefbdb6e0c06",
+      "sha256": "7bd8d15908da4504ed9a849f00607282d5278e462247b600ea8af2aa645b6060",
       "source_revision": "fb060c30c10568ab9d954b9e990ba4696528e1a9",
       "upstream_sha256": "e3ab64bc053e6236b7da7c25bce75065aab0aac8a91da206d1a3a8430d2fee86",
       "adaptation_revision": "f9b80ebfff197c284b03a24d85106e99dd094652",
-      "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested.",
-      "non_instruction_lf_sha256": "a721c45c92095d402f650c902035f074368cb733b3c8b8b9118fd0dab2852174",
+      "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested. Added a bounded, source-attributed supplementary locality lookup and a typed unresolved-place error at the input boundary; ephemeris and natal/transit calculation bodies are unchanged. Added a source-attributed offline India populated-place reference for exact unlisted city/alias names and checked regional qualifiers; established exact cities and ephemeris calculation bodies are preserved.",
+      "non_instruction_lf_sha256": "6d1b6425504e80c1e941c32b4b1c0e43c5066d13c882dfa552a7739e77a8a3a9",
       "natal_core_lf_sha256": "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
       "matching_ruleset": "astrofriend-north-base-v1",
       "matching_adaptation_revision": "00091fa90bd897ce13978dd0bf809b92e7e3052d",
-      "city_addition": {
-        "city": "Alwar",
-        "latitude": 27.560932,
-        "longitude": 76.625015,
-        "tzOffset": "+05:30",
-        "source": "https://environment.rajasthan.gov.in/content/dam/environment/RPCB/NGTORDERS/Action%20plan-681-2018.pdf",
-        "scope": "Alwar and explicit Rajasthan/India qualifiers only; excluded from legacy substring matching so Talwara cannot resolve as Alwar. Calculation bodies unchanged; natal-core check removes only the documented location adaptation."
-      },
       "birth_time_adaptation": {
         "scope": "Natal/transit birth wall-clock conversion only; planetary calculation and interpretation bodies unchanged.",
         "iana": "Reuse the existing international-city timezone map and round-trip DST resolver from matching-birth.mjs.",
@@ -62,14 +54,85 @@
     {
       "path": "matching-birth.mjs",
       "source": "AstroFriend local matching implementation",
-      "sha256": "843d4f07f8dd14cf90c449cc17cb895beecd988e4ebbed2d5778eb5ec51b74b3",
+      "sha256": "79325a0e22eed8ebbbe016e2e746786789037434077d503d8c7c6f3ed86faaee",
       "city_addition": {
         "city": "Kolhapur",
         "latitude": 16.7,
         "longitude": 74.23333333333333,
         "source": "https://www.gazetteers.maharashtra.gov.in/cultural.maharashtra.gov.in/english/gazetteer/KOLHAPUR/places_Kolhapur.html",
         "scope": "Matching only; existing natal, transit and horary geocoding unchanged"
+      },
+      "city_spelling_compatibility": {
+        "city": "Jhansi",
+        "gazetteer_name": "Jhānsi",
+        "region_source": "https://jhansi.nic.in/about-district/",
+        "scope": "Matching input only; existing gazetteer point and natal calculations unchanged"
       }
+    },
+    {
+      "path": "city-locations.mjs",
+      "source": "GeoNames CC BY 4.0 and district government geographic references; exact locality inputs only; CGWB Korba locality reference and SBI spelling for Banki Mongra/Mogra; West Tripura official IGM Hospital directory and existing Agartala city reference",
+      "sha256": "0daac0bb070a21283b004ae33752045b06cd6253004c69951d3577763428d948"
+    },
+    {
+      "path": "india-place-lookup.mjs",
+      "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
+      "sha256": "72666f35f0c9c6b9dd724ac235bff63cd81b9f33b3542e6a0105ed1c08a7c66d",
+      "qualifier_correction": "Accept Muzaffarnagr only as an alias of the existing Muzaffarnagar district qualifier; preserve village identity, coordinates and conflicting-region rejection.",
+      "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used. Official Hindi Baloda Bazar aliases from https://balodabazar.gov.in/ and the Mohammadabad spelling from https://ghazipur.nic.in/contact-directory/ reuse existing locality points and retain state/district checks. A leading Village label is removed only for exact lookup; an unresolved labelled village cannot fall back to its district city. Official Jalna/जालना names from https://jalna.gov.in/ and closed city/in/honorific wrappers reuse the existing point while retaining conflicting-region and namesake checks. Source-backed Chainpal Colony alias and Talcher/Angul qualifiers reuse GeoNames 10281811 without moving its reference point; closed district-first Talcher spelling maps to existing town 1255143. Odisha OPTCL Chainpal postal documentation and IndiaMapia coordinate reference verified."
+    },
+    {
+      "path": "india-places.json",
+      "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
+      "sha256": "ed6bf693aa01f4e118149750cacb5ee8c07077a56f5ea394ba7a58a7c752d252"
+    },
+    {
+      "path": "india-places.LICENSE.txt",
+      "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
+      "sha256": "5ae036dc2c723405b818aa91ba4e73ca66d98e2d9954d622663f51cd6850c565"
+    },
+    {
+      "path": "india-regions.json",
+      "sha256": "119cc578a8078e94e8433745da2eb5cae689ffd94e10de95814c5b49a4e3d3f4",
+      "source": "GeoNames India ADM1, ADM2 and PCLI multilingual aliases, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt"
+    },
+    {
+      "path": "india-supplemental-places.json",
+      "sha256": "cf1ce517a31945db6e1148a37f7fa0de7d675a2bb235e1f273d55752dd8475b3"
+    },
+    {
+      "path": "india-supplemental-places.LICENSE.txt",
+      "sha256": "08ddec688676ca9327358c885d39d4b00f389e51873be5928c78677226ccb253"
+    },
+    {
+      "path": "india-admin-centre-places.json",
+      "source": "GeoNames India snapshot, CC BY 4.0; source and exact selection in india-admin-centre-places.LICENSE.txt",
+      "sha256": "556b934d0070fbb42c3d825d3a2b2f883ae631f9a5b3f447a92a139e67627766"
+    },
+    {
+      "path": "india-admin-centre-places.LICENSE.txt",
+      "source": "GeoNames India snapshot, CC BY 4.0; source and exact selection in india-admin-centre-places.LICENSE.txt",
+      "sha256": "27443ccbb7805817e32bc0f900ae59a502acfdace3ab9ca68df77633d772fdb5"
+    },
+    {
+      "path": "india-settlement-fallback.mjs",
+      "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
+      "sha256": "98d0e1b571218ec40691b40f7ff8f66fdb37c96d1d02d0affd0911caed3aec7f"
+    },
+    {
+      "path": "india-settlement-shards/manifest.json",
+      "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
+      "sha256": "faa7fc6247ce0ee18a9b43d7b18174eabc41efd41cc3119d55b279b79e255565"
+    },
+    {
+      "path": "india-settlement-shards.LICENSE.txt",
+      "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
+      "sha256": "c4dd2edcda5e9baa933cb2d6010da916472df515cb6b858de06bfdc477a0077e"
+    },
+    {
+      "path": "country-qualified-city.mjs",
+      "sha256": "fd42f9f9f8c86ed9cb131ea044b8b445cac21088e059742008296d7a9bcce318",
+      "adaptation": "Input-only adapter: country-only India/IN suffixes reuse the existing bundled Indian city point; other qualifiers remain unchanged."
     }
   ]
 }

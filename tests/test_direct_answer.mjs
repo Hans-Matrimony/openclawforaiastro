@@ -64,7 +64,7 @@ void test("asset provenance records the matching adaptation and preserves the na
     fs.readFileSync(new URL("provenance.json", assets), "utf8").replace(/^\uFEFF/, ""),
   );
   assert.equal(provenance.source_revision, "c7d63bb92bfb35bf11a8a4748b40a9afd22cc742");
-  assert.equal(provenance.files.length, 9);
+  assert.equal(provenance.files.length, 22);
   assert.equal(
     provenance.files.find((file) => file.path === "engine.mjs").source_revision,
     "fb060c30c10568ab9d954b9e990ba4696528e1a9",
@@ -78,29 +78,45 @@ void test("asset provenance records the matching adaptation and preserves the na
     );
   }
   const engine = provenance.files.find((file) => file.path === "engine.mjs");
-  const preservedNatalCore = fs.readFileSync(new URL("engine.mjs", assets), "utf8")
+  const preservedNatalCore = fs
+    .readFileSync(new URL("engine.mjs", assets), "utf8")
     .replace(/\r\n?/g, "\n")
     .split("export function get_match_report")[0]
     .replace("  return localBirthTime(Date.UTC(yyyy, mm - 1, dd, hh, mi), loc);", "  const tz = loc.tzOffset || \"+05:30\";\n  const [tzH, tzM] = tz.split(\":\").map(Number);\n  const sign = tz.startsWith(\"-\") ? -1 : 1;\n  const utc = new Date(Date.UTC(yyyy, mm - 1, dd, hh - sign * tzH, mi - sign * tzM));\n  return { utc, loc };")
-    .replace(
-      "  // Alwar city, RPCB action plan: 27\u00b033'39.3552\" N, 76\u00b037'30.0540\" E.\n",
-      "",
-    )
-    .replace(
-      "  // https://environment.rajasthan.gov.in/content/dam/environment/RPCB/NGTORDERS/Action%20plan-681-2018.pdf\n",
-      "",
-    )
-    .replace('  ["Alwar", 27.560932, 76.625015, "+05:30"],\n', "")
-    .replace("  const exact = CITIES.find(c => c[0].toLowerCase() === q || (c[0] === \"Alwar\" && /^alwar[,\\s]+rajasthan(?:[,\\s]+india)?$/.test(q)));", "  const exact = CITIES.find(c => c[0].toLowerCase() === q);")
-    .replace("  const partial = CITIES.find(c => c[0] !== \"Alwar\" && (c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase())));", "  const partial = CITIES.find(c => c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase()));")
     .replace('import { gunaMilan } from "./guna-milan.mjs";\n', "")
     .replace('import { matchingBirth, localBirthTime } from "./matching-birth.mjs";\n', "")
-    .replace("function runChart(dateStr, timeStr, locationName, checkedBirth) {", "function runChart(dateStr, timeStr, locationName) {")
-    .replace("const { utc, loc } = checkedBirth || parseBirth(dateStr, timeStr, locationName);", "const { utc, loc } = parseBirth(dateStr, timeStr, locationName);");
-  assert.equal(createHash("sha256").update(preservedNatalCore).digest("hex"),
-    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b");
-  assert.equal(engine.natal_core_lf_sha256,
-    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b");
+    .replace('import { supplementalLocation } from "./city-locations.mjs";\n', "")
+    .replace('import { indiaPlace } from "./india-place-lookup.mjs";\n', "")
+    .replace('import { countryQualifiedIndianCity } from "./country-qualified-city.mjs";\n', "")
+    .replace("(countryQualifiedIndianCity(q) || q)", "q")
+    .replace(
+      "  if (!exact) {\n    const reference = indiaPlace(name);\n    if (reference !== undefined) return reference;\n  }\n",
+      "",
+    )
+    .replace(
+      "  const supplemental = supplementalLocation(name);\n  if (supplemental !== undefined) return supplemental;\n",
+      "",
+    )
+    .replace(
+      'if (!loc) throw Object.assign(new Error("Birthplace could not be resolved"), {code: "birthplace_unresolved"});',
+      'if (!loc) throw new Error("Location not found in city database: " + locationName + " — ask user for nearest big city");',
+    )
+    .replace(
+      "function runChart(dateStr, timeStr, locationName, checkedBirth) {",
+      "function runChart(dateStr, timeStr, locationName) {",
+    )
+    .replace(
+      "const { utc, loc } = checkedBirth || parseBirth(dateStr, timeStr, locationName);",
+      "const { utc, loc } = parseBirth(dateStr, timeStr, locationName);",
+    );
+  assert.equal(
+    createHash("sha256").update(preservedNatalCore).digest("hex"),
+    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
+  );
+  assert.equal(
+    engine.natal_core_lf_sha256,
+    "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
+  );
   assert.equal(engine.matching_ruleset, "astrofriend-north-base-v1");
   const calculationSource = fs
     .readFileSync(new URL("engine.mjs", assets), "utf8")

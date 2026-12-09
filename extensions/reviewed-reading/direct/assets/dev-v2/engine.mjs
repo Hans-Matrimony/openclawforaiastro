@@ -4,6 +4,9 @@
 import sweph from "sweph";
 import { gunaMilan } from "./guna-milan.mjs";
 import { matchingBirth, localBirthTime } from "./matching-birth.mjs";
+import { supplementalLocation } from "./city-locations.mjs";
+import { indiaPlace } from "./india-place-lookup.mjs";
+import { countryQualifiedIndianCity } from "./country-qualified-city.mjs";
 
 const C = sweph.constants;
 sweph.set_sid_mode(C.SE_SIDM_LAHIRI, 0, 0);
@@ -267,9 +270,6 @@ function areaSignals(chart, dasha, sarva) {
 
 // ---------- geocoding (bundled cities) ----------
 const CITIES = [
-  // Alwar city, RPCB action plan: 27°33'39.3552" N, 76°37'30.0540" E.
-  // https://environment.rajasthan.gov.in/content/dam/environment/RPCB/NGTORDERS/Action%20plan-681-2018.pdf
-  ["Alwar", 27.560932, 76.625015, "+05:30"],
   ["Mumbai", 19.076, 72.8777, "+05:30"], ["Delhi", 28.6139, 77.209, "+05:30"], ["New Delhi", 28.6139, 77.209, "+05:30"],
   ["Bangalore", 12.9716, 77.5946, "+05:30"], ["Bengaluru", 12.9716, 77.5946, "+05:30"], ["Hyderabad", 17.385, 78.4867, "+05:30"],
   ["Chennai", 13.0827, 80.2707, "+05:30"], ["Kolkata", 22.5726, 88.3639, "+05:30"], ["Pune", 18.5204, 73.8567, "+05:30"],
@@ -304,18 +304,24 @@ const CITIES = [
 ];
 
 export function geocode(name) {
+  const supplemental = supplementalLocation(name);
+  if (supplemental !== undefined) return supplemental;
   const q = String(name || "").trim().toLowerCase();
   if (!q) return null;
-  const exact = CITIES.find(c => c[0].toLowerCase() === q || (c[0] === "Alwar" && /^alwar[,\s]+rajasthan(?:[,\s]+india)?$/.test(q)));
+  const exact = CITIES.find(c => c[0].toLowerCase() === (countryQualifiedIndianCity(q) || q));
+  if (!exact) {
+    const reference = indiaPlace(name);
+    if (reference !== undefined) return reference;
+  }
   if (exact) return { name: exact[0], latitude: exact[1], longitude: exact[2], tzOffset: exact[3] };
-  const partial = CITIES.find(c => c[0] !== "Alwar" && (c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase())));
+  const partial = CITIES.find(c => c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase()));
   if (partial) return { name: partial[0], latitude: partial[1], longitude: partial[2], tzOffset: partial[3] };
   return null;
 }
 
 function parseBirth(dateStr, timeStr, locationName) {
   const loc = geocode(locationName);
-  if (!loc) throw new Error("Location not found in city database: " + locationName + " — ask user for nearest big city");
+  if (!loc) throw Object.assign(new Error("Birthplace could not be resolved"), {code: "birthplace_unresolved"});
   const m = String(dateStr).match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
   const t = String(timeStr).match(/(\d{1,2}):(\d{2})/);
   if (!m || !t) throw new Error("Bad date/time format (need DD/MM/YYYY and HH:MM)");

@@ -1,0 +1,119 @@
+import { spellingTownSource } from "./spelling-town-source.mjs";
+
+// Reuse explicit self address qualifiers even when the bare name resolves to
+// a different namesake. Assistant prose is context, never birth-place evidence.
+const nameKey = text => text.normalize("NFKD").replace(/\p{M}/gu, "").trim().toLowerCase();
+const unsafe = /\b(?:not|wrong|incorrect|galat|nahi|nahin|example|suppose|assume|imagine|guessed)\b/iu;
+const relative = /\b(?:his|her|their|uska|uski|uske|wife|husband|girlfriend|boyfriend|son|daughter|beta|bete|beti|sister|brother|mother|father)\b|बेट[ाीे]|पत्नी|पति|बहन|भाई|उसक[ाीे]|उनक[ाीे]/iu;
+const selfPrefix = /^(?:mera|meri|my)\s+(?:gaon|gaav|gav|village|birthplace)(?:\s+(?:hai|is))?\s*[:,-]?$/iu;
+const placeLabel = /^(?:(?:birthplace|place|gaon|gaav|gav|village)\s*[:,-]?)?$/iu;
+const selfQuestion = (text) => !relative.test(text) &&
+  /\b(?:your|aapki|aapka|apki|apka|apni|apna|tumhari|tumhara)\b/iu.test(text) &&
+  /\b(?:birth|birthplace|janam|janm|gaon|village|tehsil|taluka)\b/iu.test(text);
+const selfDeclaration = (text) => !relative.test(text) && !unsafe.test(text) &&
+  /\b(?:my|mera|meri)\s+(?:birth|dob|details|janam|janm)\b/iu.test(text) &&
+  /(?<!\d)(?:\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}[./-]\d{1,2}[./-]\d{1,2})(?!\d)/u.test(text);
+
+// A previously saved hospital label is not a usable coordinate. Recover the
+// explicit city from a user-authored answer to a self birthplace question,
+// never from the assistant’s paraphrase or a different person’s details.
+function hospitalCitySource(value, savedPlace, resolve) {
+  if (!/\bhospital\b/iu.test(savedPlace)) return null;
+  const turns = [...(value.history ?? []).slice(-20), { role: "user", text: value.query }];
+  const candidates = [];
+  for (const [index, row] of turns.entries()) {
+    const text = typeof row.text === "string" ? row.text.trim() : "";
+    if (row.role !== "user" || !text || text.length > 160) continue;
+    if (relative.test(text) || unsafe.test(text)) {
+      if (candidates.length) return null;
+      continue;
+    }
+    const prior = turns[index - 1];
+    if (!candidates.length && (prior?.role !== "assistant" || !selfQuestion(prior.text ?? "") || !/\bhospital\b/iu.test(text))) continue;
+    const place = resolve(text);
+    if (place && place.name === "Agartala" && /\bagartall?a\b/iu.test(text)) {
+      candidates.push({ message_index: index, text, place });
+    } else if (candidates.length && place && (place.latitude !== candidates[0].place.latitude || place.longitude !== candidates[0].place.longitude)) {
+      return null;
+    }
+  }
+  const latest = candidates.at(-1);
+  return latest ? { message_index: latest.message_index, text: latest.text } : null;
+}
+
+export function selfPlaceSource(value, savedPlace, resolve) {
+  if (typeof savedPlace !== "string" || !savedPlace.trim()) {
+    return null;
+  }
+  const name = savedPlace.trim();
+  const resolved = resolve(name);
+  if (!resolved) {
+    const hospital = hospitalCitySource(value, savedPlace, resolve);
+    if (hospital) return hospital;
+    const town = spellingTownSource(value, savedPlace, resolve);
+    if (town) {
+      return town;
+    }
+  }
+  // A genuinely qualified saved location keeps the existing profile-change
+  // flow. A bare-name match must not discard user-authored region evidence.
+  if (resolved && nameKey(resolved.name) !== nameKey(name)) {
+    return null;
+  }
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const anchor = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
+  const history = (value.history ?? []).slice(-20);
+  const turns = [...history, { role: "user", text: value.query }];
+  const matches = [];
+  for (const [index, turn] of turns.entries()) {
+    if (turn?.role !== "user" || typeof turn.text !== "string" || !anchor.test(turn.text)) {
+      continue;
+    }
+    if (unsafe.test(turn.text)) {
+      return null;
+    }
+    if (relative.test(turn.text)) {
+      continue;
+    }
+    const previousIndex = turns.slice(0, index).findLastIndex(row => row?.role === "assistant");
+    const previous = turns[previousIndex];
+    const personChanged = turns.slice(previousIndex + 1, index)
+      .some(row => row?.role === "user" && relative.test(row.text ?? ""));
+    const declarationIndex = turns.slice(0, index + 1).findLastIndex(row =>
+      row?.role === "user" && typeof row.text === "string" && selfDeclaration(row.text));
+    const declaredSelf = declarationIndex >= 0 && !turns.slice(declarationIndex + 1, index)
+      .some(row => row?.role === "user" && relative.test(row.text ?? ""));
+    for (const line of turn.text.split(/\r?\n/u)) {
+      const match = anchor.exec(line);
+      if (!match) {
+        continue;
+      }
+      const prefix = line.slice(0, match.index).trim();
+      if (!selfPrefix.test(prefix) && !(placeLabel.test(prefix) &&
+          ((!personChanged && selfQuestion(previous?.text ?? "")) || declaredSelf))) {
+        continue;
+      }
+      const text = line.slice(match.index).trim();
+      if (text.length > 160 || /[;]/u.test(text) || text.toLowerCase() === name.toLowerCase()) {
+        continue;
+      }
+      const place = resolve(text);
+      if (!place && !resolved) {
+        return null; // Do not ignore a conflicting newer user qualifier.
+      }
+      matches.push({ message_index: index, text, place });
+    }
+  }
+  if (resolved) {
+    const latest = matches.at(-1);
+    // An unresolved qualifier must fail its own lookup rather than quietly
+    // reverting to the successfully resolved bare namesake.
+    return latest ? { message_index: latest.message_index, text: latest.text } : null;
+  }
+  const points = new Set(matches.map(row => `${row.place.latitude},${row.place.longitude}`));
+  if (points.size !== 1) {
+    return null;
+  }
+  const selected = matches.at(-1);
+  return { message_index: selected.message_index, text: selected.text };
+}

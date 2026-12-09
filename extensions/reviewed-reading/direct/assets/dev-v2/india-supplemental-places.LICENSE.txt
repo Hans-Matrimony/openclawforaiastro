@@ -1,0 +1,180 @@
+Supplemental village reference, retrieved 2026-12-01.
+Coordinates and village name: OpenStreetMap contributors, ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://api.openstreetmap.org/api/0.6/node/9499278542.json
+Node version 1, timestamp 2022-02-11T21:45:31Z.
+This is a mapped village point, not a verified individual birth address.
+
+Administrative identity and Gundlavda alias: census village code 472192.
+https://www.slbcmadhyapradesh.in/frontmarquee/a02fae0d-6603-4991-b50e-7bf8d9f94f0b-URC_28082024_FINAL_FOR_UPLOAD.pdf
+Historical Shajapur district identity:
+https://censusindia.gov.in/nada/index.php/catalog/754/download/2666/DH_2011_2319_PART_A_DCHB_SHAJAPUR.pdf
+Fields: source ID, name, latitude, longitude, state, district, name aliases,
+record-specific administrative qualifiers. No nearby-city substitution.
+
+Sakri reference, retrieved 2026-12-02:
+Central Ground Water Board, Darbhanga district technical report,
+Annexure I: NHNS location data of Darbhanga district, Bihar, row 9,
+printed page 107 (PDF page 115): Sakri, 26.22378 N, 86.07729 E.
+https://cgwb.gov.in/cgwbpnm/public/uploads/documents/16996003651800945289file.pdf
+This is the published Sakri locality monitoring reference, not an individual
+birth address or a substitute for Darbhanga city or Manigachhi block centre.
+Administrative qualifier: Darbhanga district's official agriculture notice
+identifies Sangita Traders Sakri, Manigachhi:
+https://darbhanga.nic.in/agriculture/
+This independently sourced government reference is separate from the OSM row.
+
+Nipani administrative correction, retrieved 2026-12-02:
+GeoNames ID 1261309's existing locality point (16.399, 74.38285) is retained.
+Its incorrect Maharashtra state is corrected to Karnataka, Belagavi district.
+District government administrative identity (Nippani and Chikodi):
+https://belagavi.nic.in/en/tehsil/
+Independent government court-complex reference within Nipani:
+Karnataka Court Complexes Latitude and Longitude Statistics, page 1,
+Belagavi / Nipani Court Complex, 16.406639 N, 74.372056 E.
+https://cdnbbsr.s3waas.gov.in/s3ec01e4a93f0332b2519177ed55741ea4/uploads/2023/10/2023101196.pdf
+This corrects the locality's administrative identity; it does not substitute
+Chikodi or Belagavi city for Nipani and does not infer a birth address.
+
+Vitthalwadi, Wai, Satara reference, retrieved 2026-12-02:
+Maharashtra Groundwater Surveys and Development Agency, List of Digital Water
+Levels installed under Atal Bhujal Yojana, PDF page 18, row 1016:
+Satara / Wai / Vitthalwadi(NV) / MAHGW 644 / 17.944142 N, 73.816059 E.
+https://gsda.maharashtra.gov.in/wp-content/uploads/2025/08/DWLR-Atal-1133.pdf
+This is the published village monitoring reference, not a birth address or
+Wai/Satara city coordinates. Because namesakes exist, this row requires the
+explicit Wai taluka qualifier; Satara/Maharashtra alone does not select it.
+Optional ninth field: required qualifier aliases (at least one must be supplied).
+
+Bulandshahr alias update, retrieved 2026-12-03:
+Existing GeoNames record 1275120 supplies the unchanged city reference point.
+Government district portal uses Bulandshahr and the Bulandshahar spelling:
+https://bulandshahar.nic.in/
+District court identifies the headquarters as Bulandshahr city:
+https://bulandshahar.dcourts.gov.in/about-department/history/
+All original GeoNames aliases are preserved. Added lookup phrases containing
+shahar/city/apne ghar are closed conversational labels for that named city,
+not additional geographic names, household coordinates or nearby substitutions.
+
+Sagardighi / Sāgardīghi, retrieved 2026-12-03:
+GeoNames India snapshot PPL record 1257843: 24.29406 N, 88.09544 E,
+West Bengal admin1 28, Murshidabad admin2 333, Sagardighi admin3 2230.
+The zero population field is missing population data, not evidence of no town.
+This is the settlement record, NOT ADM3 record 12680718 or its area centre.
+https://www.geonames.org/1257843/sagardighi.html
+https://murshidabad.gov.in/subdivision-blocks/
+Bengali aliases সাগরদিঘি and সাগরদিঘী appear in government district/electoral records:
+https://murshidabad.gov.in/bn/document/৬০-সাগরদিঘি/
+https://voters.eci.gov.in/eroll/2026/s25/sir-draftroll/60/2026-EROLLGEN-S25-60-SIR-DraftRoll-Revision1-BEN-95-WI.pdf
+
+Maujpur, Delhi, retrieved 2026-12-03:
+GeoNames PPL record 8593723 from the hash-verified IN.zip snapshot supplies
+28.69032 N, 77.27367 E. No postal-code centroid or Delhi city point is used.
+https://www.geonames.org/8593723/maujpur.html
+Government village list identifies Maujpur under Yamuna Vihar subdivision:
+https://dmnortheast.delhi.gov.in/village/
+The source snapshot calls the district Shahdara; the current government list
+uses North East Delhi. Both supplied district qualifiers are recognized.
+Moujpur is a closed conversational spelling alias for this Delhi locality.
+An explicit Delhi, Shahdara or Yamuna Vihar qualifier is required; the bare
+name never selects this record over namesakes elsewhere in India.
+
+Arai / आरई / आराई, Baglan, retrieved 2026-12-03:
+GeoNames PPL record 10688489 from the hash-verified IN.zip snapshot supplies
+20.56047 N, 74.22981 E, Maharashtra / Nashik Division. This is the named
+settlement, not Satana town, a tehsil centroid or a postal-code estimate.
+Government Maharashtra village/surveyor list identifies आरई under Baglan:
+https://digitalsatbara.mahabhumi.gov.in/aaplichawdi/Document/ePeekSurveyorList/Nashik_Division.pdf
+The Roman Arai and supplied Marathi spellings are bound to that locality.
+An explicit Baglan/Satana qualifier is required to avoid namesakes.
+
+Buteri / बुटेरी, Bansur, retrieved 2026-12-04:
+OpenStreetMap node 6196762574, version 4 (2026-11-24T10:08:41Z), supplies
+the mapped village point 27.7302994 N, 76.2588072 E and postcode 301402:
+https://www.openstreetmap.org/api/0.6/node/6196762574.json
+Nominatim's corresponding node result identifies Bansur Tehsil,
+Kotputli-Behror, Rajasthan, 301402. OSM data is ODbL 1.0 as linked above.
+Administrative identity and Hindi spelling are independently supported by
+the Rajasthan revenue-village list, row 643, PDF page 24:
+https://forest.rajasthan.gov.in/content/dam/raj/forest/ForestDepartment/PDFs/REVENUE/List%20of%20Revenue%20villages_07122023.pdf
+This row retains the historical Alwar qualifier. Explicit Bansur/Bansoor,
+बानसूर or postcode 301402 is required. The point is the named village,
+not the Bansur/Kotputli town centre, a PIN centroid or a birth address.
+
+Bhuindhara / Bhuiendhara / भुईधरा, retrieved 2026-12-05:
+Existing GeoNames India PPL record 10538434 supplies 25.7904 N, 82.23816 E.
+https://download.geonames.org/export/dump/IN.zip
+https://www.geonames.org/10538434/bhuindhara.html
+The existing settlement shard already contains this coordinate; this curated
+row adds closed spelling/address aliases, not a nearby-town replacement.
+UP Jal Jeevan Mission identifies Bhuiendhara village 469253, Sujanganj, Jaunpur:
+https://jjm.up.gov.in/SiteReport/__School_Anganwadi_VeryfyStatus?Action1=28.1&DistrictId=520&M_Scheme_Status_Id=Yes&M_Scheme_Type_Id=School
+UP government village reports list भुईधरा, revenue code 201036, Machhlishahr:
+https://svamitva.up.gov.in/public/cmdashboard/villageformdetails.jsp?dcode=194&tcode=00983&type=form5
+https://upbhulekh.gov.in/GeoDashboard/public_report?distCode=194&tehsilCode=00983
+Require Uttar Pradesh, Jaunpur or Sujanganj in the supplied qualifiers to avoid
+Bihar namesakes, preserving the existing English village/state lookup.
+The local directional qualifier दक्षिण refers to the supplied village address;
+the coordinate remains the named VILLAGE REFERENCE, not a separately verified
+hamlet, home or individual birth address. No user-profile coordinates change.
+
+Sayal / Sayal D locality reference, retrieved 2026-12-05:
+OpenStreetMap village node 5178262658, version 2, 2026-11-24T07:49:11Z,
+supplies 23.6867445 N, 85.3230753 E and postcode 829125:
+https://api.openstreetmap.org/api/0.6/node/5178262658.json
+OpenStreetMap contributors, ODbL 1.0 as linked above. This is the mapped
+Sayal VILLAGE REFERENCE, not a mine bounding-box midpoint or a birth address.
+Government land-acquisition schedule ties Sayal D Colliery to Sayal village:
+https://forestsclearance.nic.in/DownloadPdfFile.aspx?FileName=0_0_111116121912121Complianceofthequery.pdf&FilePath=..%2Fwritereaddata%2FAddinfo%2F
+The environmental record identifies Sayal D in Ramgarh, Patratu tehsil:
+https://environmentclearance.nic.in/auth/FORM_A_PDF.aspx?cat_id=IA%2FJH%2FCMIN%2F27582%2F2015
+Ministry of Labour records also identify Syal D Colliery, PO Sayal, Ramgarh:
+https://cgit.labour.gov.in/cause-list?page=954
+Native spelling aliases retain the user-supplied locality text. Require
+Patratu, Ramgarh or 829125; bare Sayal/Jharkhand must not choose this point
+over the existing Sayal/Keredari namesake. No nearby-city substitution and
+no change to any stored customer coordinates is made.
+
+Chorma, Pakri Dayal, Purba Champaran, Bihar, retrieved 2026-12-05:
+Census 2011 village code 218492 identifies this village independently:
+https://censusindia.gov.in/nada/index.php/catalog/300/download/850/DH_2011_1002_PART_A_DCHB_PURBA_CHAMPARAN.pdf
+The Bihar registration-unit directory also lists native spelling चोरमा under
+पकड़ीदयाल, पूर्वी चम्पारण:
+https://des.bihar.gov.in/old/Publications/_VITAL%20DETAILS%20OF%20REGISTRATION%20UNITS.pdf
+Village boundary geometry published by Quantox Technologies / GISConvert:
+https://gisconvert.org/boundaries/bihar/purba-champaran/pakri-dayal/
+https://gisconvert.org/boundary-data/bihar/01052
+Publisher-declared Government Open Data License India:
+https://www.ogd.gov.in/license
+Retrieved GeoJSON SHA-256:
+086e516cab3eee3564161f9d488b0b7b794ec76b7100c483fdf122e05bbe0779
+Feature village_lgd 218492, village Chorma, taluka Pakri Dayal, district Purba
+Champaran, state Bihar; 199 vertices, one polygon ring. The area centroid is
+26.51104 N, 85.08615 E and lies inside the source village polygon. This is an
+APPROXIMATE VILLAGE REFERENCE, not a surveyed address or individual birthplace.
+No wetland point, nearby-town substitution or user-profile coordinate write is
+used. Keep the existing Chhattisgarh namesake separate; bare Latin Chorma is
+ambiguous, while explicit Bihar/Pakri Dayal qualifiers select this record.
+The existing GeoNames expanded-settlement row 10728076 (Chorma, Bilaspur,
+Chhattisgarh; 22.17047 N, 81.87706 E; qualifier Takhatpur) is also promoted
+unchanged into this small index. This preserves the namesake rather than
+allowing a new curated alias to hide the expanded-source result. GeoNames
+attribution and license remain those of the existing settlement source:
+https://www.geonames.org/10728076/chorma.html
+
+Maharajpura, Orchha, retrieved 2026-12-07:
+Census village 456518 belongs to Orchha (03416), historically Tikamgarh:
+https://censusindia.gov.in/nada/index.php/catalog/6615
+https://censusindia.gov.in/nada/index.php/catalog/764/download/2706/DH_2011_2307_PART_A_DCHB_TIKAMGARH.pdf
+Mapped village reference: OpenStreetMap node 12003467430, 25.3347561 N,
+78.5731888 E, place=village, name=Maharajpura:
+https://api.openstreetmap.org/api/0.6/node/12003467430.json
+OpenStreetMap contributors, ODbL 1.0 as linked above. This is a village
+reference, not an individual birth address. Orchha is now in Niwari; retain
+the historical Tikamgarh qualifier. Do not copy the source postcode into
+matching aliases because published directories conflict on that field.
+Keep GeoNames 6991516 (Mahārājpura, 24.73971 N, 78.81602 E) separately,
+promoted unchanged from the expanded settlement source. Bare Maharajpura
+and Maharajpura Tikamgarh remain ambiguous; Orchha selects the mapped village.
+https://www.geonames.org/6991516/maharajpura.html

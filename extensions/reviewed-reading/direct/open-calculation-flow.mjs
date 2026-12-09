@@ -75,7 +75,7 @@ export function removeRedundantTimingDisclaimer(reply) {
 const birthFieldsSchema = {
   type: "object",
   description:
-    "For birth details spread across replies or embedded in sentences, select date, time and place from user messages for the SAME person. Also use this when the user supplies their own details and their saved profile is incomplete. Copy exact substrings; use the latest explicit correction. Never infer missing AM/PM or use assistant text.",
+    "For self fields missing from the saved profile, or another person's details, select date, time and place from user messages for the SAME person. Copy exact substrings; use the latest explicit correction. Never infer missing AM/PM or use assistant text. Self fields already in the saved profile need not be repeated.",
   properties: Object.fromEntries(
     ["date", "time", "place"].map((field) => [
       field,
@@ -89,17 +89,70 @@ const birthFieldsSchema = {
           },
           text: {
             type: "string",
-            description: "Exact user-written field value, without labels or surrounding prose.",
+            description:
+              "Exact user-written field value, without labels or surrounding prose. For place, omit conversational endings such as me, mein, hai or a trailing question; for example select Mumbai Maharashtra from Mumbai Maharashtra me. Keep the actual locality and its district/state qualifiers.",
           },
+          ...(field === "time"
+            ? {
+                availability: {
+                  type: "string",
+                  enum: ["supplied", "unavailable"],
+                  description:
+                    "Use unavailable only when this person explicitly said their birth time is unknown or declined to provide it. Select that exact user statement and its index, such as No sure answering a birth-time question. It is not a clock to assume for calculation, and must not be requested again.",
+                },
+              }
+            : {}),
+          ...(field === "time"
+            ? {
+                period_source: {
+                  type: "object",
+                  description:
+                    "Only when the same person's clock and explicit AM/PM, morning or evening answer were supplied in separate user messages. Copy the exact closed daypart answer and its source index. Never infer a period or use an assistant summary.",
+                  properties: { message_index: { type: "integer" }, text: { type: "string" } },
+                  required: ["message_index", "text"],
+                  additionalProperties: false,
+                },
+              }
+            : {}),
+          ...(field === "date"
+            ? {
+                year_source: {
+                  type: "object",
+                  description:
+                    "Only when the day and named month were supplied separately from an explicit four-digit birth year for the same person. Copy the exact year and its user-message index; never infer a century.",
+                  properties: { message_index: { type: "integer" }, text: { type: "string" } },
+                  required: ["message_index", "text"],
+                  additionalProperties: false,
+                },
+              }
+            : {}),
+          ...(field === "place"
+            ? {
+                qualifier_sources: {
+                  type: "array",
+                  description:
+                    "When district, state or taluka were supplied in separate replies for this same locality, copy their exact user text and indices here. Keep place.text as the actual village/town; never replace a village with the district or taluka city.",
+                  minItems: 1,
+                  maxItems: 4,
+                  items: {
+                    type: "object",
+                    properties: { message_index: { type: "integer" }, text: { type: "string" } },
+                    required: ["message_index", "text"],
+                    additionalProperties: false,
+                  },
+                },
+              }
+            : {}),
         },
         required: ["message_index", "text"],
         additionalProperties: false,
       },
     ]),
   ),
-  required: ["date", "time", "place"],
+  required: [],
   additionalProperties: false,
 };
+
 export const openCalculationTools = SOURCE_TOOLS.filter((t) =>
   chartNames.has(bare(t.function.name)),
 )
@@ -207,7 +260,7 @@ export async function openCalculationFlow(
           text: String(text ?? "").slice(0, 8000),
           index,
         })),
-        profile: { birth: value.birth ?? null, update_status: value.profile_update_status ?? null },
+        profile: { birth: value.birth ?? null, update_status: value.profile_update_status ?? null, ownership_conflict: value.profile_owner_conflict ?? null },
         user_context: {
           name: value.user_name ?? null,
           neutral_fragment_language_hint: value.language ?? null,
@@ -232,6 +285,7 @@ export async function openCalculationFlow(
       role: "system",
       content:
         instruction +
+        "\nIf the user supplied their birth day/month and four-digit year in separate replies, select the exact day and named month as birth_fields.date.text and the exact four-digit year with its own index as birth_fields.date.year_source. Use only user-authored sources for the same person, including explicit year corrections. Do not ask them to rewrite an already supplied date in another format.\n" + "\nIf the clock and explicit morning/evening or AM/PM answer were supplied in separate user messages for the same person, use birth_fields.time.text for the exact clock and time.period_source for the exact daypart answer and its own message_index. Never infer a period or use assistant text.\n" + "\nIf a birthplace was clarified across replies, retain the actual village/town as birth_fields.place.text and use place.qualifier_sources for the user's exact state, district and taluka replies for that place. Do not use a bare district or taluka city as a substitute for the user's village, and do not ask again for a qualifier already supplied.\n" +
         "\nFor a fresh question about when a personal event will happen, call calculate_event_timing for the requested topic. A natal reading, transit or period schedule alone cannot establish an event date. Use both month/year bounds only from a returned selected event window. A successful result without a selected window needs a short natural explanation, not a verification-failure message or a refusal-to-guess sentence." +
         "\nA request not to use saved memory excludes saved_context, not the supplied profile or birth details provided in this conversation. Use those explicit details unless the user also asks not to use their profile or birth details. Do not ask for already supplied birth fields merely because memory is excluded." +
         "\nChat style: be concise and conversational. For an ordinary single question, aim for 40-65 words total in two or three small bubbles, usually one short sentence per bubble and around 15-25 words each. A simple acknowledgment or emotional-support reply can be shorter. Give the direct answer first, then only the most relevant reason or balanced difficulty. Keep both calculated month/year boundaries, the correct person, negation and any limitation that changes the meaning. Use everyday words instead of numbered-house lists or jargon unless requested. Avoid greetings, repeated conclusions, filler and separate uncertainty disclaimers. When useful, a warm acknowledgment or one brief follow-up should fit within this reply rather than become extra paragraphs. If the user asks for a detailed, multi-part or technical answer, use the space needed to answer all parts; do not omit facts merely to meet the default length. Never truncate a sentence or remove emotional warmth to save words." +
@@ -256,7 +310,7 @@ export async function openCalculationFlow(
     names = new Set(openCalculationTools.map((t) => t.function.name));
   let modelCalls = 0,
     toolCalls = 0,
-    repairs = 0;
+    repairs = 0, argumentRepairs = 0;
   const call = async (body) => {
     signal?.throwIfAborted();
     if (++modelCalls > 8) {
@@ -300,8 +354,11 @@ export async function openCalculationFlow(
           signal?.throwIfAborted();
           result = {
             status: "unavailable",
+            ...(error.code === "birthplace_unresolved" ? {reason_code:"birthplace_unresolved"} : {}),
             reason:
-              error.code === "birth_details_required"
+              error.code === "birthplace_unresolved"
+                ? "Keep the supplied date, time and exact locality. Ask only for a NEW local-language spelling or tehsil if needed; do not repeat known birth details or substitute a nearby city."
+                : error.code === "birth_details_required"
                 ? "Confirmed birth details are missing for the requested person."
                 : "The requested calculation failed; no event or chart fact is established.",
           };
@@ -323,15 +380,17 @@ export async function openCalculationFlow(
     // The optional second model call must not gate the direct writer path.
     // Tool execution, user-authored birth sources and complete-output checks
     // still apply before a reply reaches this boundary.
+    const latest = evidence.at(-1)?.result;
+    if (!reviewEnabled && latest?.status === "retry_arguments" && argumentRepairs++ < 1) {
+      messages.push({role:"assistant",content:reply},{role:"user",content:"Correct the calculation arguments using exact user-authored details already supplied. Do not ask for those details again. Continue the pending question."});
+      continue;
+    }
+    const successful = evidence.filter(e => !["unavailable","needs_birth_details","precision_unavailable","confirmation_required","retry_arguments"].includes(e.result?.status));
+    const needsDetails = latest && (["needs_birth_details","confirmation_required"].includes(latest.status) || latest.reason_code === "birthplace_unresolved");
     const result = () => ({
-      reply,
-      modelCalls,
-      tools: [
-        ...new Set(
-          evidence.filter((e) => e.result?.status !== "unavailable").map((e) => bare(e.name)),
-        ),
-      ],
-      evidence,
+      reply, modelCalls, evidence,
+      tools: [...new Set(successful.map(e => bare(e.name)))],
+      outcome: needsDetails ? "needs_details" : evidence.length && !successful.length ? "calculation_unavailable" : "answered",
     });
     if (!reviewEnabled) {
       return result();

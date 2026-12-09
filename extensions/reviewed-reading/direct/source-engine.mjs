@@ -1,21 +1,63 @@
+import { matchingFormText } from "./matching-text.mjs";
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
 export function sourceDate(value) {
-  const text = String(value ?? "").trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(text);
+  const text = String(value ?? "")
+    .trim()
+    // The WhatsApp collector also accepts closed comma-separated dates.
+    // Preserve that source format when reading older history or another person.
+    .replace(/^(\d{4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})$/, "$1-$2-$3")
+    .replace(/^(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{4})$/, "$1/$2/$3")
+    .replace(/^(\d{1,2})\s*([_:\u0027\u2019])\s*(\d{1,2})\s*\2\s*(\d{4})$/, "$1/$3/$4")
+    .replace(/^(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{1,4})$/, "$1$2$3$2$4");
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+  const dmy = /^(\d{1,2})([/. -])(\d{1,2})\2(\d{4})$/.exec(text);
+  const compact = /^(\d{2})(\d{2})(\d{4})$/.exec(text);
   // WhatsApp stores user-authored month names verbatim. Normalize only an
   // explicit complete date; Date.parse would guess locale/roll invalid days.
-  const months = ['january','february','march','april','may','june','july','august','september','october','november','december'];
-  const monthNumber = name => {
-    const token = String(name).toLowerCase().replace(/\.$/, '');
-    return months.findIndex(month => token === month || token === month.slice(0,3) || (month === 'september' && token === 'sept')) + 1;
+  const months = [
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+  ];
+  const monthNumber = (name) => {
+    let token = String(name).toLowerCase().replace(/\.$/, "");
+    if (["sitamber", "sitambar"].includes(token)) {
+      token = "september";
+    }
+    if (["julay", "julai"].includes(token)) {
+      token = "july";
+    }
+    return (
+      months.findIndex(
+        (month) =>
+          token === month ||
+          token === month.slice(0, 3) ||
+          (month === "september" && token === "sept"),
+      ) + 1
+    );
   };
   const namedDmy = /^(\d{1,2})(?:st|nd|rd|th)?[\s/-]+([a-z]+\.?)[\s,/-]+(\d{4})$/i.exec(text);
   const namedMdy = /^([a-z]+\.?)\s+(\d{1,2})(?:st|nd|rd|th)?[\s,]+(\d{4})$/i.exec(text);
-  const parts = iso ? [+iso[1], +iso[2], +iso[3]]
-    : dmy ? [+dmy[3], +dmy[2], +dmy[1]]
-    : namedDmy ? [+namedDmy[3], monthNumber(namedDmy[2]), +namedDmy[1]]
-    : namedMdy ? [+namedMdy[3], monthNumber(namedMdy[1]), +namedMdy[2]] : [];
+  const parts = iso
+    ? [+iso[1], +iso[2], +iso[3]]
+    : dmy
+      ? [+dmy[4], +dmy[3], +dmy[1]]
+      : compact
+        ? [+compact[3], +compact[2], +compact[1]]
+        : namedDmy
+          ? [+namedDmy[3], monthNumber(namedDmy[2]), +namedDmy[1]]
+          : namedMdy
+            ? [+namedMdy[3], monthNumber(namedMdy[1]), +namedMdy[2]]
+            : [];
   const [year, month, day] = parts;
   const date = new Date(Date.UTC(year, month - 1, day));
   if (
@@ -28,8 +70,36 @@ export function sourceDate(value) {
   return `${day}/${month}/${year}`;
 }
 
-function sourceTime(value) {
-  const match = /^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i.exec(String(value ?? "").trim());
+export function sourceTime(value) {
+  const supplied = String(value ?? "")
+    .replace(/[୦-୯]/gu, (digit) => String(digit.charCodeAt(0) - 0x0b66))
+    .replace(/\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s*$/i, "")
+    // A closed Odia morning clock carries an explicit daypart. Do not require
+    // the user to translate it or repeat AM/PM before source calculation.
+    .replace(
+      /^\s*(?:sakal|ସକାଳ)\s*(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*(?:ta|ଟା)(?:\s*(?:bele|ବେଳେ))?\s*$/iu,
+      (_clock, hour, minute) => `${hour}:${minute ?? "00"} AM`,
+    );
+  const clock =
+    /^\s*\d{1,2}(?:[:.]|[ \t]+)\d{2}[ \t]*(?:raat|rat|ratri|night)\s*$/i.test(supplied) ||
+    /^\s*(?:subah|subh|subha|sub|morning|shaam|sham|evening)[ \t]+\d{1,2}[ \t]*:[ \t]*\d{2}(?:[ \t]*(?:am|pm))?\s*$/i.test(
+      supplied,
+    )
+      ? matchingFormText(supplied)
+      : supplied;
+  const text = clock
+    .trim()
+    .replace(/\b([ap])\s*\.?\s*m\.?$/i, "$1M")
+    .replace(/\b(?:morning|subah|subh|subha|sub)\s*$/i, "AM")
+    .replace(/\b(?:evening|afternoon|shaam|sham)\s*$/i, "PM")
+    .replace(/(?:सुबह|सकाळी|সকাল|ସକାଳ)\s*$/u, "AM")
+    .replace(/(?:दोपहर|शाम|सायंकाळी|संध्याकाळी|সন্ধ্যা)\s*$/u, "PM")
+    // Normalize the daypart first so an explicit hour such as "8 morning"
+    // has the same meaning as the collector's already accepted "8 AM".
+    .replace(/^(\d{1,2})[ \t]*(AM|PM)$/i, "$1:00 $2")
+    .replace(/^(\d{1,2})[ \t]+(\d{2})\s*(AM|PM)$/i, "$1:$2 $3")
+    .replace(/^(\d{1,2})\s*[:.,/-]\s*(\d{2})\s*(AM|PM)$/i, "$1:$2 $3");
+  const match = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(AM|PM))?$/i.exec(text);
   if (!match) {
     throw new Error("Invalid birth time");
   }
@@ -97,7 +167,8 @@ export async function sourceReading(
         ? sourceStyle
         : "Use verdict_signals and the calculated chart to explain this question's positive, negative or mixed indication. For timing, consider upcoming_antardashas and next_mahadasha; do not default to the current antardasha end year or reuse another topic's date. These are period boundaries, not guaranteed event dates or automatically favorable windows. Name a month-year window only when the chart supports its relevance to this topic; explain the specific supporting reason. Do not invent missing dates or a favorable period. Follow the existing two-part reading format and display terminology rules. Reuse this tool result for the same birth inputs in this turn; call another tool only for genuinely missing evidence. Do not generate the companion follow-up here.";
       data.evidence_scope = {
-        coverage: "Selected factors are not an exhaustive assessment: do not claim an only supportive factor. Natal placement does not mean a planet enters that house once during its antardasha. Use complete plain-language sentences; preserve the supported period and mixed/negative conditions.",
+        coverage:
+          "Selected factors are not an exhaustive assessment: do not claim an only supportive factor. Natal placement does not mean a planet enters that house once during its antardasha. Use complete plain-language sentences; preserve the supported period and mixed/negative conditions.",
         placements:
           "birth_chart contains natal placements only; current house transits require get_current_transits",
         timing:

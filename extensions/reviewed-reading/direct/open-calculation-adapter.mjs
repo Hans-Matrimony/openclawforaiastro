@@ -1,3 +1,8 @@
+import { userSourceText } from "./user-source-text.mjs";
+import { splitTimeEvidence } from "./split-time-evidence.mjs";
+import { selfPlaceSource } from "./self-place-source.mjs";
+import { sourceDate, sourceTime } from "./source-engine.mjs";
+import { profileOwnershipConflict } from "./profile-ownership.mjs";
 import { birthKey, confirmedFormBirth } from "./birth-evidence.mjs";
 import { chartFactorEvidence } from "./chart-factor-evidence.mjs";
 import { ignoresMemory } from "./context.mjs";
@@ -170,6 +175,18 @@ export async function openCalculationAnswer(
     redact = (text) => text,
   } = {},
 ) {
+  const ownerConflict = profileOwnershipConflict(value);
+  if (ownerConflict) {
+    // Quarantine only this request. Never mutate the saved profile or use a
+    // partner's chart as self; exact user-authored self fields can still resolve.
+    value = {
+      ...value,
+      birth: null,
+      user_name: ownerConflict.claimed_self_name,
+      user_gender: "unknown",
+      profile_owner_conflict: ownerConflict,
+    };
+  }
   const usage = [],
     toolRunners = new Map(),
     knowledgeCache = new Map();
@@ -183,11 +200,17 @@ export async function openCalculationAnswer(
     }
     return knowledgeCache.get(key);
   };
+  const selfBirth = { ...value.birth };
   const model =
     env.ASTROFRIEND_READING_WRITER_MODEL ||
     env.ASTROFRIEND_CONVERSATION_MODEL ||
     env.VEDASTRO_DIRECT_MODEL;
   const run = async (name, args) => {
+    if (name === "calculate_event_timing" && ["finance", "finances", "income"].includes(args.topic)) {
+      // Normalize model argument vocabulary, never change the user's question
+      // or ask them to choose an internal engine category.
+      args = { ...args, topic: "money" };
+    }
     if (
       name === "calculate_event_timing" &&
       (!["marriage", "relationship", "career", "money", "property", "vehicle"].includes(
@@ -196,7 +219,7 @@ export async function openCalculationAnswer(
         (["vehicle", "property"].includes(args.topic) && args.event !== "purchase"))
     ) {
       return {
-        status: "unavailable",
+        status: "retry_arguments",
         reason:
           "Invalid calculation arguments, not a missing timing window. Retry with a supported topic key: marriage, relationship, career, money, property, vehicle. For car/vehicle or property buying use topic vehicle/property and event purchase exactly.",
       };
@@ -210,7 +233,11 @@ export async function openCalculationAnswer(
       ].includes(name) &&
       !["self", "other"].includes(subject)
     ) {
-      throw Error("Calculation subject required");
+      return {
+        status: "retry_arguments",
+        reason:
+          "Select subject self or other from the requested person in the conversation. This is a missing tool argument, not missing user details; do not ask the user to repeat their birth form.",
+      };
     }
     if (subject === "self" && value.profile_update_status === "needs_confirmation") {
       return {
@@ -218,29 +245,38 @@ export async function openCalculationAnswer(
         reason: "Confirm the pending birth correction before using it.",
       };
     }
-    // A first-time user can finish their own form before a profile is saved.
-    // Reuse the same user-source checks as relative forms, without saving or
-    // replacing an already complete authenticated self profile.
-    const suppliedSelf = subject === "self" && !birthKey(value.birth);
-    const useSuppliedBirth = subject === "other" || suppliedSelf;
+    let contextualPlace = null;
+    if (subject === "self" && selfBirth.location_name) {
+      const { geocode } = await import("./assets/dev-v2/engine.mjs");
+      const place = selfPlaceSource(value, selfBirth.location_name, geocode);
+      if (place && (!args.birth_fields?.place ||
+          args.birth_fields.place.text?.trim().toLowerCase() === selfBirth.location_name.trim().toLowerCase())) {
+        // Feed exact user text through the existing field evidence path. This
+        // changes only this calculation, never the authenticated saved profile.
+        args = { ...args, birth_fields: { ...args.birth_fields, place } };
+        contextualPlace = place;
+      }
+    }
     let proof = value.query;
     if (
-      useSuppliedBirth &&
+      subject === "other" &&
       args.birth_fields === undefined &&
       Number.isInteger(args.birth_message_index) &&
       args.birth_message_index >= 0
     ) {
       const message = (value.history ?? []).slice(-20)[args.birth_message_index];
       if (message?.role !== "user") {
-        throw Object.assign(Error("Birth source must be user-authored"), {
-          code: "birth_details_required",
-        });
+        return {
+          status: "retry_arguments",
+          reason:
+            "The selected birth_message_index is not a user-authored message. Inspect the indexed conversation and select the user's actual birth form or use birth_fields. Do not treat this argument error as missing birth details or ask the user to repeat them.",
+        };
       }
       proof = message.text;
     }
     // Preserve user provenance while accepting ordinary comma-separated forms.
     // Both this boundary and createTools must receive the same normalized proof.
-    if (useSuppliedBirth) {
+    if (subject === "other") {
       if (args.birth_form_text !== undefined) {
         if (
           typeof args.birth_form_text !== "string" ||
@@ -248,17 +284,47 @@ export async function openCalculationAnswer(
           !proof.includes(args.birth_form_text) ||
           /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(proof)
         ) {
-          throw Object.assign(Error("Birth form must be copied from the selected user message"), {
-            code: "birth_details_required",
-          });
+          return {
+            status: "retry_arguments",
+            reason:
+              "Copy birth_form_text exactly from the selected user message, or use birth_fields with exact text and source indices. Never use assistant text, examples or negated values. This is an argument correction; the user has not necessarily omitted any details, so inspect the conversation before asking them anything.",
+          };
         }
         proof = args.birth_form_text;
       }
       proof = matchingFormText(proof);
     }
-    if (useSuppliedBirth && args.birth_fields !== undefined) {
-      const fields = ["date", "time", "place"].map((field) => {
-        const selected = args.birth_fields?.[field];
+    const copiedFields = {},
+      unavailableFields = new Set();
+    // Self tools deliberately prefer the authenticated profile. If it contains
+    // an unresolved place, a model's location_name alone would be discarded.
+    // Request source-backed field arguments instead of reporting that the new
+    // user-supplied place failed a lookup that never actually used it.
+    if (
+      subject === "self" &&
+      selfBirth.location_name &&
+      !args.birth_fields?.place &&
+      args.location_name &&
+      args.location_name !== selfBirth.location_name
+    ) {
+      const { geocode } = await import("./assets/dev-v2/engine.mjs");
+      if (!geocode(selfBirth.location_name)) {
+        return {
+          status: "retry_arguments",
+          reason:
+            "The saved birthplace is unresolved. location_name alone does not replace the self profile. Retry using birth_fields.place with the exact user-authored birthplace text and message_index. Keep the saved date and time. This is an argument correction, not a failed lookup of the new place; do not ask the user to repeat it.",
+        };
+      }
+    }
+    if (["self", "other"].includes(subject) && args.birth_fields !== undefined) {
+      const fields = [];
+      for (const field of ["date", "time", "place"]) {
+        let selected = args.birth_fields?.[field];
+        let autoTimePeriod = false;
+        if (selected === undefined) {
+          fields.push(null);
+          continue;
+        }
         const source =
           selected?.message_index === -1 ||
           selected?.message_index === (value.history ?? []).slice(-20).length
@@ -266,29 +332,192 @@ export async function openCalculationAnswer(
             : Number.isInteger(selected?.message_index) && selected.message_index >= 0
               ? (value.history ?? []).slice(-20)[selected.message_index]
               : null;
+        const copiedText = source?.role === "user" && userSourceText(source.text, selected?.text);
         if (
           source?.role !== "user" ||
           typeof selected?.text !== "string" ||
           !selected.text.trim() ||
           /[\r\n;]/.test(selected.text) ||
-          !source.text.includes(selected.text) ||
-          /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(
-            source.text,
-          )
+          !copiedText ||
+          ((field !== "time" || selected.availability !== "unavailable") &&
+            /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(
+              source.text,
+            ))
         ) {
-          throw Object.assign(Error("Birth field must be copied from a user answer"), {
-            code: "birth_details_required",
-          });
+          return {
+            status: "retry_arguments",
+            field,
+            reason:
+              "The selected birth field is not an exact substring of the selected user message, or that message is not usable evidence. Correct birth_fields." +
+              field +
+              " with its exact text and the index of the user message that actually contains it. Do not combine different messages into one field. This is a tool argument error, not evidence that the user omitted the detail; inspect the supplied conversation before asking them anything.",
+          };
         }
-        return selected.text.trim();
-      });
-      proof = matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`);
+        selected = { ...selected, text: copiedText };
+        // An explicit user statement can close an unavailable time without
+        // supplying a clock or reopening the form. It never replaces a value.
+        if (field === "time" && selected.availability === "unavailable") {
+          unavailableFields.add(field);
+          continue;
+        }
+        copiedFields[field === "place" ? "location_name" : field] = selected.text.trim();
+        if (field === "place" && selected.qualifier_sources !== undefined) {
+          const qualifiers = selected.qualifier_sources;
+          if (!Array.isArray(qualifiers) || qualifiers.length < 1 || qualifiers.length > 4) {
+            return {status:"retry_arguments",field:"place",reason:"Use one to four exact user-authored district/state/taluka sources for the same village or town."};
+          }
+          for (const qualifier of qualifiers) {
+            const history = (value.history ?? []).slice(-20);
+            const message = qualifier?.message_index === -1 || qualifier?.message_index === history.length
+              ? {role:"user",text:value.query}
+              : Number.isInteger(qualifier?.message_index) && qualifier.message_index >= 0 ? history[qualifier.message_index] : null;
+            const copiedQualifier = message?.role === "user" && userSourceText(message.text, qualifier?.text);
+            if (message?.role !== "user" || typeof qualifier?.text !== "string" || !qualifier.text.trim()
+                || qualifier.text.length > 120 || /[\r\n;]/.test(qualifier.text) || !copiedQualifier
+                || /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(message.text)) {
+              return {status:"retry_arguments",field:"place",reason:"The location qualifier is not exact user-authored evidence. Select the actual village and its explicitly supplied district/state/taluka from their original user messages. Do not substitute another city or repeat known details."};
+            }
+            copiedFields.location_name += " " + copiedQualifier.trim();
+          }
+        }
+        if (field === "date" && selected.year_source !== undefined) {
+          const year = selected.year_source;
+          const yearMessage = year?.message_index === -1 || year?.message_index === (value.history ?? []).slice(-20).length
+            ? {role:"user",text:value.query}
+            : Number.isInteger(year?.message_index) && year.message_index >= 0 ? (value.history ?? []).slice(-20)[year.message_index] : null;
+          if (yearMessage?.role !== "user" || !/^\d{4}$/.test(year?.text ?? "") || !new RegExp(`(?<!\\d)${year.text}(?!\\d)`).test(yearMessage.text)
+              || /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(yearMessage.text)
+              || !/^\d{1,2}(?:st|nd|rd|th)?\s+[a-z]+\.?$/i.test(selected.text.trim())) {
+            return {status:"retry_arguments",field:"date",reason:"Select the exact day and named month and the explicit four-digit year from user messages for the same person. Never infer a century or copy assistant text. Existing source fields are not missing."};
+          }
+          try {copiedFields.date = sourceDate(selected.text.trim()+" "+year.text);} catch {
+            return {status:"retry_arguments",field:"date",reason:"The selected date parts do not make a valid date. Recheck the user's original day, month and four-digit year; do not invent a value."};
+          }
+        }
+        if (field === "time") {
+          if (selected.period_source === undefined && /^(0?[1-9]|1[0-2])(?:[:.]([0-5]\d))?$/.test(selected.text.trim())) {
+            const history = (value.history ?? []).slice(-20);
+            const periods = [...history, { role: "user", text: value.query }].flatMap((message, index) => {
+              const combined = message.role === "user" && splitTimeEvidence({ ...selected, period_source: { message_index: index, text: message.text.trim() } }, history, value.query);
+              return combined ? [combined] : [];
+            });
+            if (new Set(periods).size === 1) {
+              // The exact user clock and a unique explicit daypart already
+              // establish the value. Do not spend another model/tool round
+              // asking it to recopy provenance the application has checked.
+              copiedFields.time = periods[0];
+              autoTimePeriod = true;
+            }
+          }
+          if (selected.period_source !== undefined) {
+            const combined = splitTimeEvidence(selected, value.history ?? [], value.query);
+            if (!combined) {
+              return { status: "retry_arguments", field: "time", reason: "Select the exact user clock and its separate explicit AM/PM answer for the same person. Do not copy assistant text, mix people, ignore a later clock correction or infer a missing period." };
+            }
+            copiedFields.time = combined;
+          }
+          try {
+            sourceTime(copiedFields.time);
+          } catch {
+            // Apply the same explicit daypart normalization used by relative
+            // forms, after the exact user-authored substring was verified.
+            try {
+              copiedFields.time = sourceTime(matchingFormText(selected.text.trim()));
+            } catch {
+              // Preserve unresolved input so only the time is clarified.
+            }
+          }
+        }
+        fields.push(field === "time" && (selected.period_source || autoTimePeriod) ? copiedFields.time
+          : field === "date" && selected.year_source ? copiedFields.date
+          : field === "place" && selected.qualifier_sources ? copiedFields.location_name : selected.text.trim());
+      }
+      if (subject === "other") {
+        proof = fields.every(Boolean)
+          ? matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`)
+          : "";
+      }
     }
-    const birth = useSuppliedBirth ? confirmedFormBirth(proof) : value.birth;
+    // This only repairs unusable saved values from source-backed dialogue; the
+    // canonical app profile is never changed by the calculation endpoint.
+    if (subject === "self" && Object.keys(copiedFields).length) {
+      for (const [field, selected] of Object.entries(copiedFields)) {
+        let originalValid = false,
+          unchanged = false;
+        try {
+          if (field === "date") {
+            originalValid = !!sourceDate(selfBirth.date);
+            unchanged = sourceDate(selfBirth.date) === sourceDate(selected);
+          } else if (field === "time") {
+            originalValid = !!sourceTime(selfBirth.time);
+            unchanged = sourceTime(selfBirth.time) === sourceTime(selected);
+          } else {
+            const { geocode } = await import("./assets/dev-v2/engine.mjs");
+            originalValid = !!geocode(selfBirth.location_name);
+            unchanged =
+              selfBirth.location_name?.trim().toLowerCase() === selected.trim().toLowerCase();
+          }
+        } catch {
+          // A malformed stored field may be repaired from exact user evidence.
+        }
+        const samePlaceQualified = field === "location_name" && contextualPlace?.text === selected;
+        if (originalValid && !unchanged && !samePlaceQualified) {
+          return {
+            status: "confirmation_required",
+            reason:
+              "This saved self birth field is valid. Changes require the app's confirmed profile update; do not replace it from a relative's or unconfirmed values.",
+          };
+        }
+      }
+    }
+    if (subject === "self") {
+      Object.assign(selfBirth, copiedFields);
+    }
+    const birth = subject === "other" ? confirmedFormBirth(proof) : { ...selfBirth };
     if (subject && !birthKey(birth)) {
-      throw Object.assign(Error("Confirmed birth details required"), {
-        code: "birth_details_required",
-      });
+      // A failed combined form must not erase independently source-verified
+      // fields. An ambiguous clock leaves only time unresolved.
+      const supplied = birth ?? (subject === "other" ? copiedFields : birth);
+      const fields = [];
+      try {
+        sourceDate(supplied?.date);
+      } catch {
+        fields.push("date");
+      }
+      try {
+        sourceTime(supplied?.time);
+      } catch {
+        fields.push("time");
+      }
+      if (!supplied?.location_name?.trim() || supplied.location_name.toLowerCase() === "unknown") {
+        fields.push("place");
+      }
+      const unavailable = fields.filter((field) => unavailableFields.has(field));
+      const needed = fields.filter((field) => !unavailableFields.has(field));
+      if (unavailable.length && !needed.length) {
+        return {
+          status: "precision_unavailable",
+          unavailable_fields: unavailable,
+          reason:
+            "The user already said these birth fields are unavailable: " +
+            unavailable.join(", ") +
+            ". Do not ask for them again or suggest returning with them later. No exact chart or timing was calculated. If timing is the only question, give one short sentence about the unavailable precision and end there. Otherwise answer the supported or practical part. Omit refusal-to-guess sentences, verification language and certainty disclaimers. Do not reopen birth collection or invent a clock/date.",
+        };
+      }
+      return {
+        status: "needs_birth_details",
+        fields: needed,
+        ...(unavailable.length ? { unavailable_fields: unavailable } : {}),
+        reason:
+          "Only these missing or invalid birth fields need clarification: " +
+          needed.join(", ") +
+          (unavailable.length
+            ? ". Already declared unavailable; do not request again: " +
+              unavailable.join(", ") +
+              ". Collecting the remaining fields does not restore this missing precision. Do not promise a partial chart or event timing after those fields are supplied"
+            : "") +
+          ". First inspect ordered user replies and use birth_fields for each listed field with exact user-written text and source index. If a listed time is explicitly unknown or declined, select that user statement with birth_fields.time.availability unavailable instead of asking for it. Raw birth_date/birth_time/location_name arguments do not fill self fields. Source-checked fields are retained for this turn. Ask only for a genuinely absent or ambiguous field; keep the pending question. Never guess a two-digit year's century or restart the form.",
+      };
     }
     const key = JSON.stringify([subject ?? "matching", birth, proof]);
     if (!toolRunners.has(key)) {
@@ -555,6 +784,7 @@ export async function openCalculationAnswer(
       answer_model_calls: decision ? usage.length : result.modelCalls,
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,
+      answer_outcome: result.outcome,
       answer_usage: usage,
       answer_validation: [
         reviewEnabled ? "open_calculation_evidence_reviewed" : "open_calculation_direct_writer",
