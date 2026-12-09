@@ -100,7 +100,7 @@ export async function decideCompanion(value, { env, fetchImpl, signal, redact })
               unclear: "The proper continuation is ambiguous",
             },
             instructions:
-              "Identify the latest user's conversational preference using current and earlier user-authored turns. Carry an explicit listening-only or no-question preference through brief acknowledgments until the user changes it. Distinguish no advice from no questions: if the user requests a direct practical answer but no follow-up, choose answer_only; if they only want to vent, choose listen_only. Open permits, but does not require, one useful follow-up. Do not force a question on a celebration or a natural closing, and never infer a new reading from a conversational reply.",
+              "Identify the latest user's conversational preference using current and earlier user-authored turns. Carry an explicit listening-only or no-question preference through brief acknowledgments until the user changes it. Distinguish no advice from no questions: if the user requests a direct practical answer but no follow-up, choose answer_only; if they only want to vent, choose listen_only. Open permits, but does not require, one useful follow-up. Choose answer_only for a farewell or a user saying they need to leave, even if earlier turns were open; a warm closing does not require a new question. Do not force a question on a celebration or a natural closing, and never infer a new reading from a conversational reply.",
           },
           new_reading: {
             type: "noul",

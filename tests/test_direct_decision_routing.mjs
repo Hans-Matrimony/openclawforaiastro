@@ -341,3 +341,38 @@ test("no-question preference may still receive requested practical help", async 
   assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL]);
   assert.match(result.reply,/practise/);assert.doesNotMatch(result.reply,/\?/);
 });
+
+test("dev companion farewell stays warm without pressuring the user to keep talking", async () => {
+  const calls=[];
+  const result=await openCalculationAnswer({...value,query:"Goodbye, I need to sleep.",history:[{role:"user",text:"It has been a long day."}]},{
+    env,fetchImpl:async(url,opts)=>{
+      const b=JSON.parse(opts.body);calls.push(b.model);
+      if(url.endsWith("/decisions")){
+        const d=await decision().json();
+        d.answers.companion_mode={type:"choice",choice:"answer_only",confidence:.99};
+        assert.match(b.questions.companion_mode.instructions,/Choose answer_only for a farewell/);
+        return json(d);
+      }
+      assert.match(b.messages[0].content,/leave the conversation open for whenever they choose to return/);
+      assert.match(b.messages[0].content,/do not announce a permanent end, ask them to stay, create guilt/);
+      return reply("Rest well. We can pick up whenever you feel like talking again.");
+    }});
+  assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL]);
+  assert.equal(result.reply,"Rest well. We can pick up whenever you feel like talking again.");
+});
+
+test("dev companion uses crisp follow-up and validates the actual emotion", async () => {
+  const calls=[];
+  const result=await openCalculationAnswer({...value,query:"I feel embarrassed after what happened at work."},{
+    env,fetchImpl:async(url,opts)=>{
+      const b=JSON.parse(opts.body);calls.push(b.model);
+      if(url.endsWith("/decisions")){
+        const d=await decision().json();d.answers.companion_mode={type:"choice",choice:"open",confidence:.99};return json(d);
+      }
+      assert.match(b.messages[0].content,/Validate the emotion the user actually expresses/);
+      assert.match(b.messages[0].content,/usually 6-12 words/);
+      return reply("That sounds embarrassing, especially at work. What happened just before that moment?");
+    }});
+  assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL]);assert.match(result.reply,/embarrassing/);
+  assert.equal((result.reply.match(/\?/g)||[]).length,1);
+});
