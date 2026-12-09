@@ -409,3 +409,38 @@ void test("event conclusion is its own bubble and retains the companion follow-u
     ]);
   }
 });
+void test("follow-up instructions distinguish ordinary support from listening-only requests", async () => {
+  const reply = await openCalculationFlow(
+    {
+      query: "I feel sad after work.",
+      language: "english",
+      history: [{ role: "user", text: "My boss criticized me." }],
+    },
+    {
+      reviewEnabled: false,
+      execute: () => assert.fail("Ordinary support must not calculate"),
+      generate: async ({ messages }) => {
+        const prompt = messages[0].content;
+        assert.match(
+          prompt,
+          /Only a clear request to listen without questions or advice disables them/,
+        );
+        assert.match(
+          prompt,
+          /ask ONE natural question when it would help the user share something new/,
+        );
+        assert.match(prompt, /Do not repeat earlier reassurance/);
+        assert.match(prompt, /Do not summarize the overall verdict here/);
+        assert.match(prompt, /curiosity-driven question/);
+        return {
+          finish_reason: "stop",
+          message: {
+            content: "That sounds upsetting. What happened after your boss criticized you?",
+          },
+        };
+      },
+    },
+  );
+  assert.equal(reply.tools.length, 0);
+  assert.match(reply.reply, /What happened after/);
+});

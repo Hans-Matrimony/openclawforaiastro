@@ -90,6 +90,18 @@ export async function decideCompanion(value, { env, fetchImpl, signal, redact })
             instructions:
               "Select language and script of the latest meaningful user prose. Explicit current request overrides prose. For neutral fragments use preceding user prose then the hint. Never use an earlier assistant reply as the source. Choose unclear if no reliable language.",
           },
+          companion_mode: {
+            type: "choice",
+            criteria: {
+              listen_only: "Explicit request to listen, no questions or no advice",
+              open: "Ordinary ongoing personal conversation, emotion, celebration or sharing with room for a meaningful follow-up",
+              answer_only:
+                "Closed request, ending the conversation, receipt, or answer without a follow-up",
+              unclear: "The proper continuation is ambiguous",
+            },
+            instructions:
+              "Identify the latest user's conversational preference in context. Honor explicit requests for no questions and quiet listening, even when the earlier conversation was open. Open means one specific follow-up could naturally continue the current topic; no new reading is inferred.",
+          },
           new_reading: {
             type: "noul",
             instructions:
@@ -109,7 +121,8 @@ export async function decideCompanion(value, { env, fetchImpl, signal, redact })
     };
     const route = data.answers?.route,
       reading = data.answers?.new_reading,
-      language = data.answers?.language;
+      language = data.answers?.language,
+      mode = data.answers?.companion_mode;
     const valid =
       response.ok &&
       !data.error &&
@@ -135,6 +148,12 @@ export async function decideCompanion(value, { env, fetchImpl, signal, redact })
       confidence: route.confidence,
       companion,
       usage,
+      mode:
+        mode?.type === "choice" &&
+        ["listen_only", "open", "answer_only"].includes(mode.choice) &&
+        mode.confidence >= 0.8
+          ? mode.choice
+          : null,
       language:
         language?.type === "choice" &&
         Object.hasOwn(languages, language.choice) &&

@@ -48,6 +48,29 @@ function companionPersonaMismatch(text, value, language) {
   return wrong.test(text);
 }
 
+function companionTurnInstruction(decision, value) {
+  const language = decision.language
+    ? "\nFor this companion reply use the language and script selected from the current user context: " +
+      decision.language +
+      ". Do not switch into another language. Respect an explicit language request, and do not mention detection or routing."
+    : "";
+  const persona =
+    value.user_gender === "female"
+      ? " Your persona is Aarav: refer to yourself with masculine grammar (main samajh sakta hoon, sun raha hoon). Address the user with feminine grammar."
+      : value.user_gender === "male"
+        ? " Your persona is Meera: refer to yourself with feminine grammar (main samajh sakti hoon, sun rahi hoon). Address the user with masculine grammar."
+        : "";
+  const mode =
+    decision.mode === "listen_only"
+      ? " The user explicitly wants listening without questions or advice. Respond briefly to the latest feeling; do not ask any question, invite an answer, or give advice."
+      : decision.mode === "open"
+        ? " Continue naturally from the latest detail. Use one short specific acknowledgement, not a repetition of the previous reassurance, then ONE brief, genuine question that helps the user share something new. Do not ask two questions or generic prompts. If the user asked to switch topics, honor that."
+        : decision.mode === "answer_only"
+          ? " Answer the user briefly; do not add a follow-up question."
+          : "";
+  return language + persona + mode;
+}
+
 function explicitFavorabilityPrefix(paragraph, query) {
   if (/\b(?:yog|sanket)\s+(?:khaas\s+)?anukool\s+hain?\b/iu.test(query)) {
     return paragraph.replace(
@@ -399,22 +422,13 @@ export async function openCalculationAnswer(
           },
           body: JSON.stringify({
             ...body,
-            ...(!review && decision?.companion && decision?.language
+            ...(!review && decision?.companion
               ? {
                   messages: body.messages.map((message, index) =>
                     index === 0
                       ? {
                           ...message,
-                          content:
-                            message.content +
-                            "\nFor this companion reply use the language and script selected from the current user context: " +
-                            decision.language +
-                            ". Do not switch into another language. Respect an explicit language request, and do not mention detection or routing. " +
-                            (value.user_gender === "female"
-                              ? "Your persona is Aarav: refer to yourself with masculine grammar (main samajh sakta hoon, sun raha hoon). Address the user with feminine grammar."
-                              : value.user_gender === "male"
-                                ? "Your persona is Meera: refer to yourself with feminine grammar (main samajh sakti hoon, sun rahi hoon). Address the user with masculine grammar."
-                                : ""),
+                          content: message.content + companionTurnInstruction(decision, value),
                         }
                       : message,
                   ),
@@ -481,6 +495,14 @@ export async function openCalculationAnswer(
         ) {
           throw Error("Companion persona mismatch");
         }
+        if (
+          !review &&
+          selectedWriter !== model &&
+          ["listen_only", "answer_only"].includes(decision?.mode) &&
+          /[?\uFF1F\u061F]/u.test(choice.message?.content ?? "")
+        ) {
+          throw Error("Companion ignored no-question preference");
+        }
         return choice;
       },
     });
@@ -524,6 +546,7 @@ export async function openCalculationAnswer(
               route: decision.route,
               confidence: decision.confidence ?? null,
               language: decision.language ?? null,
+              mode: decision.mode ?? null,
               writer: selectedWriter,
             },
           }

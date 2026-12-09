@@ -235,3 +235,51 @@ test("Aarav mixed grammatical self-reference falls back instead of being deliver
   assert.deepEqual(calls, [DECISION_MODEL, COMPANION_MODEL, COMPANION_FALLBACK]);
   assert.equal(result.reply, "Main sun raha hoon.");
 });
+test("listening-only decision rejects a question and preserves the next safe reply", async () => {
+  const calls = [];
+  const result = await openCalculationAnswer(
+    { ...value, query: "Bas suno, koi sawaal mat poochna." },
+    {
+      env,
+      fetchImpl: async (url, opts) => {
+        const b = JSON.parse(opts.body);
+        calls.push(b.model);
+        if (url.endsWith("/decisions")) {
+          const d = await decision().json();
+          d.answers.companion_mode = { type: "choice", choice: "listen_only", confidence: 0.99 };
+          return json(d);
+        }
+        assert.match(
+          b.messages[0].content,
+          /do not ask any question, invite an answer, or give advice/u,
+        );
+        return b.model === COMPANION_MODEL
+          ? reply("Main sun rahi hoon. Kya hua?")
+          : reply("Main sun rahi hoon.");
+      },
+    },
+  );
+  assert.deepEqual(calls, [DECISION_MODEL, COMPANION_MODEL, COMPANION_FALLBACK]);
+  assert.equal(result.reply, "Main sun rahi hoon.");
+  assert.equal(result.answer_decision_routing.mode, "listen_only");
+});
+test("open conversation asks for a specific new follow-up in the same generation", async () => {
+  const calls = [];
+  const result = await openCalculationAnswer(value, {
+    env,
+    fetchImpl: async (url, opts) => {
+      const b = JSON.parse(opts.body);
+      calls.push(b.model);
+      if (url.endsWith("/decisions")) {
+        const d = await decision().json();
+        d.answers.companion_mode = { type: "choice", choice: "open", confidence: 0.99 };
+        return json(d);
+      }
+      assert.match(b.messages[0].content, /ONE brief, genuine question/u);
+      assert.match(b.messages[0].content, /not a repetition of the previous reassurance/u);
+      return reply("That sounds rough. What was the hardest part of today?");
+    },
+  });
+  assert.deepEqual(calls, [DECISION_MODEL, COMPANION_MODEL]);
+  assert.equal(result.answer_decision_routing.mode, "open");
+});
