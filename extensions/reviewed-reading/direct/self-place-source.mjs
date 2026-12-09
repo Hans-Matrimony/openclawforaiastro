@@ -93,7 +93,19 @@ export function selfPlaceSource(value, savedPlace, resolve) {
           ((!personChanged && selfQuestion(previous?.text ?? "")) || declaredSelf))) {
         continue;
       }
-      const text = line.slice(match.index).trim();
+      let text = line.slice(match.index).trim();
+      // When the self onboarding form requested both place and gender, a
+      // closed answer such as "Sagar man" contains two fields, not a region
+      // qualifier. Reuse the exact known location substring only when the
+      // saved place already resolves. Unrecognized qualifiers still fail.
+      const requestedBoth = previous?.role === "assistant" &&
+        /^\s*Place of Birth:\s*$/imu.test(previous.text ?? "") &&
+        /^\s*Gender:\s*$/imu.test(previous.text ?? "");
+      if (resolved && requestedBoth &&
+          /^\s*[,;]?\s+(?:male|female|man|woman)[.!]?$/iu.test(text.slice(match[0].length))) {
+        matches.push({ message_index: index, text: match[0], place: resolved });
+        continue;
+      }
       if (text.length > 160 || /[;]/u.test(text) || text.toLowerCase() === name.toLowerCase()) {
         continue;
       }
