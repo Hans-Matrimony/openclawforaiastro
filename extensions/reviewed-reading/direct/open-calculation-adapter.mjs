@@ -1,7 +1,7 @@
 import { userSourceText } from "./user-source-text.mjs";
 import { splitTimeEvidence } from "./split-time-evidence.mjs";
 import { selfPlaceSource } from "./self-place-source.mjs";
-import { sourceDate, sourceTime } from "./source-engine.mjs";
+import { sourceDate, sourceDateWithYear, sourceTime } from "./source-engine.mjs";
 import { profileOwnershipConflict } from "./profile-ownership.mjs";
 import { birthKey, confirmedFormBirth } from "./birth-evidence.mjs";
 import { chartFactorEvidence } from "./chart-factor-evidence.mjs";
@@ -206,6 +206,21 @@ export async function openCalculationAnswer(
     return knowledgeCache.get(key);
   };
   const selfBirth = { ...value.birth };
+  let freshSelfBirth;
+  // Only a new, explicitly self-owned web/app intake can be persisted by
+  // the authenticated caller. Never export a relative or replace a profile.
+  const userTurns = [...(value.history ?? []).slice(-20), {role:"user",text:value.query}]
+    .filter(row=>row.role==="user").map(row=>String(row.text??""));
+  const freshSelfIntake = ["web","app"].includes(value.reply_surface)
+    && !value.birth && userTurns.some(text=>/\b(?:my|meri|mera|mere|apni)\s+(?:birth|janm|janam|kundli|chart|shaadi|shadi|marriage|career|job|naukri)\b/i.test(text))
+    && !userTurns.some(text=>/\b(?:partner|wife|husband|girlfriend|boyfriend|friend|mother|father|sister|brother|daughter|son|pati|patni|dost|uski|uska|unki|unka|his|her|their|example|suppose|assume|imagine)\b/i.test(text));
+  function rememberFreshSelf(subject, birth, copied, row) {
+    if (!freshSelfIntake || subject !== "self" || !chartFactorEvidence([row])
+        || !["date","time","location_name"].every(key=>typeof copied[key]==="string" && copied[key])) return;
+    // Calendar and clock are checked by source-engine; the chart tool has
+    // successfully resolved the exact user-supplied location.
+    freshSelfBirth={date:sourceDate(birth.date),time:sourceTime(birth.time),location_name:birth.location_name};
+  }
   const model =
     env.ASTROFRIEND_READING_WRITER_MODEL ||
     env.ASTROFRIEND_CONVERSATION_MODEL ||
@@ -392,10 +407,10 @@ export async function openCalculationAnswer(
             : Number.isInteger(year?.message_index) && year.message_index >= 0 ? (value.history ?? []).slice(-20)[year.message_index] : null;
           if (yearMessage?.role !== "user" || !/^\d{4}$/.test(year?.text ?? "") || !new RegExp(`(?<!\\d)${year.text}(?!\\d)`).test(yearMessage.text)
               || /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(yearMessage.text)
-              || !/^\d{1,2}(?:st|nd|rd|th)?\s+[a-z]+\.?$/i.test(selected.text.trim())) {
-            return {status:"retry_arguments",field:"date",reason:"Select the exact day and named month and the explicit four-digit year from user messages for the same person. Never infer a century or copy assistant text. Existing source fields are not missing."};
+              ) {
+            return {status:"retry_arguments",field:"date",reason:"Select the exact day/month (numeric or named) and the explicit four-digit year from user messages for the same person. Never infer a century or copy assistant text. Existing source fields are not missing."};
           }
-          try {copiedFields.date = sourceDate(selected.text.trim()+" "+year.text);} catch {
+          try {copiedFields.date = sourceDateWithYear(selected.text, year.text);} catch {
             return {status:"retry_arguments",field:"date",reason:"The selected date parts do not make a valid date. Recheck the user's original day, month and four-digit year; do not invent a value."};
           }
         }
@@ -552,6 +567,7 @@ export async function openCalculationAnswer(
       if (!factors) {
         throw Error("Missing calculated chart");
       }
+      rememberFreshSelf(subject, birth, copiedFields, row);
       // Source instructions belonged to the old multi-stage writer and suppress
       // companion follow-ups. Only calculated data belongs in this tool result.
       const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
@@ -582,6 +598,7 @@ export async function openCalculationAnswer(
     if (row.content) {
       row = JSON.parse(row.content.find((c) => c.type === "text")?.text ?? "{}");
     }
+    rememberFreshSelf(subject, birth, copiedFields, row);
     const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
     const timing = calculateEventTiming(row, {
       topic: args.topic,
@@ -807,6 +824,7 @@ export async function openCalculationAnswer(
         reviewEnabled ? "open_calculation_evidence_reviewed" : "open_calculation_direct_writer",
       ],
       answer_response_flow: "open_calculation",
+      ...(freshSelfBirth && result.tools.length ? {answer_fresh_self_birth:freshSelfBirth} : {}),
       ...(decision
         ? {
             answer_decision_routing: {

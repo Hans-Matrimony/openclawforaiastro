@@ -1,5 +1,17 @@
 import { matchingFormText } from "./matching-text.mjs";
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
+// A confirmed four-digit year resolves a numeric or named date fragment.
+export function sourceDateWithYear(value, year) {
+  const text = String(value ?? "").trim();
+  if (!/^\d{4}$/.test(String(year))) throw new Error("Invalid confirmed year");
+  const numeric = /^(\d{1,2})\s*([/.-])\s*(\d{1,2})(?:\s*\2\s*(\d{2}))?$/.exec(text);
+  if (numeric) {
+    if (numeric[4] && !String(year).endsWith(numeric[4])) throw new Error("Conflicting year");
+    return sourceDate(numeric[1] + "/" + numeric[3] + "/" + year);
+  }
+  if (!/^\d{1,2}(?:st|nd|rd|th)?\s+[a-z]+\.?$/i.test(text)) throw new Error("Invalid date fragment");
+  return sourceDate(text + " " + year);
+}
 export function sourceDate(value) {
   const text = String(value ?? "")
     .trim()

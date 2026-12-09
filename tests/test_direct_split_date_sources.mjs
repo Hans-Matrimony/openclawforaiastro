@@ -99,3 +99,37 @@ test('Roman month and compact night clock retain their exact calendar meaning',(
   assert.equal(sourceTime(matchingFormText('rat 11baje')),'23:00');
   assert.equal(matchingFormText('rat 12baje'),'');
 });
+
+for(const relative of [false,true])test('confirmed numeric short-year date preserves exact day/month and corrected clock; relative context='+relative,async()=>{
+  const history=[
+    {role:'user',text:relative?'Mere partner ki shaadi kab hogi?':'Meri shaadi kab hogi?'},
+    {role:'assistant',text:'Janm tareekh, samay aur sthan?'},
+    {role:'user',text:'31-10 -93'},
+    {role:'user',text:'2.45 p.m'},
+    {role:'user',text:'Alwar Rajasthan'},
+    {role:'user',text:'Time 2:50 PM hai'},
+  ];
+  let calls=0;
+  const answer=await openCalculationAnswer({...value,reply_surface:'web',query:'1993',history},{env,fetchImpl:async(_url,options)=>{
+    const body=JSON.parse(options.body);
+    if(++calls===1)return Response.json({choices:[{finish_reason:'tool_calls',message:{tool_calls:[{
+      id:'numeric-split',type:'function',function:{name:'mcp__VedAstro__get_horoscope_predictions',arguments:JSON.stringify({subject:'self',birth_fields:{
+        date:{message_index:2,text:'31-10 -93',year_source:{message_index:-1,text:'1993'}},
+        time:{message_index:5,text:'2:50 PM'},place:{message_index:4,text:'Alwar Rajasthan'}
+      }})}
+    }]}}]});
+    assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+    return Response.json({choices:[{finish_reason:'stop',message:{content:'Kundli ke hisaab se yeh samay behtar hai.'}}]});
+  }});
+  assert.equal(calls,2);
+  assert.deepEqual(answer.answer_reading_tools,['get_horoscope_predictions']);
+  assert.deepEqual(answer.answer_fresh_self_birth,relative?undefined:{date:'31/10/1993',time:'14:50',location_name:'Alwar Rajasthan'});
+});
+
+test('confirmed numeric dates reject conflicts and invalid calendar days',async()=>{
+  const {sourceDateWithYear}=await import('../extensions/reviewed-reading/direct/source-engine.mjs');
+  for(const date of ['31-10 -93','31/10/93','31.10.93','31-10'])assert.equal(sourceDateWithYear(date,'1993'),'31/10/1993');
+  assert.throws(()=>sourceDateWithYear('31-10-93','1994'));
+  assert.throws(()=>sourceDateWithYear('31-02-93','1993'));
+  assert.throws(()=>sourceDateWithYear('31-10-93','93'));
+});
