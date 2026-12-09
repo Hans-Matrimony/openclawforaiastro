@@ -849,3 +849,9 @@ void test("explicit negative favorability wording starts with Nahi without infer
   const mixed = first + "\n\nHaan, sambhavana hai, lekin rukawatein bhi hain.";
   assert.equal(formatOpenCalculationBubbles(mixed, tools, query), mixed);
 });
+void test("companion practical reply keeps a long complete sentence in one bubble", () => {
+  const draft = "Interview ki ghabrahat samajh aati hai.\n\nEk tip: aaj raat apne jawab ratne ke bajay, apne kaam ka ek specific example chun kar use apne shabdon mein do baar bolne ki practice kijiye, taaki interview mein aap use aasani se samjha saken.";
+  const reply=formatOpenCalculationBubbles(draft, [], "Ek practical tip do", {companion:true});
+  assert.equal(reply,draft);
+  assert.equal(reply.split("\n\n").length,2);
+});
