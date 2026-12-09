@@ -317,6 +317,7 @@ test("open companion rejects stacked questions but accepts one relevant continua
         return json(d);
       }
       assert.match(b.messages[0].content,/Continue with the newest detail/);
+      assert.match(b.messages[0].content,/rather than ordering them to smile, saying everything is fine/);
       return b.model===COMPANION_MODEL?reply("That hurt. What happened? How do you feel?"):reply("Being criticised in front of everyone can sting. What did you say in response?");
     }});
   assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL,COMPANION_FALLBACK]);
