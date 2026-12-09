@@ -251,7 +251,7 @@ test("listening-only decision rejects a question and preserves the next safe rep
         }
         assert.match(
           b.messages[0].content,
-          /do not ask any question, invite an answer, or give advice/u,
+          /do not ask any question, invite an answer, give advice/u,
         );
         return b.model === COMPANION_MODEL
           ? reply("Main sun rahi hoon. Kya hua?")
@@ -282,4 +282,26 @@ test("open conversation asks for a specific new follow-up in the same generation
   });
   assert.deepEqual(calls, [DECISION_MODEL, COMPANION_MODEL]);
   assert.equal(result.answer_decision_routing.mode, "open");
+});
+test("open companion generation uses a compact prompt and a single natural question", async () => {
+  const calls = [];
+  const result = await openCalculationAnswer(value, {
+    env,
+    fetchImpl: async (url, opts) => {
+      const b = JSON.parse(opts.body);
+      calls.push(b.model);
+      if (url.endsWith("/decisions")) {
+        const d = await decision().json();
+        d.answers.companion_mode = { type: "choice", choice: "open", confidence: 0.99 };
+        return json(d);
+      }
+      assert.match(b.messages[0].content, /You are the AstroFriend companion/u);
+      assert.doesNotMatch(b.messages[0].content, /Event-reading bubble format/u);
+      return b.model === COMPANION_MODEL
+        ? reply("I am listening.")
+        : reply("That was a hard day. What happened afterward?");
+    },
+  });
+  assert.deepEqual(calls, [DECISION_MODEL, COMPANION_MODEL, COMPANION_FALLBACK]);
+  assert.match(result.reply, /What happened afterward/);
 });
