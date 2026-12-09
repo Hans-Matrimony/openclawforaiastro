@@ -14,6 +14,33 @@ const selfDeclaration = (text) => !relative.test(text) && !unsafe.test(text) &&
   /\b(?:my|mera|meri)\s+(?:birth|dob|details|janam|janm)\b/iu.test(text) &&
   /(?<!\d)(?:\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}[./-]\d{1,2}[./-]\d{1,2})(?!\d)/u.test(text);
 
+// A previously saved hospital label is not a usable coordinate. Recover the
+// explicit city from a user-authored answer to a self birthplace question,
+// never from the assistant’s paraphrase or a different person’s details.
+function hospitalCitySource(value, savedPlace, resolve) {
+  if (!/\bhospital\b/iu.test(savedPlace)) return null;
+  const turns = [...(value.history ?? []).slice(-20), { role: "user", text: value.query }];
+  const candidates = [];
+  for (const [index, row] of turns.entries()) {
+    const text = typeof row.text === "string" ? row.text.trim() : "";
+    if (row.role !== "user" || !text || text.length > 160) continue;
+    if (relative.test(text) || unsafe.test(text)) {
+      if (candidates.length) return null;
+      continue;
+    }
+    const prior = turns[index - 1];
+    if (!candidates.length && (prior?.role !== "assistant" || !selfQuestion(prior.text ?? "") || !/\bhospital\b/iu.test(text))) continue;
+    const place = resolve(text);
+    if (place && place.name === "Agartala" && /\bagartall?a\b/iu.test(text)) {
+      candidates.push({ message_index: index, text, place });
+    } else if (candidates.length && place && (place.latitude !== candidates[0].place.latitude || place.longitude !== candidates[0].place.longitude)) {
+      return null;
+    }
+  }
+  const latest = candidates.at(-1);
+  return latest ? { message_index: latest.message_index, text: latest.text } : null;
+}
+
 export function selfPlaceSource(value, savedPlace, resolve) {
   if (typeof savedPlace !== "string" || !savedPlace.trim()) {
     return null;
@@ -21,6 +48,8 @@ export function selfPlaceSource(value, savedPlace, resolve) {
   const name = savedPlace.trim();
   const resolved = resolve(name);
   if (!resolved) {
+    const hospital = hospitalCitySource(value, savedPlace, resolve);
+    if (hospital) return hospital;
     const town = spellingTownSource(value, savedPlace, resolve);
     if (town) {
       return town;

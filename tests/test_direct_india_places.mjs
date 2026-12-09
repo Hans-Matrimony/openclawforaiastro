@@ -262,3 +262,18 @@ void test("sourced Gundlawada village resolves aliases and completes a chart wit
   assert.ok(chart);
   assert.doesNotMatch(JSON.stringify(chart), /birthplace_unresolved|NaN/);
 });
+void test("Agartala hospital and explicit landmark aliases retain the verified city reference", () => {
+  const original = geocode("Agartala");
+  for (const text of [
+    "I,G,M hospital, Agartala, West Tripura",
+    "I.G.M. Hospital, Agartala, West Tripura",
+    "Indira Gandhi Memorial Hospital, Agartala",
+    "Agartalla west tripura, North east",
+    "Agartala, motor stand, near East police station",
+  ]) {
+    assert.deepEqual(geocode(text), original, text);
+  }
+  for (const text of ["Hospital", "I.G.M. Hospital", "I.G.M. Hospital, Agartala, Maharashtra", "Agartalla west tripura, Canada"]) {
+    assert.equal(geocode(text), null, text);
+  }
+});

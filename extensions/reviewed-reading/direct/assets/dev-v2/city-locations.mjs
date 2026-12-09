@@ -32,6 +32,16 @@ export function supplementalLocation(value) {
   const text = String(value ?? "").trim().replace(/\s+/gu, " ")
     .replace(/^(?:place\s*of\s*birth|off\s*birth|birth\s*place)\s*(?:is|hai|:)\s*/iu, "")
     .replace(/\s+naam\s+hai\s+[\p{L}\p{M} .'’-]+$/iu, "");
+  // The district directory confirms IGM Hospital in Agartala:
+  // https://westtripura.nic.in/public-utility/igm-hospital/
+  // Use only the existing Agartala city reference, not a street-level coordinate.
+  const cityText = text.toLowerCase().replace(/\b[.,]\s*/gu, " ").replace(/\s+/gu, " ").trim();
+  const agartalaCity = /^(?:agartala|agartalla)(?: west tripura(?: north east)?| tripura)(?: india)?$/u;
+  const agartalaHospital = /^(?:i g m|igm|indira gandhi memorial) hospital agartala(?: west tripura| tripura)?(?: india)?$/u;
+  const agartalaLandmark = /^agartala motor stand near east police station(?: west tripura| tripura)?(?: india)?$/u;
+  if (agartalaCity.test(cityText) || agartalaHospital.test(cityText) || agartalaLandmark.test(cityText)) {
+    return { name: "Agartala", latitude: 23.83605, longitude: 91.27939, tzOffset: "+05:30" };
+  }
   const lower = text.toLowerCase();
   const row = locations.find(loc => lower === loc.name.toLowerCase() || lower.startsWith(loc.name.toLowerCase() + ",") || lower.startsWith(loc.name.toLowerCase() + " "));
   if (!row) return undefined; // Existing cities retain their calculation path.

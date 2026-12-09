@@ -62,3 +62,53 @@ void test("the failed live-call shape reaches a real calculation without asking 
   assert.deepEqual(result.answer_reading_tools, ["get_horoscope_predictions"]);
   assert.deepEqual(value, before, "No profile or source message mutation");
 });
+void test("hospital qualifier recovery uses only the explicit self birthplace answer", () => {
+  const hospital = "I,G,M hospital, Agartala, West Tripura";
+  const user = { ...value, query: "Tell me about marriage.", history: [
+    { role: "assistant", text: "Please share your birthplace (city/town and country):" },
+    { role: "user", text: hospital },
+    { role: "assistant", text: "Could you share the tehsil?" },
+    { role: "user", text: "Agartalla west tripura, North east" },
+  ] };
+  assert.deepEqual(selfPlaceSource(user, "Indira Gandhi hospital", geocode), {
+    message_index: 3, text: "Agartalla west tripura, North east",
+  });
+  for (const history of [
+    [{ role: "assistant", text: "Your son's birthplace?" }, { role: "user", text: hospital }],
+    [{ role: "assistant", text: "Please share your birthplace." }, { role: "assistant", text: hospital }],
+    [{ role: "assistant", text: "Please share your birthplace." }, { role: "user", text: hospital }, { role: "user", text: "Jaipur" }],
+    [{ role: "assistant", text: "Please share your birthplace." }, { role: "user", text: hospital }, { role: "user", text: "Actually not Agartala" }],
+  ]) {
+    assert.equal(selfPlaceSource({ ...user, history }, "Indira Gandhi hospital", geocode), null);
+  }
+});
+void test("unresolved hospital profile uses the supplied city in a real calculation without profile mutation", async () => {
+  const fixture = { ...value, query: "When will I get married?",
+    birth: { date: "18 October 1998", time: "06:35 AM", location_name: "Indira Gandhi hospital" },
+    history: [
+      { role: "assistant", text: "Please share your birthplace (city/town and country):" },
+      { role: "user", text: "I,G,M hospital, Agartala, West Tripura" },
+      { role: "assistant", text: "Could you share the tehsil?" },
+      { role: "user", text: "Agartalla west tripura, North east" },
+    ],
+  };
+  const original = structuredClone(fixture);
+  let calls = 0;
+  const result = await openCalculationAnswer(fixture, {
+    env: { OPENROUTER_API_KEY: "test", ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" },
+    fetchImpl: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      if (++calls === 1) {
+        return Response.json({ choices: [{ finish_reason: "tool_calls", message: { tool_calls: [{
+          id: "source", type: "function", function: { name: "mcp__VedAstro__get_horoscope_predictions",
+            arguments: JSON.stringify({ subject: "self" }) },
+        }] } }] });
+      }
+      const tool = JSON.parse(body.messages.findLast(row => row.role === "tool").content);
+      assert.ok(tool.chart_factors, JSON.stringify(tool));
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: "Your chart shows mixed relationship indications." } }] });
+    },
+  });
+  assert.deepEqual(result.answer_reading_tools, ["get_horoscope_predictions"]);
+  assert.deepEqual(fixture, original);
+});
