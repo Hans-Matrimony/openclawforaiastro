@@ -738,3 +738,22 @@ void test("a detected native language is preserved despite a stale English app h
   assert.equal(result.reply, native);
   assert.equal(result.modelCalls, 2);
 });
+
+void test("a contextual farewell is a warm pause, not an invitation to keep chatting", async () => {
+  const result=await openCalculationFlow({
+    user_gender:"female",language:"english",query:"Talking helped. I need to go to bed now, good night.",
+    history:[{role:"user",text:"Today was difficult."}]
+  },{
+    reviewEnabled:false,
+    execute:()=>assert.fail("A farewell does not need astrology"),
+    generate:async body=>{
+      const prompt=body.messages[0].content;
+      assert.match(prompt,/leave the conversation open for whenever they choose to return/);
+      assert.match(prompt,/Do not declare the chat ended, ask them to stay, pressure them to answer/);
+      assert.match(prompt,/Respect an explicit stop or no-contact request without an invitation/);
+      return {finish_reason:"stop",message:{content:"I am glad the conversation helped. Rest well; we can pick up whenever you would like."}};
+    }
+  });
+  assert.equal(result.tools.length,0);
+  assert.doesNotMatch(result.reply,/\?/);
+});
