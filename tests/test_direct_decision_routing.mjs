@@ -391,3 +391,24 @@ test("low-confidence decision language retains native script confirmed by curren
   assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL,COMPANION_FALLBACK]);
   assert.match(result.reply,/\p{Script=Devanagari}/u);assert.equal(result.answer_decision_routing.language,"hindi");
 });
+
+test("dev decision companion receives relevant history and Mem0 facts in the same writer call", async () => {
+  const calls=[];
+  const result=await openCalculationAnswer({...value,query:"Technical interview thoda mushkil laga.",language:"hinglish",
+    history:[{role:"user",text:"Main backend jobs dhoondh raha hoon."},{role:"assistant",text:"Kaunsa round tha?"},{role:"user",text:"Technical round."}]},{
+    env,savedContext:["User prefers remote backend roles.","User likes guitar."],
+    fetchImpl:async(url,opts)=>{
+      const b=JSON.parse(opts.body);calls.push(b.model);
+      if(url.endsWith("/decisions")){
+        const d=await decision().json();d.answers.companion_mode={type:"choice",choice:"open",confidence:.99};return json(d);
+      }
+      assert.match(b.messages[0].content,/relevant user-authored history and relevant saved_context/);
+      const envelope=JSON.parse(b.messages[1].content);
+      assert.equal(envelope.history.at(-1).text,"Technical round.");
+      assert.ok(envelope.saved_context.includes("User prefers remote backend roles."));
+      assert.match(b.messages[0].content,/rather than reconfirming remote versus onsite/);
+      return reply("Technical round mushkil lagna samajh aata hai. Backend round mein kaunsa topic sabse mushkil laga?");
+    }});
+  assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL]);
+  assert.match(result.reply,/Backend round/);assert.doesNotMatch(result.reply,/guitar/);
+});
