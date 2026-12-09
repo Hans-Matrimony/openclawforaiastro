@@ -283,7 +283,7 @@ test("open conversation asks for a specific new follow-up in the same generation
   assert.deepEqual(calls, [DECISION_MODEL, COMPANION_MODEL]);
   assert.equal(result.answer_decision_routing.mode, "open");
 });
-test("open companion generation uses a compact prompt and a single natural question", async () => {
+test("open companion can respond naturally without a forced question", async () => {
   const calls = [];
   const result = await openCalculationAnswer(value, {
     env,
@@ -297,11 +297,46 @@ test("open companion generation uses a compact prompt and a single natural quest
       }
       assert.match(b.messages[0].content, /You are the AstroFriend companion/u);
       assert.doesNotMatch(b.messages[0].content, /Event-reading bubble format/u);
-      return b.model === COMPANION_MODEL
-        ? reply("I am listening.")
-        : reply("That was a hard day. What happened afterward?");
+      assert.match(b.messages[0].content, /Never force a question just to end the reply/u);
+      return reply("That sounds like a hard day. You deserved a little breathing room.");
     },
   });
-  assert.deepEqual(calls, [DECISION_MODEL, COMPANION_MODEL, COMPANION_FALLBACK]);
-  assert.match(result.reply, /What happened afterward/);
+  assert.deepEqual(calls, [DECISION_MODEL, COMPANION_MODEL]);
+  assert.match(result.reply, /breathing room/);
+});
+
+test("open companion rejects stacked questions but accepts one relevant continuation", async () => {
+  const calls=[];
+  const result=await openCalculationAnswer({...value,query:"My manager criticised me in front of everyone."},{
+    env,fetchImpl:async(url,opts)=>{
+      const b=JSON.parse(opts.body);calls.push(b.model);
+      if(url.endsWith("/decisions")){
+        const d=await decision().json();
+        d.answers.companion_mode={type:"choice",choice:"open",confidence:.99};
+        assert.match(b.questions.companion_mode.instructions,/Open permits, but does not require/);
+        return json(d);
+      }
+      assert.match(b.messages[0].content,/Continue with the newest detail/);
+      return b.model===COMPANION_MODEL?reply("That hurt. What happened? How do you feel?"):reply("Being criticised in front of everyone can sting. What did you say in response?");
+    }});
+  assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL,COMPANION_FALLBACK]);
+  assert.equal((result.reply.match(/\?/g)||[]).length,1);
+});
+
+test("no-question preference may still receive requested practical help", async () => {
+  const calls=[];
+  const result=await openCalculationAnswer({...value,query:"Give me one thing I can do tomorrow, but no follow-up questions.",history:[{role:"user",text:"I have been anxious about an interview."}]},{
+    env,fetchImpl:async(url,opts)=>{
+      const b=JSON.parse(opts.body);calls.push(b.model);
+      if(url.endsWith("/decisions")){
+        const d=await decision().json();
+        d.answers.companion_mode={type:"choice",choice:"answer_only",confidence:.99};
+        assert.match(b.questions.companion_mode.instructions,/Distinguish no advice from no questions/);
+        return json(d);
+      }
+      assert.match(b.messages[0].content,/no questions means answer without questions/);
+      return reply("Choose one interview question and practise saying your answer aloud for five minutes.");
+    }});
+  assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL]);
+  assert.match(result.reply,/practise/);assert.doesNotMatch(result.reply,/\?/);
 });

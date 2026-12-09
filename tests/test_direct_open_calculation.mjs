@@ -370,7 +370,7 @@ void test("event conclusion is its own bubble and retains the companion follow-u
             prompt,
             /That No answers favorability only, NOT whether the event can ever happen/,
           );
-          assert.match(prompt, /Nahi, filhaal kharidari ke yog anukool nahi dikhte/);
+          assert.match(prompt, /Nahi, filhaal kharidari ke yog anukool nahi hain/);
           assert.match(
             prompt,
             /Mixed with predominantly opposing factors for the requested period: Nahi,/,
@@ -430,7 +430,7 @@ void test("follow-up instructions distinguish ordinary support from listening-on
           /ask ONE natural question when it would help the user share something new/,
         );
         assert.match(prompt, /Do not repeat earlier reassurance/);
-        assert.match(prompt, /Do not summarize the overall verdict here/);
+        assert.match(prompt, /The verdict is one concise bottom line in paragraph 2/);
         assert.match(prompt, /curiosity-driven question/);
         return {
           finish_reason: "stop",

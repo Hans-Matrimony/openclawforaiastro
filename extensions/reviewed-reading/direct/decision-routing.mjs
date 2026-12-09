@@ -93,14 +93,14 @@ export async function decideCompanion(value, { env, fetchImpl, signal, redact })
           companion_mode: {
             type: "choice",
             criteria: {
-              listen_only: "Explicit request to listen, no questions or no advice",
+              listen_only: "Explicit listening-only or venting request without suggestions/probing. No-advice alone need not prohibit a welcome question.",
               open: "Ordinary ongoing personal conversation, emotion, celebration or sharing with room for a meaningful follow-up",
               answer_only:
-                "Closed request, ending the conversation, receipt, or answer without a follow-up",
+                "Explicit no-question preference, closed request, ending the conversation, receipt, or answer without a follow-up",
               unclear: "The proper continuation is ambiguous",
             },
             instructions:
-              "Identify the latest user's conversational preference in context. Honor explicit requests for no questions and quiet listening, even when the earlier conversation was open. Open means one specific follow-up could naturally continue the current topic; no new reading is inferred.",
+              "Identify the latest user's conversational preference using current and earlier user-authored turns. Carry an explicit listening-only or no-question preference through brief acknowledgments until the user changes it. Distinguish no advice from no questions: if the user requests a direct practical answer but no follow-up, choose answer_only; if they only want to vent, choose listen_only. Open permits, but does not require, one useful follow-up. Do not force a question on a celebration or a natural closing, and never infer a new reading from a conversational reply.",
           },
           new_reading: {
             type: "noul",
