@@ -4,7 +4,14 @@ import { ignoresMemory } from "./context.mjs";
 import { projectedTiming } from "./event-window-evidence.mjs";
 import { matchingFormText } from "./matching-text.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
+import {
+  COMPANION_MODEL,
+  COMPANION_FALLBACK,
+  decideCompanion,
+  decisionRoutingEnabled,
+} from "./decision-routing.mjs";
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
+import { explicitEnglishReplyMismatch, responseScriptIssue } from "./response-language.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { createTools } from "./tools.mjs";
 import {
@@ -18,6 +25,29 @@ import {
 // stays the next bubble, without changing wording or the companion paragraphs.
 // A literal negative answer about favorability can be made explicit without
 // judging the chart, negating the event, or changing an uncertain conclusion.
+function companionEnglishMismatch(text, value) {
+  const withoutName = value.user_name ? text.split(value.user_name).join("") : text;
+  const markers =
+    withoutName.match(
+      /\b(?:aap(?:ki|ka|ke|ko|ne|se)?|tum(?:hari|hara|he|ne)?|mujhe|bahut|badhai|mehnat|rang laayi|yeh|kaunsa|kya|hai|hain|ho|rahe|rahi|batao|sunkar|sunke)\b/giu,
+    ) ?? [];
+  return markers.length >= 2;
+}
+
+function companionPersonaMismatch(text, value, language) {
+  if (
+    !["hinglish", "english"].includes(language) ||
+    !["male", "female"].includes(value.user_gender)
+  ) {
+    return false;
+  }
+  const wrong =
+    value.user_gender === "female"
+      ? /\b(?:sakti|rahi|karti|samajhti|chahti|sochti)\s+(?:hoon|hun|hu)\b/iu
+      : /\b(?:sakta|raha|karta|samajhta|chahta|sochta)\s+(?:hoon|hun|hu)\b/iu;
+  return wrong.test(text);
+}
+
 function explicitFavorabilityPrefix(paragraph, query) {
   if (/\b(?:yog|sanket)\s+(?:khaas\s+)?anukool\s+hain?\b/iu.test(query)) {
     return paragraph.replace(
@@ -342,8 +372,15 @@ export async function openCalculationAnswer(
           : ""),
     };
   };
-  try {
-    const result = await openCalculationFlow(value, {
+  const decision = decisionRoutingEnabled(env)
+    ? await decideCompanion(value, { env, fetchImpl, signal, redact })
+    : null;
+  if (decision?.usage) {
+    usage.push(decision.usage);
+  }
+  let selectedWriter = decision?.companion ? COMPANION_MODEL : model;
+  const attempt = async () =>
+    openCalculationFlow(value, {
       reviewEnabled,
       savedContext,
       memoryUpdateStatus,
@@ -352,7 +389,7 @@ export async function openCalculationAnswer(
       redact,
       execute: run,
       generate: async ({ review, ...body }) => {
-        const selected = review ? env.ASTROFRIEND_REVIEW_MODEL || model : model;
+        const selected = review ? env.ASTROFRIEND_REVIEW_MODEL || model : selectedWriter;
         const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
           signal,
@@ -362,6 +399,27 @@ export async function openCalculationAnswer(
           },
           body: JSON.stringify({
             ...body,
+            ...(!review && decision?.companion && decision?.language
+              ? {
+                  messages: body.messages.map((message, index) =>
+                    index === 0
+                      ? {
+                          ...message,
+                          content:
+                            message.content +
+                            "\nFor this companion reply use the language and script selected from the current user context: " +
+                            decision.language +
+                            ". Do not switch into another language. Respect an explicit language request, and do not mention detection or routing. " +
+                            (value.user_gender === "female"
+                              ? "Your persona is Aarav: refer to yourself with masculine grammar (main samajh sakta hoon, sun raha hoon). Address the user with feminine grammar."
+                              : value.user_gender === "male"
+                                ? "Your persona is Meera: refer to yourself with feminine grammar (main samajh sakti hoon, sun rahi hoon). Address the user with masculine grammar."
+                                : ""),
+                        }
+                      : message,
+                  ),
+                }
+              : {}),
             model: selected,
             // Review budgets include reasoning tokens as well as the JSON verdict.
             max_tokens: review ? 2000 : 1300,
@@ -387,13 +445,72 @@ export async function openCalculationAnswer(
         if (!response.ok || data.error) {
           throw Error("Open calculation model unavailable");
         }
-        return data.choices?.[0] ?? {};
+        const choice = data.choices?.[0] ?? {};
+        // A companion selection must not execute a calculation on its own.
+        // Re-enter the unchanged writer before any tool side effects.
+        if (!review && selectedWriter !== model && choice.message?.tool_calls?.length) {
+          throw Error("Companion requested calculation");
+        }
+        if (
+          !review &&
+          selectedWriter !== model &&
+          /mcp__VedAstro__|^\s*\x60{3}json|^\s*[[{]/u.test(choice.message?.content ?? "")
+        ) {
+          throw Error("Invalid companion response");
+        }
+        if (
+          !review &&
+          selectedWriter !== model &&
+          decision?.language &&
+          choice.message?.content &&
+          (responseScriptIssue(choice.message.content, { ...value, language: decision.language }) ||
+            (decision.language === "english" &&
+              (companionEnglishMismatch(choice.message.content, value) ||
+                explicitEnglishReplyMismatch(
+                  { ...value, language: "english", query: "Reply in English." },
+                  choice.message.content,
+                ))))
+        ) {
+          throw Error("Companion response language mismatch");
+        }
+        if (
+          !review &&
+          selectedWriter !== model &&
+          choice.message?.content &&
+          companionPersonaMismatch(choice.message.content, value, decision?.language)
+        ) {
+          throw Error("Companion persona mismatch");
+        }
+        return choice;
       },
     });
+  try {
+    let result;
+    try {
+      result = await attempt();
+    } catch (error) {
+      if (selectedWriter === model) {
+        throw error;
+      }
+      signal?.throwIfAborted();
+      if (error.message === "Companion requested calculation") {
+        selectedWriter = model;
+        result = await attempt();
+      } else {
+        selectedWriter = COMPANION_FALLBACK;
+        try {
+          result = await attempt();
+        } catch {
+          signal?.throwIfAborted();
+          selectedWriter = model;
+          result = await attempt();
+        }
+      }
+    }
     return {
       schema: "vedastro-direct-reply-v1",
       reply: formatOpenCalculationBubbles(result.reply, result.tools, value.query),
-      answer_model_calls: result.modelCalls,
+      answer_model_calls: decision ? usage.length : result.modelCalls,
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,
       answer_usage: usage,
@@ -401,6 +518,16 @@ export async function openCalculationAnswer(
         reviewEnabled ? "open_calculation_evidence_reviewed" : "open_calculation_direct_writer",
       ],
       answer_response_flow: "open_calculation",
+      ...(decision
+        ? {
+            answer_decision_routing: {
+              route: decision.route,
+              confidence: decision.confidence ?? null,
+              language: decision.language ?? null,
+              writer: selectedWriter,
+            },
+          }
+        : {}),
     };
   } catch (error) {
     console.warn("[open-calculation] " + openCalculationFailureStage(error));
