@@ -376,3 +376,18 @@ test("dev companion uses crisp follow-up and validates the actual emotion", asyn
   assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL]);assert.match(result.reply,/embarrassing/);
   assert.equal((result.reply.match(/\?/g)||[]).length,1);
 });
+
+test("low-confidence decision language retains native script confirmed by current user prose", async () => {
+  const calls=[];
+  const input={...value,query:"आज बहुत उदास हूँ। बस मेरी बात सुनो।",language:"hindi",user_gender:"female"};
+  const result=await openCalculationAnswer(input,{env,fetchImpl:async(url,opts)=>{
+      const b=JSON.parse(opts.body);calls.push(b.model);
+      if(url.endsWith("/decisions")){
+        const d=await decision().json();d.answers.language={type:"choice",choice:"hindi",confidence:.62};d.answers.companion_mode={type:"choice",choice:"listen_only",confidence:.99};return json(d);
+      }
+      assert.match(b.messages[0].content,/current user context: hindi/);
+      return b.model===COMPANION_MODEL?reply("Aapko aaj bahut bura lag raha hai."):reply("आज का दिन आपके लिए भारी रहा होगा।");
+    }});
+  assert.deepEqual(calls,[DECISION_MODEL,COMPANION_MODEL,COMPANION_FALLBACK]);
+  assert.match(result.reply,/\p{Script=Devanagari}/u);assert.equal(result.answer_decision_routing.language,"hindi");
+});
