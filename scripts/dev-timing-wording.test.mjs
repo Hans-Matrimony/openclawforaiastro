@@ -20,3 +20,14 @@ test("timing instructions prefer one qualified conclusion with checked boundarie
   assert.match(readingPresentationInstruction, /never upgrade them or present the interpretation as a promised event/);
   assert.equal(timingRepairEvidence([]), "");
 });
+
+test("active event writer examples favor direct yog phrasing while preserving real uncertainty", async () => {
+  const { readFileSync } = await import("node:fs");
+  const prompt = readFileSync(new URL("../extensions/reviewed-reading/direct/open-calculation-flow.mjs", import.meta.url), "utf8");
+  assert.match(prompt, /Kundli ke hisaab se shaadi ka yog \[start\] se \[end\] ke beech hai/);
+  assert.match(prompt, /Favorable: Haan, iske yog hain/);
+  assert.match(prompt, /Nahi, filhaal iske yog anukool nahi hain/);
+  assert.match(prompt, /Haan, yog hain, lekin rukawatein bhi hain/);
+  assert.match(prompt, /Never turn a missing window into impossibility, a favorable window into certainty/);
+  assert.match(prompt, /Normally add ONE short, curiosity-driven question/);
+});
