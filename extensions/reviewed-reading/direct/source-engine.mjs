@@ -9,7 +9,7 @@ export function sourceDateWithYear(value, year) {
     if (numeric[4] && !String(year).endsWith(numeric[4])) throw new Error("Conflicting year");
     return sourceDate(numeric[1] + "/" + numeric[3] + "/" + year);
   }
-  if (!/^\d{1,2}(?:st|nd|rd|th)?\s+[a-z]+\.?$/i.test(text)) throw new Error("Invalid date fragment");
+  if (!/^\d{1,2}(?:st|nd|rd|th)?\s*[a-z]+\.?$/i.test(text)) throw new Error("Invalid date fragment");
   return sourceDate(text + " " + year);
 }
 export function sourceDate(value) {
@@ -53,11 +53,11 @@ export function sourceDate(value) {
         (month) =>
           token === month ||
           token === month.slice(0, 3) ||
-          (month === "september" && token === "sept"),
+          (month === "september" && (token === "sept" || token === "septem")),
       ) + 1
     );
   };
-  const namedDmy = /^(\d{1,2})(?:st|nd|rd|th)?[\s/-]+([a-z]+\.?)[\s,/-]+(\d{4})$/i.exec(text);
+  const namedDmy = /^(\d{1,2})(?:st|nd|rd|th)?[\s/-]*([a-z]+\.?)[\s,/-]+(\d{4})$/i.exec(text);
   const namedMdy = /^([a-z]+\.?)\s+(\d{1,2})(?:st|nd|rd|th)?[\s,]+(\d{4})$/i.exec(text);
   const parts = iso
     ? [+iso[1], +iso[2], +iso[3]]

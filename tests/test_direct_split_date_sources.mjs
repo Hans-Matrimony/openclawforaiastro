@@ -133,3 +133,24 @@ test('confirmed numeric dates reject conflicts and invalid calendar days',async(
   assert.throws(()=>sourceDateWithYear('31-02-93','1993'));
   assert.throws(()=>sourceDateWithYear('31-10-93','93'));
 });
+
+test('compact truncated September date plus explicitly supplied full year reaches a chart',async()=>{
+  const history=[{role:'user',text:'1990'},{role:'user',text:'6septem'},{role:'user',text:'2:10 AM'},{role:'user',text:'Jaipur Rajasthan'}];
+  let calls=0;
+  const answer=await openCalculationAnswer({...value,query:'Meri career kundli bataiye',history},{env,fetchImpl:async(_url,options)=>{
+    const body=JSON.parse(options.body);
+    if(++calls===1)return Response.json({choices:[{finish_reason:'tool_calls',message:{tool_calls:[{
+      id:'short-month',type:'function',function:{name:'mcp__VedAstro__get_horoscope_predictions',arguments:JSON.stringify({subject:'self',birth_fields:{
+        date:{message_index:1,text:'6septem',year_source:{message_index:0,text:'1990'}},
+        time:{message_index:2,text:'2:10 AM'},place:{message_index:3,text:'Jaipur Rajasthan'}
+      }})}
+    }]}}]});
+    assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+    return Response.json({choices:[{finish_reason:'stop',message:{content:'Here is the calculated career reading.'}}]});
+  }});
+  assert.equal(calls,2);
+  assert.deepEqual(answer.answer_reading_tools,['get_horoscope_predictions']);
+  assert.equal(sourceDate('6septem 1990'),'6/9/1990');
+  assert.throws(()=>sourceDate('31septem 1990'));
+  assert.throws(()=>sourceDate('6se 1990'));
+});
