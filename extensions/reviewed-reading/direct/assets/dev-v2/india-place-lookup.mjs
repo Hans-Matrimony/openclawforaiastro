@@ -9,6 +9,13 @@ const normalize = (text) => String(text ?? "").normalize("NFKD")
 const index = new Map();
 // Source-backed corrections replace the matching GeoNames ID, avoiding a
 // second conflicting entry (for example Nipani's incorrect border state).
+// Census villages 015965 (Dhar (80), Belar Dhar) and 015960 (D.P.F. Udhmu) are distinct.
+// https://censusindia.gov.in/nada/index.php/catalog/481/download/1572/DH_2011_0205_PART_B_DCHB_MANDI.pdf
+// https://slbchp.com/Files/service_area/mandi.pdf#page=73
+// Village reference points (not house-level coordinates):
+// https://www.mapsofindia.com/pincode/india/himachal-pradesh/mandi/dhar-80.html
+// https://www.mapsofindia.com/pincode/india/himachal-pradesh/mandi/dpfudhmu-177.html
+// Dhar Belar requires the supplied tehsil; a bare Dhar or a panchayat name is not this alias.
 const correctedIds = new Set(supplementalPlaces.map(row => row[0]));
 for (const sourceRow of [...places.filter(row => !correctedIds.has(row[0])), ...administrativePlaces.filter(row => !correctedIds.has(row[0])), ...supplementalPlaces]) {
   // The Odisha government locates Chainpal Colony within Talcher, Angul,
