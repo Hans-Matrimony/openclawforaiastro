@@ -4,12 +4,14 @@ import { createReadingHandler } from "./route.mjs";
 import { createReviewHandler } from "./verifier.mjs";
 import { createSummaryHandler } from "./summary-route.mjs";
 import { createDirectHandler } from "./direct-route.mjs";
+import { createProactiveHandler } from "./proactive-route.mjs";
 
 export default {
   id: "reviewed-reading",
   register(api: OpenClawPluginApi) {
     // Both calculation routes share the existing two-process ceiling.
     const concurrency = { active: 0 };
+    api.registerHttpRoute({ path: "/astrofriend/proactive-followup", auth: "gateway", match: "exact", handler: createProactiveHandler() });
     api.registerHttpRoute({
       path: "/astrofriend/direct-answer",
       auth: "gateway",

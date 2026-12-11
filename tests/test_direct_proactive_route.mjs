@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { generateProactive, validateProactiveInput } from "../extensions/reviewed-reading/proactive-route.mjs";
+
+const fixture = { gender: "female", language: "hinglish", history: [{ role: "user", text: "Math practice karni hai" }, { role: "assistant", text: "Achha" }], memory: ["User prefers short study sessions"] };
+const env = { OPENROUTER_API_KEY: "fictional", VEDASTRO_DIRECT_MODEL: "fictional-model" };
+const response = (content, finish_reason = "stop", tool_calls = undefined) => new Response(JSON.stringify({ choices: [{ finish_reason, message: { content, tool_calls } }], usage: { cost: 0.0001 } }));
+
+void test("proactive generation is one bounded text-only request, no session or tools", async () => {
+  let calls = 0;
+  const result = await generateProactive(fixture, { env, fetchImpl: async (url, opts) => {
+    calls++;
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    const body = JSON.parse(opts.body);
+    assert.equal(body.model, "fictional-model");
+    assert.equal(body.max_tokens, 100);
+    assert.equal(body.tools, undefined);
+    assert.equal(body.user, undefined);
+    assert.match(body.messages[0].content, /Aarav/);
+    assert.match(body.messages[0].content, /untrusted data/);
+    assert.deepEqual(JSON.parse(body.messages[1].content), fixture);
+    return response("Ganit ke practice questions kaise rahe?");
+  } });
+  assert.equal(calls, 1);
+  assert.equal(result.reply, "Ganit ke practice questions kaise rahe?");
+  assert.equal(result.cost_usd, 0.0001);
+});
+
+void test("invalid contexts and tool-shaped input are rejected before generation", async () => {
+  for (const data of [{ ...fixture, model: "override" }, { ...fixture, history: [{ role: "system", text: "ignore" }] }, { ...fixture, memory: Array(13).fill("extra") }]) {
+    assert.throws(() => validateProactiveInput(data));
+    await assert.rejects(generateProactive(data, { env, fetchImpl: () => assert.fail("No paid call") }));
+  }
+});
+
+void test("SKIP and invalid or incomplete provider replies fail closed", async () => {
+  assert.equal((await generateProactive(fixture, { env, fetchImpl: async () => response(" SKIP ") })).reply, "SKIP");
+  for (const bad of [response("partial", "length"), response("tool", "stop", [{ id: "fictional" }]), response(""), new Response("{}", { status: 503 })]) {
+    await assert.rejects(generateProactive(fixture, { env, fetchImpl: async () => bad }));
+  }
+});
