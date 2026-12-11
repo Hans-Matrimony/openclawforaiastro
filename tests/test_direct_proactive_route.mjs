@@ -39,3 +39,9 @@ void test("SKIP and invalid or incomplete provider replies fail closed", async (
     await assert.rejects(generateProactive(fixture, { env, fetchImpl: async () => bad }));
   }
 });
+
+void test("a latest-user farewell or opt-out skips before generation despite a later assistant turn", async () => {
+  for (const text of ["Good night, ab sona hai.", "Bye!", "Don’t message me again", "Message mat karo"]) {
+    assert.deepEqual(await generateProactive({ ...fixture, history: [...fixture.history, { role: "user", text }, { role: "assistant", text: "Take care" }] }, { env, fetchImpl: () => assert.fail("No paid call") }), { reply: "SKIP", cost_usd: 0 });
+  }
+});
