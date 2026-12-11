@@ -6,6 +6,21 @@ import {
 } from "../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs";
 import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
+void test('Davanagare spelling resolves the existing Davangere city only with consistent qualifiers', () => {
+  const expected = indiaPlace('Davanagere Karnataka');
+  assert.ok(expected);
+  for (const query of ['Davanagare', 'Davanagare Karnataka', 'Karnataka Davanagare', 'Davanagare city Karnataka']) {
+    assert.deepEqual(indiaPlace(query), expected, query);
+    assert.deepEqual(geocode(query), expected, query);
+  }
+  for (const query of ['Davanagare Bihar', 'Davanagare Unknown Village Karnataka']) {
+    assert.equal(indiaPlace(query), null, query);
+    assert.equal(geocode(query), null, query);
+  }
+  const chart = get_horoscope_predictions({birth_date:'12/04/1991',birth_time:'07:00 PM',location_name:'Davanagare'});
+  assert.equal(JSON.parse(chart.content[0].text).birth_chart.location_used.latitude, expected.latitude);
+});
+
 void test('official native Baloda Bazar aliases reuse its existing point and retain state checks', () => {
   const expected=indiaPlace('Baloda Bazar Chhattisgarh');
   assert.ok(expected);
