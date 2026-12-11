@@ -56,6 +56,16 @@ if (jalnaCity.length) {
   index.set(key, [...new Set([...(index.get(key) ?? []), ...jalnaCity])]);
 }
 
+// Karnataka Tourism uses both Davanagere and Davanagare on its district page.
+// https://old.karnatakatourism.org/tour-item/davanagere/
+// Reuse the existing city record without bypassing any supplied qualifiers.
+const davangereCity = (index.get(normalize('Davanagere')) ?? [])
+  .filter(row => row[0] === 1273368);
+if (davangereCity.length) {
+  const key = normalize('Davanagare');
+  index.set(key, [...new Set([...(index.get(key) ?? []), ...davangereCity])]);
+}
+
 const cityLabels = new Set(['city', 'सिटी', 'शहर'].map(normalize));
 function cityQualifier(text) {
   const words = text.split(' ');
