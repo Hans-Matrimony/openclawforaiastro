@@ -192,3 +192,14 @@ These are locality reference points, not individual addresses. Conflicting
 postcodes are intentionally not accepted as aliases. The Dhar Belar alias
 requires Karsog or Bagshad; bare Dhar, the panchayat, and separate villages
 remain distinct. The DPF name is exact; never substitute ordinary Udhmu.
+
+Dhanour Loharan, Rajouri, retrieved 2026-12-11:
+Official school location reference (not an individual address), primary school
+Dhanore Loharan, row 10934, 33.404 N, 74.341 E:
+https://jakeda.jk.gov.in/adminpanel/files/2025/11/1211202567961453.pdf#page=231
+Official village identity:
+https://igr.jk.gov.in/stampduty/stamp_2025rajouri.pdf#page=4
+Village/post office address and published postcode 185133:
+https://rajouri.armygoodwillschool.in/schooladmin/files/214202420221MANDATORYDISCLOSURE.pdf#page=1
+Census code 001361; match only with explicit Rajouri/Rathal qualifier.
+Conflicting 185131 postcode is not automatically accepted.
