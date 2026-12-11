@@ -18,7 +18,7 @@ void test("same writer receives contextual closing and exception rules without a
       assert.match(prompt, /Make the follow-up genuinely curiosity-driven/);
       assert.match(prompt, /Avoid stock closing questions/);
       assert.match(prompt, /connect a specific concern, meaningful contrast, or practical implication/);
-      assert.match(prompt, /roughly 8-16 words/);
+      assert.match(prompt, /roughly 6-12 words/);
       assert.match(prompt, /illustrative approaches, not canned questions/);
       assert.match(prompt, /Never tease a secret, promise a surprising revelation/);
       assert.match(prompt, /respond to the answer first; ask another question only if it advances that thread/);

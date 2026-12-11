@@ -757,3 +757,27 @@ void test("a contextual farewell is a warm pause, not an invitation to keep chat
   assert.equal(result.tools.length,0);
   assert.doesNotMatch(result.reply,/\?/);
 });
+
+void test("generated follow-up receives current dialogue and relevant remembered preference without hardcoding", async () => {
+  let calls=0;
+  const value={user_gender:"male",language:"hinglish",query:"Aaj interview thoda mushkil laga.",
+    history:[{role:"user",text:"Main backend developer roles dhoondh raha hoon."},{role:"assistant",text:"Interview ka kaunsa round tha?"},{role:"user",text:"Technical round."}]};
+  const result=await openCalculationFlow(value,{
+    reviewEnabled:false,savedContext:["User prefers remote backend roles.","User is interested in learning guitar."],
+    execute:()=>assert.fail("Ordinary support does not require calculation"),
+    generate:async body=>{
+      calls++;
+      const prompt=body.messages[0].content;
+      assert.match(prompt,/relevant user-authored history and relevant saved_context/);
+      assert.match(prompt,/roughly 6-12 words/);
+      assert.match(prompt,/Do not bring up unrelated or sensitive memories/);
+      const envelope=JSON.parse(body.messages[1].content);
+      assert.equal(envelope.latest_message,value.query);
+      assert.equal(envelope.history.at(-1).text,"Technical round.");
+      assert.ok(envelope.saved_context.includes("User prefers remote backend roles."));
+      return {finish_reason:"stop",message:{content:"Technical interview mushkil lagna samajh aata hai. Backend round mein kaunsa sawaal sabse mushkil laga?"}};
+    }
+  });
+  assert.equal(calls,1);assert.deepEqual(result.tools,[]);
+  assert.match(result.reply,/Backend round/);assert.doesNotMatch(result.reply,/guitar/i);
+});
