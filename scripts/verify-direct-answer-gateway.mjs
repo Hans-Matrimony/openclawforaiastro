@@ -162,8 +162,8 @@ try {
     user_gender: "male",
     quota_context: "Finish the allowed question without promising another free reading.",
   };
-  const post = (body, token = "synthetic-release-token") =>
-    fetch(`http://127.0.0.1:${port}/astrofriend/direct-answer`, {
+  const post = (body, token = "synthetic-release-token", route = "direct-answer") =>
+    fetch(`http://127.0.0.1:${port}/astrofriend/${route}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -186,6 +186,13 @@ try {
     "Packaged direct route must register and reject unauthenticated requests: " + logs.slice(-8000),
   );
   await unauthenticated.body?.cancel();
+  const farewell = { history: [{ role: "user", text: "Good night" }], memory: [], language: "english", gender: "unknown" };
+  const deniedFollowup = await post(farewell, "", "proactive-followup");
+  assert.equal(deniedFollowup.status, 401);
+  await deniedFollowup.body?.cancel();
+  const skippedFollowup = await post(farewell, "synthetic-release-token", "proactive-followup");
+  assert.equal(skippedFollowup.status, 200);
+  assert.deepEqual(await skippedFollowup.json(), { reply: "SKIP", cost_usd: 0 });
   const invalid = await post({ ...payload, user_id: "not-in-pilot" });
   assert.equal(invalid.status, 400);
   assert.equal(invalid.headers.get("x-astrofriend-reply-format"), "house-strength-v3");

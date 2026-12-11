@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateProactive, validateProactiveInput } from "../extensions/reviewed-reading/proactive-route.mjs";
+import directAnswer from "../extensions/direct-answer/index.ts";
+
+void test("production direct-answer plugin registers the exact authenticated follow-up route", () => {
+  const routes = [];
+  directAnswer.register({ registerHttpRoute: (route) => routes.push(route) });
+  const route = routes.find(({ path }) => path === "/astrofriend/proactive-followup");
+  assert.equal(route?.auth, "gateway");
+  assert.equal(route?.match, "exact");
+  assert.equal(typeof route?.handler, "function");
+});
 
 const fixture = { gender: "female", language: "hinglish", history: [{ role: "user", text: "Math practice karni hai" }, { role: "assistant", text: "Achha" }], memory: ["User prefers short study sessions"] };
 const env = { OPENROUTER_API_KEY: "fictional", VEDASTRO_DIRECT_MODEL: "fictional-model" };
