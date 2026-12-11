@@ -41,11 +41,11 @@ export function sourceDate(value) {
         (month) =>
           token === month ||
           token === month.slice(0, 3) ||
-          (month === "september" && token === "sept"),
+          (month === "september" && (token === "sept" || token === "septem")),
       ) + 1
     );
   };
-  const namedDmy = /^(\d{1,2})(?:st|nd|rd|th)?[\s/-]+([a-z]+\.?)[\s,/-]+(\d{4})$/i.exec(text);
+  const namedDmy = /^(\d{1,2})(?:st|nd|rd|th)?[\s/-]*([a-z]+\.?)[\s,/-]+(\d{4})$/i.exec(text);
   const namedMdy = /^([a-z]+\.?)\s+(\d{1,2})(?:st|nd|rd|th)?[\s,]+(\d{4})$/i.exec(text);
   const parts = iso
     ? [+iso[1], +iso[2], +iso[3]]

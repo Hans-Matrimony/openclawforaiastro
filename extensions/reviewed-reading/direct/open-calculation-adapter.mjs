@@ -328,7 +328,7 @@ export async function openCalculationAnswer(
             : Number.isInteger(year?.message_index) && year.message_index >= 0 ? (value.history ?? []).slice(-20)[year.message_index] : null;
           if (yearMessage?.role !== "user" || !/^\d{4}$/.test(year?.text ?? "") || !new RegExp(`(?<!\\d)${year.text}(?!\\d)`).test(yearMessage.text)
               || /\b(?:not|wrong|incorrect|galat|example|suppose|assume|imagine|guessed)\b/i.test(yearMessage.text)
-              || !/^\d{1,2}(?:st|nd|rd|th)?\s+[a-z]+\.?$/i.test(selected.text.trim())) {
+              || !/^\d{1,2}(?:st|nd|rd|th)?\s*[a-z]+\.?$/i.test(selected.text.trim())) {
             return {status:"retry_arguments",field:"date",reason:"Select the exact day and named month and the explicit four-digit year from user messages for the same person. Never infer a century or copy assistant text. Existing source fields are not missing."};
           }
           try {copiedFields.date = sourceDate(selected.text.trim()+" "+year.text);} catch {
