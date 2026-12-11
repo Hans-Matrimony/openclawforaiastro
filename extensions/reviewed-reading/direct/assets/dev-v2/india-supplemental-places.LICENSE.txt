@@ -178,3 +178,17 @@ Keep GeoNames 6991516 (Mahārājpura, 24.73971 N, 78.81602 E) separately,
 promoted unchanged from the expanded settlement source. Bare Maharajpura
 and Maharajpura Tikamgarh remain ambiguous; Orchha selects the mapped village.
 https://www.geonames.org/6991516/maharajpura.html
+
+Dhar (80) and D.P.F. Udhmu (177), Mandi, Himachal Pradesh, retrieved 2026-12-11:
+Census 2011 village codes 015965 and 015960, respectively. Official identity:
+https://censusindia.gov.in/nada/index.php/catalog/481/download/1572/DH_2011_0205_PART_B_DCHB_MANDI.pdf
+Dhar (80) is in Belar Dhar gram panchayat, distinct from Belar (79):
+https://slbchp.com/Files/service_area/mandi.pdf#page=73
+D.P.F. Udhmu (177) is distinct from inhabited Udhmu (103), Shorshan panchayat.
+Published village reference points:
+https://www.mapsofindia.com/pincode/india/himachal-pradesh/mandi/dhar-80.html
+https://www.mapsofindia.com/pincode/india/himachal-pradesh/mandi/dpfudhmu-177.html
+These are locality reference points, not individual addresses. Conflicting
+postcodes are intentionally not accepted as aliases. The Dhar Belar alias
+requires Karsog or Bagshad; bare Dhar, the panchayat, and separate villages
+remain distinct. The DPF name is exact; never substitute ordinary Udhmu.
