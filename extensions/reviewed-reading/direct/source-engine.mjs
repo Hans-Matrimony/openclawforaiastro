@@ -84,6 +84,17 @@ export function sourceDate(value) {
 
 export function sourceTime(value) {
   const supplied = String(value ?? "")
+    .replace(/[੦-੯]/gu, (digit) => String(digit.charCodeAt(0) - 0x0a66))
+    // Closed Punjabi clock expressions with an explicit daypart. The bare
+    // word ਵਜੇ establishes a clock, not AM/PM; do not infer missing dayparts.
+    .replace(
+      /^\s*(?:(ਸਵੇਰੇ|ਸ਼ਾਮ|ਸ਼ਾਮ)\s*)?(\d{1,2})(?:\s*[:.]\s*(\d{2}))?\s*ਵਜੇ\s*(ਸਵੇਰੇ|ਸ਼ਾਮ|ਸ਼ਾਮ)?\s*$/u,
+      (original, before, hour, minute, after) => {
+        const part = before ?? after;
+        if (!part || (before && after) || +hour < 1 || +hour > 11 || +(minute ?? 0) > 59) return original;
+        return `${hour}:${minute ?? "00"} ${part === "ਸਵੇਰੇ" ? "AM" : "PM"}`;
+      },
+    )
     .replace(/[୦-୯]/gu, (digit) => String(digit.charCodeAt(0) - 0x0b66))
     .replace(/\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s*$/i, "")
     // A closed Odia morning clock carries an explicit daypart. Do not require
