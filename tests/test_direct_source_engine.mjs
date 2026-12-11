@@ -8,6 +8,22 @@ import {
   sourceTime,
 } from "../extensions/reviewed-reading/direct/source-engine.mjs";
 
+void test("explicit midnight and noon reach the chart engine on the supplied date", async () => {
+  for (const [input, expected] of [["midnight", "00:00"], ["noon", "12:00"]]) {
+    const result = await sourceReading(
+      "get_horoscope_predictions",
+      { birth_date: "18-04-1996", birth_time: input, location_name: "Jaipur Rajasthan" },
+      null,
+      { rawSource: true },
+    );
+    assert.equal(sourceTime(input), expected);
+    assert.ok(JSON.parse(result.content[0].text).birth_chart);
+  }
+  for (const input of ["raat 12 baje", "midnight or noon", "midnight next day"]) {
+    assert.throws(() => sourceTime(input), /Invalid birth time/);
+  }
+});
+
 void test("comma-separated source dates keep the existing day-month-year convention", async () => {
   for (const date of ["12,4,1990", "12, 4, 1990", "1990,4,12"]) {
     assert.equal(sourceDate(date), "12/4/1990");

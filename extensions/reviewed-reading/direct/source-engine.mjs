@@ -71,6 +71,10 @@ export function sourceDate(value) {
 }
 
 export function sourceTime(value) {
+  // The intake parser already accepts these two explicit clock values.
+  const namedClock = String(value ?? "").trim().toLowerCase();
+  if (namedClock === "midnight") return "00:00";
+  if (namedClock === "noon") return "12:00";
   const supplied = String(value ?? "")
     .replace(/[੦-੯]/gu, (digit) => String(digit.charCodeAt(0) - 0x0a66))
     // Closed Punjabi clock expressions with an explicit daypart. The bare
