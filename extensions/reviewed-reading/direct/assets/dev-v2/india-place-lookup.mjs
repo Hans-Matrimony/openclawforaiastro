@@ -73,6 +73,15 @@ if (davangereCity.length) {
   index.set(key, [...new Set([...(index.get(key) ?? []), ...davangereCity])]);
 }
 
+// The district website uses both spellings. Reuse the existing city point.
+// https://muzaffarnagar.nic.in/
+const muzaffarnagarCity = (index.get(normalize('Muzaffarnagar')) ?? [])
+  .filter(row => row[0] === 1262332);
+if (muzaffarnagarCity.length) {
+  const key = normalize('Muzaffar Nagar');
+  index.set(key, [...new Set([...(index.get(key) ?? []), ...muzaffarnagarCity])]);
+}
+
 const cityLabels = new Set(['city', 'सिटी', 'शहर'].map(normalize));
 function cityQualifier(text) {
   const words = text.split(' ');

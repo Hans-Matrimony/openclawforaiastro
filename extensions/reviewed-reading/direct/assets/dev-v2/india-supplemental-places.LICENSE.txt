@@ -203,3 +203,10 @@ Village/post office address and published postcode 185133:
 https://rajouri.armygoodwillschool.in/schooladmin/files/214202420221MANDATORYDISCLOSURE.pdf#page=1
 Census code 001361; match only with explicit Rajouri/Rathal qualifier.
 Conflicting 185131 postcode is not automatically accepted.
+
+Government Amrit Kaur Hospital, Beawar, retrieved 2026-12-12:
+Government Rajasthan Health Scheme facility Ajme020202:
+https://rghs.rajasthan.gov.in/GovernmentHospitalList.pdf#page=7
+Facility reference coordinates, sourced from OpenGovernmentData:
+https://www.latlong.net/poi/rajkiya-amrit-kaur-chiktsalya-374559
+The hospital only matches with its Beawar locality in the alias.

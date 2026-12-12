@@ -77,9 +77,9 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "bde4a762fbb442e319550b6607dfca6e5f216be8776d929fd50d3df47f30abcb",
+      "sha256": "b0d21d882f9e1772ec18029c1ae69b12e787cabcd407c910ffe6cca5f18a1a74",
       "qualifier_correction": "Accept Muzaffarnagr only as an alias of the existing Muzaffarnagar district qualifier; preserve village identity, coordinates and conflicting-region rejection.",
-      "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used. Official Hindi Baloda Bazar aliases from https://balodabazar.gov.in/ and the Mohammadabad spelling from https://ghazipur.nic.in/contact-directory/ reuse existing locality points and retain state/district checks. A leading Village label is removed only for exact lookup; an unresolved labelled village cannot fall back to its district city. Official Jalna/जालना names from https://jalna.gov.in/ and closed city/in/honorific wrappers reuse the existing point while retaining conflicting-region and namesake checks. Source-backed Chainpal Colony alias and Talcher/Angul qualifiers reuse GeoNames 10281811 without moving its reference point; closed district-first Talcher spelling maps to existing town 1255143. Odisha OPTCL Chainpal postal documentation and IndiaMapia coordinate reference verified. Karnataka Tourism spelling Davanagare reuses GeoNames 1273368 with existing qualifier checks. Census-backed Dhar (80) and D.P.F. Udhmu (177) reference records retain exact names, required regional qualifiers, and source attribution."
+      "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used. Official Hindi Baloda Bazar aliases from https://balodabazar.gov.in/ and the Mohammadabad spelling from https://ghazipur.nic.in/contact-directory/ reuse existing locality points and retain state/district checks. A leading Village label is removed only for exact lookup; an unresolved labelled village cannot fall back to its district city. Official Jalna/जालना names from https://jalna.gov.in/ and closed city/in/honorific wrappers reuse the existing point while retaining conflicting-region and namesake checks. Source-backed Chainpal Colony alias and Talcher/Angul qualifiers reuse GeoNames 10281811 without moving its reference point; closed district-first Talcher spelling maps to existing town 1255143. Odisha OPTCL Chainpal postal documentation and IndiaMapia coordinate reference verified. Karnataka Tourism spelling Davanagare reuses GeoNames 1273368 with existing qualifier checks. Census-backed Dhar (80) and D.P.F. Udhmu (177) reference records retain exact names, required regional qualifiers, and source attribution. The spaced Muzaffar Nagar spelling reuses the existing Muzaffarnagar city reference point."
     },
     {
       "path": "india-places.json",
@@ -98,11 +98,11 @@
     },
     {
       "path": "india-supplemental-places.json",
-      "sha256": "3f01b6942f55b5b8c9d31af4c2a13c3c997e249989f116e610b97422f34e33ff"
+      "sha256": "7f757b750ea7b96755b18d65ca6eb3875c82d5d4d8b73eed9e3606314ce542ce"
     },
     {
       "path": "india-supplemental-places.LICENSE.txt",
-      "sha256": "3f38d1bc494ffbdbf05db951b8f0a318fd81fc4366ed0b9d09e857748b38d010"
+      "sha256": "72b6238c5f2abd15788d6695666572a44e97797ecca5d36b1ffaa2c7380771ff"
     },
     {
       "path": "india-admin-centre-places.json",
