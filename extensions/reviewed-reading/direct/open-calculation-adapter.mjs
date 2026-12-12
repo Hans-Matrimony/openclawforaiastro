@@ -408,6 +408,18 @@ export async function openCalculationAnswer(
             originalValid = !!geocode(selfBirth.location_name);
             unchanged =
               selfBirth.location_name?.trim().toLowerCase() === selected.trim().toLowerCase();
+            if (originalValid && !unchanged) {
+              const { indiaPlace } = await import("./assets/dev-v2/india-place-lookup.mjs");
+              const stored = indiaPlace(selfBirth.location_name);
+              const proposed = indiaPlace(selected);
+              // Only a matching gazetteer entry establishes an alias. The
+              // calculator's broader city fallback is insufficient evidence.
+              if (stored && proposed && stored.name === proposed.name && stored.latitude === proposed.latitude &&
+                  stored.longitude === proposed.longitude && stored.tzOffset === proposed.tzOffset) {
+                unchanged = true;
+                copiedFields[field] = selfBirth.location_name;
+              }
+            }
           }
         } catch {
           // A malformed stored field may be repaired from exact user evidence.

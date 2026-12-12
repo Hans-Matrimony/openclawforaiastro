@@ -769,6 +769,41 @@ void test("an unresolved saved place requests source arguments then calculates t
   assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
 });
 
+void test("a source-backed alias for the saved birthplace reuses it without another confirmation", async () => {
+  const saved = { ...birth, location_name: "Jamhar, Mahasamund, Chhattisgarh" };
+  for (const [place, same] of [["Gram जम्हर Pithora distict Mahasamund", true], ["Pithora, Mahasamund, Chhattisgarh", false]]) {
+    let calls = 0;
+    let readings = 0;
+    const result = await openCalculationAnswer(
+      { ...value, birth: saved, query: "Haan", history: [{ role: "user", text: place }] },
+      {
+        env,
+        makeTools: (options) => createTools({
+          ...options,
+          reading: async (name, args) => {
+            readings++;
+            assert.equal(args.location_name, saved.location_name);
+            return sourceReading(name, args, null, { rawSource: true });
+          },
+        }),
+        fetchImpl: async (_url, options) => {
+          const body = JSON.parse(options.body);
+          if (++calls === 1) {
+            return response(selected("self", { birth_fields: { place: { message_index: 0, text: place } } }));
+          }
+          if (!body.response_format && !same) {
+            const tool = body.messages.find(message => message.role === "tool");
+            assert.equal(JSON.parse(tool.content).status, "confirmation_required", place);
+          }
+          return response(choice(body.response_format ? '{"ok":true,"issues":[]}' : "Here is the requested reading."));
+        },
+      },
+    );
+    assert.equal(readings, same ? 1 : 0, place);
+    assert.equal(result.answer_outcome, same ? "answered" : "needs_details", place);
+  }
+});
+
 void test("a mismatched source index requests corrected arguments rather than repeated birth details", async () => {
   let calls = 0,
     readings = 0;
