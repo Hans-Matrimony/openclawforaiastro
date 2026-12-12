@@ -17,8 +17,18 @@ void test('Beawar hospital aliases resolve the named facility without selecting 
   for(const place of ['Amrit Kaur Hospital','Byavar Amrit Kaur Hospital Bihar','Beawar Unknown Hospital']) assert.ok(!indiaPlace(place));
 });
 
-void test('both corrected birthplaces reach the actual chart engine',async()=>{
-  for(const place of ['Muzaffar Nagar, UP','Byavar Amrit Kaur Hospital']){
+void test('Titoe with a Surat-area qualifier resolves the village and preserves the Modasa namesake',()=>{
+  const village=indiaPlace('Titoi Surat');
+  assert.equal(village.latitude,21.3343056);
+  for(const place of ['Gam -titoe, Mandvi','Gaam Titoe Mandavi','Titoe Areth Gujarat','Titoi Mandvi Surat Gujarat']){
+    assert.deepEqual(indiaPlace(place),village,place);
+  }
+  assert.equal(indiaPlace('Titoi Modasa').latitude,23.61245);
+  for(const place of ['Titoe','Gam Titoe','Titoi','Titoe Mandvi Kutch']) assert.ok(!indiaPlace(place),place);
+});
+
+void test('corrected birthplaces reach the actual chart engine',async()=>{
+  for(const place of ['Muzaffar Nagar, UP','Byavar Amrit Kaur Hospital','Gam -titoe, Mandvi']){
     const result=await sourceReading('get_horoscope_predictions',{birth_date:'1998-10-18',birth_time:'06:35',location_name:place},null,{rawSource:true});
     assert.ok(JSON.parse(result.content[0].text).birth_chart,place);
   }

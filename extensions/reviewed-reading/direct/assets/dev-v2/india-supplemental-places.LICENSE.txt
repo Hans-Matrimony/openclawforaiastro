@@ -210,3 +210,11 @@ https://rghs.rajasthan.gov.in/GovernmentHospitalList.pdf#page=7
 Facility reference coordinates, sourced from OpenGovernmentData:
 https://www.latlong.net/poi/rajkiya-amrit-kaur-chiktsalya-374559
 The hospital only matches with its Beawar locality in the alias.
+
+Titoi, Surat, retrieved 2026-12-12:
+Surat district revenue village list and Census 2011 village code 523990:
+https://cdn.s3waas.gov.in/s38d317bdcf4aafcfc22149d77babee96d/uploads/2018/08/2018080164.pdf#page=14
+https://censusindia.mha.gov.in/nada/index.php/catalog/6683
+Locality reference point from the government CAMPA village entry (21°20′3.5″ N, 73°15′18.2″ E):
+https://nationalcampa.nic.in/dashboard/APOPDF/66bedf2325db8.pdf#page=157
+Require a Surat-area qualifier to distinguish this village from the Modasa namesake.
