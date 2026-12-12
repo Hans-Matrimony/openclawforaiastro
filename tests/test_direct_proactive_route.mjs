@@ -43,12 +43,16 @@ void test("invalid contexts and tool-shaped input are rejected before generation
   }
 });
 
-void test("customer service continues only the open user request and skips links or promotions", async () => {
+void test("customer service can continue a customer-initiated process and skips links or promotions", async () => {
   const context = { ...fixture, purpose: "customer_service" };
   const result = await generateProactive(context, { env, fetchImpl: async (url, opts) => {
     const [system, user] = JSON.parse(opts.body).messages;
-    assert.match(system.content, /still-open request the customer raised/);
-    assert.match(system.content, /request has been answered/);
+    assert.match(system.content, /even when their most recent question received an answer/);
+    assert.match(system.content, /onboarding they started/);
+    assert.match(system.content, /missing birth detail for a requested reading/);
+    assert.match(system.content, /an interrupted consultation/);
+    assert.match(system.content, /completed conversation with no customer-supported next step/);
+    assert.match(system.content, /return SKIP for win-back/i);
     assert.deepEqual(JSON.parse(user.content).memory, fixture.memory);
     return response("Which math exercise should I help you with?");
   } });
