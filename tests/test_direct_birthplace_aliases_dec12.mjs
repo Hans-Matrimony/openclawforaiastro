@@ -27,8 +27,16 @@ void test('Titoe with a Surat-area qualifier resolves the village and preserves 
   for(const place of ['Titoe','Gam Titoe','Titoi','Titoe Mandvi Kutch']) assert.ok(!indiaPlace(place),place);
 });
 
+void test('Bhinder uses the existing Bhindar town point and rejects conflicting qualifiers',()=>{
+  const town=indiaPlace('Bhindar Udaipur Rajasthan');
+  assert.equal(town.latitude,24.50235);
+  assert.deepEqual(indiaPlace('Bhinder Udaipur Rajasthan'),town);
+  assert.ok(!indiaPlace('Bhinder Udaipur Tripura'));
+  assert.ok(!indiaPlace('Bhinder Ajmer Rajasthan'));
+});
+
 void test('corrected birthplaces reach the actual chart engine',async()=>{
-  for(const place of ['Muzaffar Nagar, UP','Byavar Amrit Kaur Hospital','Gam -titoe, Mandvi']){
+  for(const place of ['Muzaffar Nagar, UP','Byavar Amrit Kaur Hospital','Gam -titoe, Mandvi','Bhinder Udaipur Rajasthan']){
     const result=await sourceReading('get_horoscope_predictions',{birth_date:'1998-10-18',birth_time:'06:35',location_name:place},null,{rawSource:true});
     assert.ok(JSON.parse(result.content[0].text).birth_chart,place);
   }

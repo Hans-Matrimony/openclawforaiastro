@@ -82,6 +82,14 @@ if (muzaffarnagarCity.length) {
   index.set(key, [...new Set([...(index.get(key) ?? []), ...muzaffarnagarCity])]);
 }
 
+// The Udaipur census catalogs Bhinder municipality under code 800624.
+// https://censusindia.mha.gov.in/nada/index.php/catalog/6321/study-description
+const bhindarTown = (index.get(normalize('Bhindar')) ?? []).find(row => row[0] === 1275925);
+if (bhindarTown) {
+  const key = normalize('Bhinder');
+  index.set(key, [...new Set([...(index.get(key) ?? []), bhindarTown])]);
+}
+
 const cityLabels = new Set(['city', 'सिटी', 'शहर'].map(normalize));
 function cityQualifier(text) {
   const words = text.split(' ');
