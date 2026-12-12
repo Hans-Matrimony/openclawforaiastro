@@ -144,6 +144,17 @@ function qualifiersMatch(text, row) {
 // population when the supplied state/district still leaves multiple places.
 export function indiaPlace(value) {
   const direct = indiaPlaceOrdered(value);
+  if (!direct && typeof value === 'string' && value.length <= 200 && value.includes(',')) {
+    // Keep every geographic component. Explicit address annotations do not
+    // change an already supplied, uniquely resolvable birth town.
+    const parts = value.split(',').map(part => part.trim());
+    const geographic = parts.filter((part, idx) => idx === 0 ||
+      !/^(?:house\s+(?:number|no\.?)(?:\s*[:#-]?\s*[\w/-]+)?|ward\s+(?:no\.?\s*)?\d+|landmark\s*:\s*[^,]+)$/iu.test(part));
+    if (geographic.length < parts.length) {
+      const resolved = indiaPlaceOrdered(geographic.join(', '));
+      if (resolved) return resolved;
+    }
+  }
   const text = normalize(value);
   if (direct || index.has(text) || text.length > 200) return direct;
   // A state may precede the town in a supplied address. Move only a known

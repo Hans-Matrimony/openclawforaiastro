@@ -35,6 +35,13 @@ void test('Bhinder uses the existing Bhindar town point and rejects conflicting 
   assert.ok(!indiaPlace('Bhinder Ajmer Rajasthan'));
 });
 
+void test('optional address annotations do not block an explicitly supplied town',()=>{
+  const town=indiaPlace('Bhinder Udaipur Rajasthan');
+  assert.deepEqual(indiaPlace('Bhinder Udaipur Rajasthan, Ward 7, House No. 12A, Landmark: Water Tank'),town);
+  assert.ok(!indiaPlace('Bhinder, Ward 7, Udaipur Tripura'));
+  assert.ok(!indiaPlace('Unknown Village, Ward 7, Rajasthan'));
+});
+
 void test('corrected birthplaces reach the actual chart engine',async()=>{
   for(const place of ['Muzaffar Nagar, UP','Byavar Amrit Kaur Hospital','Gam -titoe, Mandvi','Bhinder Udaipur Rajasthan']){
     const result=await sourceReading('get_horoscope_predictions',{birth_date:'1998-10-18',birth_time:'06:35',location_name:place},null,{rawSource:true});
