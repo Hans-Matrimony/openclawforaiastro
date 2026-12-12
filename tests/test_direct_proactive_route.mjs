@@ -51,6 +51,9 @@ void test("customer service can continue a customer-initiated process and skips 
     assert.match(system.content, /onboarding they started/);
     assert.match(system.content, /missing birth detail for a requested reading/);
     assert.match(system.content, /an interrupted consultation/);
+    assert.match(system.content, /plain OK acknowledging an unfinished intake/);
+    assert.match(system.content, /accept the missing details one at a time/);
+    assert.match(system.content, /acknowledge the callback request and offer to help in chat/);
     assert.match(system.content, /completed conversation with no customer-supported next step/);
     assert.match(system.content, /return SKIP for win-back/i);
     assert.deepEqual(JSON.parse(user.content).memory, fixture.memory);
@@ -58,12 +61,16 @@ void test("customer service can continue a customer-initiated process and skips 
   } });
   assert.equal(result.reply, "Which math exercise should I help you with?");
   for (const text of ["See https://example.invalid/", "Subscribe now for a special offer"]) {
-    assert.equal((await generateProactive(context, { env, fetchImpl: async () => response(text) })).reply, "SKIP");
+    const rejected = await generateProactive(context, { env, fetchImpl: async () => response(text) });
+    assert.equal(rejected.reply, "SKIP");
+    assert.equal(rejected.skip_reason, "service_reply_link_or_promotion");
   }
 });
 
 void test("SKIP and invalid or incomplete provider replies fail closed", async () => {
-  assert.equal((await generateProactive(fixture, { env, fetchImpl: async () => response(" SKIP ") })).reply, "SKIP");
+  const skipped = await generateProactive(fixture, { env, fetchImpl: async () => response(" SKIP ") });
+  assert.equal(skipped.reply, "SKIP");
+  assert.equal(skipped.skip_reason, "model_no_service_continuation");
   for (const bad of [response("partial", "length"), response("tool", "stop", [{ id: "fictional" }]), response(""), new Response("{}", { status: 503 })]) {
     await assert.rejects(generateProactive(fixture, { env, fetchImpl: async () => bad }));
   }
@@ -72,10 +79,10 @@ void test("SKIP and invalid or incomplete provider replies fail closed", async (
 void test("customer service skips assistant-originated app pitches and unanswered paraphrased repeats", async () => {
   const check = (history, text) => generateProactive({ ...fixture, purpose: "customer_service", history }, { env, fetchImpl: async () => response(text) });
   const pitch = "Kya aapne abhi tak AstroFriend app install kiya hai?";
-  assert.equal((await check([{ role: "user", text: "Hi" }, { role: "assistant", text: "AstroFriend app install karein." }], pitch)).reply, "SKIP");
+  assert.equal((await check([{ role: "user", text: "Hi" }, { role: "assistant", text: "AstroFriend app install karein." }], pitch)).skip_reason, "service_reply_unrequested_app_setup");
   assert.equal((await check([{ role: "user", text: "AstroFriend app install kaise karun?" }, { role: "assistant", text: "Which device are you on?" }], pitch)).reply, pitch);
   const history = [{ role: "user", text: "Tell me about myself" }, { role: "assistant", text: "Apne baare mein kis tarah ki baat jaanna chahte hain, personality, relationships, ya kuch aur?" }];
-  assert.equal((await check(history, "Kya aap apne personality ya relationships ke baare mein kuch jaanna chahte hain?")).reply, "SKIP");
+  assert.equal((await check(history, "Kya aap apne personality ya relationships ke baare mein kuch jaanna chahte hain?")).skip_reason, "service_reply_repeated_question");
   const distinct = "Kya aap apne rozmarra ke decisions ke baare mein koi example de sakte hain?";
   assert.equal((await check(history, distinct)).reply, distinct);
 });
