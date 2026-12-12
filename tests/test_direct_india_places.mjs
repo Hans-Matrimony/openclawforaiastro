@@ -312,3 +312,13 @@ void test("qualified Jamhar birthplaces use the village reference in both suppli
   });
   assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, village);
 });
+
+void test("the Hindi Shastri Nagar address reuses the explicitly supplied Kanpur city", () => {
+  const kanpur = geocode("Kanpur");
+  for (const place of ["गुरुनानक सास्त्री नगर कानपूर", "शास्त्री नगर, कानपुर, उत्तर प्रदेश"]) {
+    assert.deepEqual(geocode(place), kanpur, place);
+  }
+  for (const place of ["गुरुनानक सास्त्री नगर", "सास्त्री नगर कानपुर देहात", "शास्त्री नगर कानपुर राजस्थान"]) {
+    assert.notDeepEqual(geocode(place), kanpur, place);
+  }
+});

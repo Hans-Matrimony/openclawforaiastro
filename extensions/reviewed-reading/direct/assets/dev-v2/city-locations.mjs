@@ -42,6 +42,13 @@ export function supplementalLocation(value) {
   if (agartalaCity.test(cityText) || agartalaHospital.test(cityText) || agartalaLandmark.test(cityText)) {
     return { name: "Agartala", latitude: 23.83605, longitude: 91.27939, tzOffset: "+05:30" };
   }
+  // The Uttar Pradesh revenue directory confirms Shastri Nagar in Kanpur city.
+  // https://bor.up.nic.in/rc_new/Report/Pending_RC.aspx?Dep_id=Zw%2Fd&Dist_Cd=g8gQXxkYQbroVNrDQ2MnGA%3D%3D
+  // Use the engine's existing Kanpur city point for the city-qualified variant.
+  const kanpurShastriNagar = /^(?:गुरु\s*नानक\s+)?(?:शास्त्री|सास्त्री) नगर कानप[ुू]र(?: नगर)?(?: उत्तर प्रदेश)?$/u;
+  if (kanpurShastriNagar.test(text.replace(/[,\s]+/gu, " ").trim())) {
+    return { name: "Kanpur", latitude: 26.4499, longitude: 80.3319, tzOffset: "+05:30" };
+  }
   const lower = text.toLowerCase();
   const row = locations.find(loc => lower === loc.name.toLowerCase() || lower.startsWith(loc.name.toLowerCase() + ",") || lower.startsWith(loc.name.toLowerCase() + " "));
   if (!row) return undefined; // Existing cities retain their calculation path.
