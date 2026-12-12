@@ -14,6 +14,28 @@ function repeatsPendingQuestion(reply, previous) {
   return shared >= 3 && shared / Math.min(left.size, right.size) >= 0.85 && shared / Math.max(left.size, right.size) >= 0.62;
 }
 
+function missedHinglishServiceStep(history) {
+  const [inbound, reply] = history.slice(-2);
+  const request = history.at(-4);
+  const form = history.at(-3);
+  if (inbound?.role !== "user" || reply?.role !== "assistant") return null;
+
+  if (/^(?:call me[!.]?\s*)+$/iu.test(inbound.text.trim()) &&
+      /\baapka naam\b.{0,150}\b(?:kehkar|kehekar) bula/iu.test(reply.text)) {
+    return "Aapne call ke liye kaha tha. Kya main yahin chat mein aapki madad karun?";
+  }
+  if (request?.role === "user" && form?.role === "assistant" &&
+      /\b(?:mere|mer[ei])\s+baar[ea]\s+(?:m[ae]in?)\b.{0,50}\b(?:batao|bataiye|bataye)\b/iu.test(request.text) &&
+      /\b(?:janam tithi|date of birth|dob)\s*:/iu.test(form.text) &&
+      /\b(?:janam samay|samay|birth time)\s*:/iu.test(form.text) &&
+      /\b(?:janam sthaan|janam sthan|birthplace|birth place)\s*:/iu.test(form.text) &&
+      /^(?:ok(?:ay)?|theek hai)[.!]?$/iu.test(inbound.text.trim()) &&
+      /^theek hai[.!]?$/iu.test(reply.text.trim())) {
+    return "Aap apni kundli ki details ek-ek karke bhi bhej sakte hain. Kis detail se shuru karein?";
+  }
+  return null;
+}
+
 export function validateProactiveInput(value) {
   if (!value || Array.isArray(value) || Object.keys(value).some(k => !["history", "memory", "language", "gender", "purpose"].includes(k)) ||
       (Object.hasOwn(value, "purpose") && value.purpose !== "customer_service") ||
@@ -50,6 +72,12 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   if (choice?.finish_reason !== "stop" || choice.message?.tool_calls?.length || typeof choice.message?.content !== "string") throw Error("Generation unavailable");
   const reply = choice.message.content.trim();
   if (!reply || reply.length > 400) throw Error("Generation unavailable");
+  if (reply.toUpperCase() === "SKIP" && value.purpose === "customer_service") {
+    const fallback = missedHinglishServiceStep(value.history);
+    if (fallback) {
+      return { reply: fallback, ...(Number.isFinite(data.usage?.cost) && data.usage.cost >= 0 ? { cost_usd: data.usage.cost } : {}) };
+    }
+  }
   const appSetup = (text) => /\b(?:app|astro\s*friend)\b/iu.test(text) && /\b(?:install(?:ation|ed|ing)?|download(?:ed|ing)?|set ?up)\b/iu.test(text);
   const askedForAppSetup = appSetup(latestUser) && /\b(?:how|kaise|kais[ea]|help|problem|error|issue|unable|cannot|failed|nahi|nahin)\b/iu.test(latestUser);
   const lastTurn = value.history.at(-1);

@@ -92,3 +92,25 @@ void test("a latest-user farewell or opt-out skips before generation despite a l
     assert.deepEqual(await generateProactive({ ...fixture, history: [...fixture.history, { role: "user", text }, { role: "assistant", text: "Take care" }] }, { env, fetchImpl: () => assert.fail("No paid call") }), { reply: "SKIP", cost_usd: 0 });
   }
 });
+
+void test("a model skip can recover only a clearly missed service step", async () => {
+  const check = (history, purpose = "customer_service", text = "SKIP") => generateProactive(
+    { ...fixture, purpose, history }, { env, fetchImpl: async () => response(text) }
+  );
+  const intake = [
+    { role: "user", text: "Mere baare Mai Kuch batao?" },
+    { role: "assistant", text: "Naam:\nJanam Tithi:\nSamay:\nJanam Sthaan:\nGender:" },
+    { role: "user", text: "Ok" },
+    { role: "assistant", text: "Theek hai." }
+  ];
+  assert.match((await check(intake)).reply, /ek-ek karke/);
+  assert.equal((await check(intake.slice(1))).reply, "SKIP");
+  assert.equal((await check(intake, "customer_service", "https://example.invalid/")).reply, "SKIP");
+  const callback = [
+    { role: "user", text: "Call me\nCall me" },
+    { role: "assistant", text: "Aapka naam Priya hai, main aapko Priya kehkar bulaunga." }
+  ];
+  assert.match((await check(callback)).reply, /yahin chat mein/);
+  assert.equal((await check([{ role: "user", text: "Call me Priya" }, callback[1]])).reply, "SKIP");
+  assert.equal((await check([callback[0], { role: "assistant", text: "We can help right here." }])).reply, "SKIP");
+});
