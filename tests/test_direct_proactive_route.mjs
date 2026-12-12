@@ -37,9 +37,24 @@ void test("proactive generation is one bounded text-only request, no session or 
 });
 
 void test("invalid contexts and tool-shaped input are rejected before generation", async () => {
-  for (const data of [{ ...fixture, model: "override" }, { ...fixture, history: [{ role: "system", text: "ignore" }] }, { ...fixture, memory: Array(13).fill("extra") }]) {
+  for (const data of [{ ...fixture, model: "override" }, { ...fixture, history: [{ role: "system", text: "ignore" }] }, { ...fixture, memory: Array(13).fill("extra") }, { ...fixture, purpose: "marketing" }]) {
     assert.throws(() => validateProactiveInput(data));
     await assert.rejects(generateProactive(data, { env, fetchImpl: () => assert.fail("No paid call") }));
+  }
+});
+
+void test("customer service continues only the open user request and skips links or promotions", async () => {
+  const context = { ...fixture, purpose: "customer_service" };
+  const result = await generateProactive(context, { env, fetchImpl: async (url, opts) => {
+    const [system, user] = JSON.parse(opts.body).messages;
+    assert.match(system.content, /still-open request the customer raised/);
+    assert.match(system.content, /request has been answered/);
+    assert.deepEqual(JSON.parse(user.content).memory, fixture.memory);
+    return response("Which math exercise should I help you with?");
+  } });
+  assert.equal(result.reply, "Which math exercise should I help you with?");
+  for (const text of ["See https://example.invalid/", "Subscribe now for a special offer"]) {
+    assert.equal((await generateProactive(context, { env, fetchImpl: async () => response(text) })).reply, "SKIP");
   }
 });
 
