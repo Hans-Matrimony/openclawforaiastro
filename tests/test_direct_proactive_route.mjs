@@ -65,6 +65,17 @@ void test("SKIP and invalid or incomplete provider replies fail closed", async (
   }
 });
 
+void test("customer service skips assistant-originated app pitches and unanswered paraphrased repeats", async () => {
+  const check = (history, text) => generateProactive({ ...fixture, purpose: "customer_service", history }, { env, fetchImpl: async () => response(text) });
+  const pitch = "Kya aapne abhi tak AstroFriend app install kiya hai?";
+  assert.equal((await check([{ role: "user", text: "Hi" }, { role: "assistant", text: "AstroFriend app install karein." }], pitch)).reply, "SKIP");
+  assert.equal((await check([{ role: "user", text: "AstroFriend app install kaise karun?" }, { role: "assistant", text: "Which device are you on?" }], pitch)).reply, pitch);
+  const history = [{ role: "user", text: "Tell me about myself" }, { role: "assistant", text: "Apne baare mein kis tarah ki baat jaanna chahte hain, personality, relationships, ya kuch aur?" }];
+  assert.equal((await check(history, "Kya aap apne personality ya relationships ke baare mein kuch jaanna chahte hain?")).reply, "SKIP");
+  const distinct = "Kya aap apne rozmarra ke decisions ke baare mein koi example de sakte hain?";
+  assert.equal((await check(history, distinct)).reply, distinct);
+});
+
 void test("a latest-user farewell or opt-out skips before generation despite a later assistant turn", async () => {
   for (const text of ["Good night, ab sona hai.", "Bye!", "Don’t message me again", "Message mat karo"]) {
     assert.deepEqual(await generateProactive({ ...fixture, history: [...fixture.history, { role: "user", text }, { role: "assistant", text: "Take care" }] }, { env, fetchImpl: () => assert.fail("No paid call") }), { reply: "SKIP", cost_usd: 0 });
