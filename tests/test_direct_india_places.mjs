@@ -292,3 +292,23 @@ void test("Agartala hospital and explicit landmark aliases retain the verified c
     assert.equal(geocode(text), null, text);
   }
 });
+
+void test("qualified Jamhar birthplaces use the village reference in both supplied scripts", () => {
+  const village = { name: "Jamhar", latitude: 21.28837698, longitude: 82.40749994, tzOffset: "+05:30" };
+  for (const place of [
+    "Jamhar tahsil Pithora distict Mahasamund CG",
+    "Gram जम्हर Pithora distict Mahasamund",
+    "Jamhar, Mahasamund, Chhattisgarh",
+  ]) {
+    assert.deepEqual(geocode(place), village, place);
+  }
+  assert.equal(geocode("Jamhar"), null);
+  assert.equal(geocode("Jamhar Pithora Madhya Pradesh"), null);
+  assert.equal(geocode("Pithora, Mahasamund, Chhattisgarh").name, "Pithora");
+  const chart = get_horoscope_predictions({
+    birth_date: "18/10/1996",
+    birth_time: "05:00 AM",
+    location_name: "Gram जम्हर Pithora distict Mahasamund",
+  });
+  assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, village);
+});

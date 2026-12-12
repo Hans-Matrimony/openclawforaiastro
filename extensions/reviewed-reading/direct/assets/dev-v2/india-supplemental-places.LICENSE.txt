@@ -218,3 +218,9 @@ https://censusindia.mha.gov.in/nada/index.php/catalog/6683
 Locality reference point from the government CAMPA village entry (21°20′3.5″ N, 73°15′18.2″ E):
 https://nationalcampa.nic.in/dashboard/APOPDF/66bedf2325db8.pdf#page=157
 Require a Surat-area qualifier to distinguish this village from the Modasa namesake.
+
+Jamhar, Pithora, Mahasamund, retrieved 2026-12-12:
+Census village code 446299: https://censusindia.mha.gov.in/nada/index.php/catalog/6602
+Official Hindi alias: https://ceochhattisgarh.nic.in/assets/pdf%20files/AC%20wise%20Polling%20stations2024LA.pdf#page=215
+Locality reference point: https://www.mapsofindia.com/pincode/india/chhattisgarh/mahasamund/jamhar.html
+Require an explicit matching tehsil, district or postcode.
