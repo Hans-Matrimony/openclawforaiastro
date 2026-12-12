@@ -1,4 +1,4 @@
-import { matchingFormText } from "./matching-text.mjs";
+import { explicitHindiClock, matchingFormText } from "./matching-text.mjs";
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
 export function sourceDate(value) {
   const text = String(value ?? "")
@@ -96,12 +96,13 @@ export function sourceTime(value) {
       (_clock, hour, minute) => `${hour}:${minute ?? "00"} AM`,
     );
   const clock =
+    explicitHindiClock(supplied) ?? (
     /^\s*\d{1,2}(?:[:.]|[ \t]+)\d{2}[ \t]*(?:raat|rat|ratri|night)\s*$/i.test(supplied) ||
     /^\s*(?:subah|subh|subha|sub|morning|shaam|sham|evening)[ \t]+\d{1,2}[ \t]*:[ \t]*\d{2}(?:[ \t]*(?:am|pm))?\s*$/i.test(
       supplied,
     )
       ? matchingFormText(supplied)
-      : supplied;
+      : supplied);
   const text = clock
     .trim()
     .replace(/\b([ap])\s*\.?\s*m\.?$/i, "$1M")

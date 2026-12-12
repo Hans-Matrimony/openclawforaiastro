@@ -6,10 +6,27 @@ const datePattern =
 const numericDate = /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b/g;
 const clock = /\b\d{1,2}:\d{2}(?:\s*(?:am|pm))?\b/gi;
 
+export function explicitHindiClock(text) {
+  const digits = text.replace(/[०-९]/gu, digit => String(digit.charCodeAt(0) - 0x0966));
+  const match = /^\s*(सुबह|शाम)\s+(\d{1,2})(?:\s*[:.]\s*(\d{2}))?(?:[ \t]*बजे)?(?:[ \t]*(AM|PM))?\s*$/iu.exec(digits);
+  if (!match) return null;
+  const [, daypart, hour, minute = "00", suffix] = match;
+  const period = daypart === "सुबह" ? "AM" : "PM";
+  if (+hour < 1 || +hour > 11 || +minute > 59 || (suffix && suffix.toUpperCase() !== period)) return "";
+  return `${+hour}:${minute} ${period}`;
+}
+
 export function matchingFormText(text) {
   if (typeof text !== "string" || text.length > 8000) {
     return "";
   }
+  const lines = text.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const clock = explicitHindiClock(lines[i]);
+    if (clock === "") return "";
+    if (clock) lines[i] = clock;
+  }
+  text = lines.join("\n");
   // Whitespace around a clock's colon changes no value or daypart.
   text = text.replace(/\b(\d{1,2})[ \t]*:[ \t]*(\d{2})(?!\d)/g, "$1:$2");
   // A night qualifier establishes PM for evening hours. Keep midnight and

@@ -4,6 +4,18 @@ import {matchingFormText} from '../extensions/reviewed-reading/direct/matching-t
 import {confirmedFormBirth, birthKey} from '../extensions/reviewed-reading/direct/birth-evidence.mjs';
 import {sourceDate,sourceTime} from '../extensions/reviewed-reading/direct/source-engine.mjs';
 
+test('explicit Hindi clocks preserve the supplied daypart through form intake and calculation', () => {
+  for (const [text, expected] of [['सुबह ४:२५ बजे', '04:25'], ['शाम 6:15 बजे', '18:15']]) {
+    assert.equal(sourceTime(text), expected);
+    const birth = confirmedFormBirth(matchingFormText(`18 April 1996\n${text}\nPlace: Jaipur Rajasthan`));
+    assert.ok(birth);
+    assert.equal(sourceTime(birth.time), expected);
+  }
+  for (const text of ['रात्रि 4:25 बजे', 'सुबह 4:25 PM', 'शाम 6:75 बजे']) {
+    assert.throws(() => sourceTime(text), /Invalid birth time/);
+  }
+});
+
 test('spaced dates and meridiem-qualified hyphen clocks assemble a complete one-line form',()=>{
   const form=matchingFormText('18- 4-1996  3-20 pm  Vadnagar');
   assert.equal(birthKey(confirmedFormBirth(form))?.time,'15:20');
