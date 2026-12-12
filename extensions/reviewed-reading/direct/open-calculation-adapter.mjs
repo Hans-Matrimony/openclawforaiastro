@@ -302,6 +302,17 @@ export async function openCalculationAnswer(
           continue;
         }
         copiedFields[field === "place" ? "location_name" : field] = selected.text.trim();
+        if (field === "place" && subject === "self" && selected.qualifier_sources === undefined &&
+            typeof selfBirth.location_name === "string" && /\b(?:janam|janm|paida)\b|जन्म|पैदा/iu.test(source.text)) {
+          const supplied = copiedFields.location_name;
+          const placeOnly = supplied.replace(/\s+(?:main|mein|में)[.!?]?$/iu, "");
+          // A Hindi birth statement can end in "in [place]". Reuse the
+          // authenticated value only when that exact place was repeated.
+          if (placeOnly !== supplied && placeOnly.toLowerCase() === selfBirth.location_name.trim().toLowerCase()) {
+            const { geocode } = await import("./assets/dev-v2/engine.mjs");
+            if (geocode(selfBirth.location_name)) copiedFields.location_name = selfBirth.location_name;
+          }
+        }
         if (field === "place" && selected.qualifier_sources !== undefined) {
           const qualifiers = selected.qualifier_sources;
           if (!Array.isArray(qualifiers) || qualifiers.length < 1 || qualifiers.length > 4) {

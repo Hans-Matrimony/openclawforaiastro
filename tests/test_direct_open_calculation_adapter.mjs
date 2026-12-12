@@ -826,6 +826,32 @@ void test("a mismatched source index requests corrected arguments rather than re
   assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
 });
 
+void test("a user repeating the saved birthplace with a conversational Hindi suffix can calculate", async () => {
+  const saved = { ...birth, location_name: "kanpur" };
+  for (const [place, expectedReadings] of [["kanpur main", 1], ["kanpur Dehat main", 0]]) {
+    let calls = 0, readings = 0;
+    const result = await openCalculationAnswer({
+      ...value,
+      birth: saved,
+      history: [{ role: "assistant", text: "Aapka janam kahan hua?" },
+        { role: "user", text: `Haan yah hai janam ${place}` }],
+      query: "Haanji",
+    }, {
+      env: { ...env, ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" },
+      makeTools: (options) => createTools({ ...options, reading: async (name, args) => {
+        readings++;
+        assert.equal(args.location_name, saved.location_name);
+        return sourceReading(name, args, null, { rawSource: true });
+      } }),
+      fetchImpl: async () => response(++calls === 1
+        ? selected("self", { birth_fields: { place: { message_index: 1, text: place } } })
+        : choice("Here is the calculated chart.")),
+    });
+    assert.equal(readings, expectedReadings, place);
+    assert.equal(result.answer_reading_tools.includes("get_horoscope_predictions"), Boolean(expectedReadings), place);
+  }
+});
+
 for (const missing of ["date", "time", "place"]) test(`partial relative fields request only missing ${missing}, without using the parent profile`, async () => {
   let calls = 0;
   const fields = {date:{message_index:1,text:"18 April 1996"},time:{message_index:2,text:"Subah 3 baje"},place:{message_index:-1,text:"Jaipur Rajasthan"}};
