@@ -678,6 +678,8 @@ void test("a failed place lookup requests a new identifier without repeating the
       assert.equal(evidence.fields, undefined);
       assert.match(evidence.reason, /not missing/);
       assert.match(evidence.reason, /NEW location identifier/);
+      assert.match(evidence.reason, /which post office serves the birth village/);
+      assert.match(evidence.reason, /invent coordinates/);
       assert.match(evidence.reason, /Do not substitute a nearby city/);
       assert.match(evidence.reason, /without repeating the questions/);
       return reply(
@@ -725,6 +727,33 @@ void test("a repeated birthplace clarification gets a direct answer when the loo
     assert.deepEqual(result.tools, []);
     assert.doesNotMatch(result.reply, /\?/);
   }
+});
+
+void test("a repeated locality with a postcode can still ask for an unasked post office", async () => {
+  const query = "Fictional village, 123456";
+  let turn = 0;
+  const result = await openCalculationFlow({
+    ...value, query,
+    history: [
+      { role: "user", text: query },
+      { role: "assistant", text: "Can you give the local spelling or the tehsil?" },
+    ],
+  }, {
+    reviewEnabled: false,
+    execute: async () => { throw Object.assign(Error("unresolved"), { code: "birthplace_unresolved" }); },
+    generate: async body => {
+      if (++turn === 1) return {
+        finish_reason: "tool_calls",
+        message: { tool_calls: [tool("p", "mcp__VedAstro__get_horoscope_predictions", { subject: "self" })] },
+      };
+      const evidence = JSON.parse(body.messages.at(-1).content);
+      assert.equal(evidence.clarification_repeated, undefined);
+      assert.match(evidence.reason, /which post office serves the birth village/);
+      return reply("Which post office serves your birth village?");
+    },
+  });
+  assert.equal(result.outcome, "needs_details");
+  assert.deepEqual(result.tools, []);
 });
 
 void test("detected Roman script issues join factual issues in the same correction", async () => {

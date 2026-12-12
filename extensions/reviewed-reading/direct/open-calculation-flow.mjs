@@ -26,6 +26,13 @@ function repeatedBirthplaceClarification(value) {
   return normalize(priorUser?.text) === latest;
 }
 
+function canClarifyPostOffice(value) {
+  const history = value.history ?? [];
+  return [value.query, ...history.filter(turn => turn.role === "user").map(turn => turn.text)]
+    .some(text => /\b[1-9]\d{5}\b/u.test(text)) &&
+    !history.some(turn => /\b(?:post office|daak ghar|dak ghar)\b|डाकघर|डाक घर/iu.test(turn.text));
+}
+
 export function contradictedScriptComplaint(issue, reply) {
   // Only discard a demonstrably false, script-only complaint. Mixed factual
   // complaints and actual native-script output still require correction.
@@ -403,7 +410,7 @@ export async function openCalculationFlow(
     deferredAcknowledgement ||
     /^(?:thanks(?: a lot)?|thank you(?: so much)?|dhanyavaad|shukriya)(?: ji)?$/i.test(latestText);
   const genericAdEntry = isGenericAdEntry(value);
-  const alreadyClarifiedPlace = repeatedBirthplaceClarification(value);
+  const alreadyClarifiedPlace = repeatedBirthplaceClarification(value) && !canClarifyPostOffice(value);
   if (genericAdEntry) {
     messages.push({
       role: "user",
@@ -500,7 +507,7 @@ export async function openCalculationFlow(
               error.code === "birthplace_unresolved"
                 ? alreadyClarifiedPlace
                   ? "The user has now repeated their answer to the birthplace clarification. Acknowledge the answer they just gave, retain all birth details, and explain briefly in their language that the exact birthplace still could not be located. Do not ask another birthplace question, repeat the form, use a nearby city, or give chart facts or timing without evidence. The attempt is calculation_unavailable."
-                  : "The supplied birthplace lookup failed. The user's supplied birthplace, date and time are not missing. Retain those details and the requested person's identity. Do not substitute a nearby city or repeat an identical failed lookup. Ask one targeted question for a NEW location identifier: the village's local-language spelling or its tehsil, whichever has not already been supplied. Do not ask again for the date, time, district or state already in context. If all these clarifications have already been supplied, briefly explain that exact-location resolution remains unavailable without repeating the questions. A targeted clarification is needs_details; this failure establishes no chart facts or timing."
+                  : "The supplied birthplace lookup failed. The user's supplied birthplace, date and time are not missing. Retain those details and the requested person's identity. Do not substitute a nearby city, invent coordinates, or retry the same failed lookup. Treat the requested reading as unfinished. In the user's language ask one natural question for a NEW location identifier that can resolve the ambiguity. When locality and postcode disagree, ask which post office serves the birth village if that relationship is unclear. Otherwise ask for the local-language spelling or tehsil only if still unknown. Do not repeat the whole form or ask again for date, time, district, state or a postcode already supplied. If no useful new identifier remains, briefly explain the lookup limitation without repeating the questions. A targeted clarification is needs_details; this failure establishes no chart facts or timing."
                 : error.code === "birth_details_required"
                   ? "Confirmed birth details are missing for the requested person."
                   : "The requested calculation failed; no event or chart fact is established.",

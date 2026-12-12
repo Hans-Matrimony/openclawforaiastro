@@ -114,3 +114,23 @@ void test("a model skip can recover only a clearly missed service step", async (
   assert.equal((await check([{ role: "user", text: "Call me Priya" }, callback[1]])).reply, "SKIP");
   assert.equal((await check([callback[0], { role: "assistant", text: "We can help right here." }])).reply, "SKIP");
 });
+
+void test("an acknowledged birthplace conflict can ask for the post office without repeating intake", async () => {
+  const history = [
+    { role: "user", text: "Kundli batao" },
+    { role: "user", text: "Fictional village, 123456" },
+    { role: "assistant", text: "PIN code mil gaya, lekin gaon ki exact location resolve nahi ho rahi aur kundli nahi nikal pa rahi." },
+    { role: "user", text: "okey" },
+    { role: "assistant", text: "Theek hai." },
+  ];
+  const opts = { env, fetchImpl: () => assert.fail("The known service repair needs no model call") };
+  const context = { ...fixture, history, purpose: "customer_service" };
+  const result = await generateProactive(context, opts);
+  assert.match(result.reply, /kis post office/);
+  assert.doesNotMatch(result.reply, /123456|date|time|PIN code/i);
+  assert.equal(result.cost_usd, 0);
+  const supplied = [{ role: "user", text: "The post office is Fictional Town" }, ...history];
+  assert.equal((await generateProactive({ ...context, history: supplied }, { env, fetchImpl: async () => response("SKIP") })).reply, "SKIP");
+  const farewell = [...history.slice(0, -2), { role: "user", text: "Bye" }, history.at(-1)];
+  assert.equal((await generateProactive({ ...context, history: farewell }, opts)).reply, "SKIP");
+});
