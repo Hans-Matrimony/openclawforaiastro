@@ -12,6 +12,20 @@ const chartNames = new Set([
 ]);
 const bare = (name) => name.replace(/^mcp__VedAstro__/u, "");
 
+function repeatedBirthplaceClarification(value) {
+  const normalize = (text) => String(text ?? "").normalize("NFKC").trim().toLowerCase().replace(/\s+/gu, " ");
+  const latest = normalize(value.query);
+  if (!latest || latest.length > 80) return false;
+  const assistantIndex = (value.history ?? []).findLastIndex((turn) => turn.role === "assistant");
+  if (assistantIndex < 0) return false;
+  const priorReply = value.history[assistantIndex].text ?? "";
+  if (!/local(?:[- ]language)?\s+(?:name|spelling)|\b(?:tehsil|tahsil|taluka)\b|स्थानीय\s+(?:नाम|स्पेलिंग)|तहसील/iu.test(priorReply)) {
+    return false;
+  }
+  const priorUser = value.history.slice(0, assistantIndex).findLast((turn) => turn.role === "user");
+  return normalize(priorUser?.text) === latest;
+}
+
 export function contradictedScriptComplaint(issue, reply) {
   // Only discard a demonstrably false, script-only complaint. Mixed factual
   // complaints and actual native-script output still require correction.
@@ -389,6 +403,7 @@ export async function openCalculationFlow(
     deferredAcknowledgement ||
     /^(?:thanks(?: a lot)?|thank you(?: so much)?|dhanyavaad|shukriya)(?: ji)?$/i.test(latestText);
   const genericAdEntry = isGenericAdEntry(value);
+  const alreadyClarifiedPlace = repeatedBirthplaceClarification(value);
   if (genericAdEntry) {
     messages.push({
       role: "user",
@@ -479,11 +494,13 @@ export async function openCalculationFlow(
           result = {
             status: "unavailable",
             ...(error.code === "birthplace_unresolved"
-              ? { reason_code: "birthplace_unresolved" }
+              ? { reason_code: "birthplace_unresolved", ...(alreadyClarifiedPlace && { clarification_repeated: true }) }
               : {}),
             reason:
               error.code === "birthplace_unresolved"
-                ? "The supplied birthplace lookup failed. The user's supplied birthplace, date and time are not missing. Retain those details and the requested person's identity. Do not substitute a nearby city or repeat an identical failed lookup. Ask one targeted question for a NEW location identifier: the village's local-language spelling or its tehsil, whichever has not already been supplied. Do not ask again for the date, time, district or state already in context. If all these clarifications have already been supplied, briefly explain that exact-location resolution remains unavailable without repeating the questions. A targeted clarification is needs_details; this failure establishes no chart facts or timing."
+                ? alreadyClarifiedPlace
+                  ? "The user has now repeated their answer to the birthplace clarification. Acknowledge the answer they just gave, retain all birth details, and explain briefly in their language that the exact birthplace still could not be located. Do not ask another birthplace question, repeat the form, use a nearby city, or give chart facts or timing without evidence. The attempt is calculation_unavailable."
+                  : "The supplied birthplace lookup failed. The user's supplied birthplace, date and time are not missing. Retain those details and the requested person's identity. Do not substitute a nearby city or repeat an identical failed lookup. Ask one targeted question for a NEW location identifier: the village's local-language spelling or its tehsil, whichever has not already been supplied. Do not ask again for the date, time, district or state already in context. If all these clarifications have already been supplied, briefly explain that exact-location resolution remains unavailable without repeating the questions. A targeted clarification is needs_details; this failure establishes no chart facts or timing."
                 : error.code === "birth_details_required"
                   ? "Confirmed birth details are missing for the requested person."
                   : "The requested calculation failed; no event or chart fact is established.",
@@ -547,7 +564,7 @@ export async function openCalculationFlow(
       const needsDetails =
         latest &&
         (["needs_birth_details", "confirmation_required"].includes(latest.status) ||
-          latest.reason_code === "birthplace_unresolved");
+          (latest.reason_code === "birthplace_unresolved" && !latest.clarification_repeated));
       return {
         reply,
         modelCalls,
@@ -620,7 +637,8 @@ export async function openCalculationFlow(
             )
             ? "needs_details"
             : review.outcome === "needs_details" &&
-                evidence.at(-1)?.result?.status !== "precision_unavailable"
+                evidence.at(-1)?.result?.status !== "precision_unavailable" &&
+                !evidence.at(-1)?.result?.clarification_repeated
               ? "needs_details"
               : "calculation_unavailable"
           : ["answered", "needs_details", "calculation_unavailable"].includes(review.outcome)

@@ -689,6 +689,44 @@ void test("a failed place lookup requests a new identifier without repeating the
   assert.deepEqual(result.tools, []);
 });
 
+void test("a repeated birthplace clarification gets a direct answer when the lookup still fails", async () => {
+  const repeated = {
+    ...value,
+    query: "Fictional Taluka",
+    history: [
+      { role: "user", text: "Fictional taluka" },
+      { role: "assistant", text: "Can you give the local spelling or the tehsil?" },
+    ],
+  };
+  for (const reviewEnabled of [false, true]) {
+    let turn = 0;
+    const result = await openCalculationFlow(repeated, {
+      reviewEnabled,
+      execute: async () => {
+        throw Object.assign(Error("unresolved"), { code: "birthplace_unresolved" });
+      },
+      generate: async (body) => {
+        if (body.review) return reply('{"ok":true,"issues":[],"outcome":"needs_details"}');
+        if (++turn === 1) {
+          return {
+            finish_reason: "tool_calls",
+            message: {
+              tool_calls: [tool("p", "mcp__VedAstro__get_horoscope_predictions", { subject: "self" })],
+            },
+          };
+        }
+        const evidence = JSON.parse(body.messages.at(-1).content);
+        assert.equal(evidence.clarification_repeated, true);
+        assert.match(evidence.reason, /Do not ask another birthplace question/);
+        return reply("I have the taluka you gave. I still couldn't locate the exact birthplace for this reading.");
+      },
+    });
+    assert.equal(result.outcome, "calculation_unavailable");
+    assert.deepEqual(result.tools, []);
+    assert.doesNotMatch(result.reply, /\?/);
+  }
+});
+
 void test("detected Roman script issues join factual issues in the same correction", async () => {
   let reviews = 0,
     drafts = 0;
