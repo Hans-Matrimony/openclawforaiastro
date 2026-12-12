@@ -42,9 +42,26 @@ void test('optional address annotations do not block an explicitly supplied town
   assert.ok(!indiaPlace('Unknown Village, Ward 7, Rajasthan'));
 });
 
+void test('Ludas resolves to the village in Hisar with consistent geography',()=>{
+  // Census village 060892 and the OpenStreetMap village centre (node 2370746186).
+  const point={name:'Ludas',latitude:29.15523,longitude:75.64544,tzOffset:'+05:30'};
+  for(const place of ['Ludas, Hissar Haryana','Village Ludas, Tehsil Hisar, District Hissar state Haryana','Ludas (167), Hisar, Haryana']){
+    assert.deepEqual(indiaPlace(place),point,place);
+  }
+  for(const place of ['Ludas','Ludas, Hissar Punjab','Ludas, Karnal Haryana']){
+    assert.equal(indiaPlace(place),null,place);
+  }
+});
+
 void test('corrected birthplaces reach the actual chart engine',async()=>{
   for(const place of ['Muzaffar Nagar, UP','Byavar Amrit Kaur Hospital','Gam -titoe, Mandvi','Bhinder Udaipur Rajasthan']){
     const result=await sourceReading('get_horoscope_predictions',{birth_date:'1998-10-18',birth_time:'06:35',location_name:place},null,{rawSource:true});
     assert.ok(JSON.parse(result.content[0].text).birth_chart,place);
   }
+  const result=await sourceReading('get_horoscope_predictions',{
+    birth_date:'1998-10-18',birth_time:'06:35',location_name:'Ludas, Hissar Haryana'
+  },null,{rawSource:true});
+  const location=JSON.parse(result.content[0].text).birth_chart.location_used;
+  assert.equal(location.latitude,29.15523);
+  assert.equal(location.longitude,75.64544);
 });
