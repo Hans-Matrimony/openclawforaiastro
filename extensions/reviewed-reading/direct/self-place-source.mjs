@@ -50,7 +50,7 @@ export function confirmedSavedPlace(value, savedPlace, resolve) {
   if (!/^(?:ha|han|haan|yes|ji|जी|हाँ|हां)[.!।]*$/iu.test(value.query.trim())) return false;
   const last = value.history?.at(-1);
   if (last?.role !== "assistant") return false;
-  const match = /(?:^|[.!?।]\s*)(?:kya\s+aapka\s+jan[am]*[- ]sth[a]+n\s+(.+?)\s+(?:hi\s+)?hai|is your (?:birthplace|place of birth)\s+(.+?))\?\s*$/iu.exec(last.text);
+  const match = /(?:^|[.!?।]\s*)(?:kya\s+aapka\s+jan[am]*[- ]sth[a]+n\s+(.+?)\s+(?:hi\s+)?(?:hai|tha|thi)|(?:is|was) your (?:birthplace|place of birth)\s+(.+?))\?\s*$/iu.exec(last.text);
   const place = match?.[1] ?? match?.[2];
   if (!place || /\b(?:or|ya|date|time)\b|तारीख|समय/iu.test(place)) return false;
   return samePlaceReference(resolve(savedPlace), resolve(place));

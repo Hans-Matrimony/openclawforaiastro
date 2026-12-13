@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {indiaPlace} from '../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs';
 import {sourceReading} from '../extensions/reviewed-reading/direct/source-engine.mjs';
+import {confirmedSavedPlace} from '../extensions/reviewed-reading/direct/self-place-source.mjs';
 
 void test('spaced Muzaffar Nagar uses the existing city point and checks qualifiers',()=>{
   const city=indiaPlace('Muzaffarnagar, Uttar Pradesh');
@@ -77,4 +78,21 @@ void test('Bisald accepts the supplied Pauri Garhwal district and calculates fro
   const result=await sourceReading('get_horoscope_predictions',
     {birth_date:'1998-10-18',birth_time:'06:35',location_name:place},null,{rawSource:true});
   assert.equal(JSON.parse(result.content[0].text).birth_chart.location_used.latitude,point.latitude);
+});
+
+void test('Guma Habra resolves in both supplied scripts and accepts an already confirmed place',async()=>{
+  // OSM town 7156071803 and the Habra II village listing identify Guma.
+  const point={name:'Guma',latitude:22.80866,longitude:88.60251,tzOffset:'+05:30'};
+  for(const place of ['Guma Habra','গুমা হাবড়া','Guma, Habra II, North 24 Parganas']){
+    assert.deepEqual(indiaPlace(place),point);
+  }
+  assert.equal(indiaPlace('Guma Habra, Bihar'),null);
+  assert.equal(indiaPlace('Guma Habra, 743999'),null);
+  assert.equal(confirmedSavedPlace({
+    query:'Yes',history:[{role:'assistant',text:'Kya aapka janam-sthaan Guma, Habra, West Bengal tha?'}],
+  },'গুমা হাবড়া',indiaPlace),true);
+  const answer=await sourceReading('get_horoscope_predictions',{
+    birth_date:'6th day of Mar 1991',birth_time:'06:35',location_name:'গুমা হাবড়া',
+  },null,{rawSource:true});
+  assert.equal(JSON.parse(answer.content[0].text).birth_chart.location_used.latitude,point.latitude);
 });
