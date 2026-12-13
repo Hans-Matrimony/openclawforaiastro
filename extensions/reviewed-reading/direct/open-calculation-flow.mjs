@@ -1,7 +1,7 @@
 import { isGenericAdEntry } from "./ad-entry.mjs";
 import { conversationRepairInstruction } from "./companion-style.mjs";
 import { personaInstruction } from "./persona.mjs";
-import { isBusinessDiagnosis } from "./practical-followup.mjs";
+import { acceptsPracticalOffer, isBusinessDiagnosis } from "./practical-followup.mjs";
 import { automaticLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
 
@@ -450,6 +450,8 @@ export async function openCalculationFlow(
     /^(?:thanks(?: a lot)?|thank you(?: so much)?|dhanyavaad|shukriya)(?: ji)?$/i.test(latestText);
   const genericAdEntry = isGenericAdEntry(value);
   const businessDiagnosis = isBusinessDiagnosis(value.query);
+  const practicalOfferAccepted = acceptsPracticalOffer(value);
+  const practicalTurn = businessDiagnosis || practicalOfferAccepted;
   const alreadyClarifiedPlace = repeatedBirthplaceClarification(value) && !canClarifyPostOffice(value);
   if (genericAdEntry) {
     messages.push({
@@ -469,6 +471,12 @@ export async function openCalculationFlow(
     messages.push({
       role: "user",
       content: "The latest message asks why a current business problem is happening. Answer in the user's current language with likely practical causes and one concrete check they can do. Earlier chart questions are background. Do not calculate a chart, infer a future date, or ask for birth details on this turn.",
+    });
+  }
+  if (practicalOfferAccepted) {
+    messages.push({
+      role: "user",
+      content: "The latest reply accepts the practical step the assistant offered. Give one concrete first step for that goal in the user's language. Use the accepted offer and relevant history. Do not reopen an earlier chart or payment conversation, make a prediction, or request birth details.",
     });
   }
   let modelCalls = 0,
@@ -498,8 +506,8 @@ export async function openCalculationFlow(
       repeatedBirthplaceFailure || (evidence.length > 0 && modelCalls >= 3);
     const response = await call({
       messages,
-      tools: businessDiagnosis ? undefined : openCalculationTools,
-      tool_choice: businessDiagnosis
+      tools: practicalTurn ? undefined : openCalculationTools,
+      tool_choice: practicalTurn
         ? undefined
         : closingAcknowledgement || genericAdEntry
           ? "none"
@@ -514,8 +522,8 @@ export async function openCalculationFlow(
       throw Error("Incomplete open calculation response");
     }
     const message = response.message;
-    if (message?.tool_calls?.length && businessDiagnosis) {
-      throw Error("Calculation requested for a practical business diagnosis");
+    if (message?.tool_calls?.length && practicalTurn) {
+      throw Error("Calculation requested for a practical turn");
     }
     if (message?.tool_calls?.length) {
       messages.push({
@@ -641,7 +649,8 @@ export async function openCalculationFlow(
           role: "system",
           content:
             'Review factual grounding and whether the reply answers the latest question using its actual context. Report ALL independent issues in this review, including grounding when the language or script is also wrong, so one correction can address them together. Return JSON {"ok":true,"issues":[],"needs_calculation":false,"outcome":"answered"}. Also include response_language, inferred using the language rules below, in the JSON result. outcome is answered, needs_details, or calculation_unavailable. Reject invented chart facts/dates, wrong person, mislabeled D1/divisional data, lost timing bounds, unsupported save claims, wrong language or ignored parts. A personal astrology request with usable birth details must attempt the relevant calculation: if it skipped this, set ok false and needs_calculation true. A claim that calculation is not loading or unavailable requires an actual failed tool result; do not accept an unattempted calculation as an outage. A needs_birth_details result requires only its listed fields, never the whole form or fields already supplied. A tool failure is calculation_unavailable, not an answered reading; a genuine clarification is needs_details. General conversation needs no calculation. Follow-ups must use details already present, including stated times; reject redundant questions and repeated apology/promise loops that do not address the latest request. Infer response language from the latest meaningful user message; the supplied language hint applies only to neutral fragments, not complete English or regional-language sentences. Month/year summaries of calculated start and end dates are acceptable estimates; exact days are not supported event precision. General relationship periods do not establish a specific partner reconnecting, and cannot be called reunion windows. A personal chart claim requires relevant successful tool evidence. Explaining an earlier answer may reference it explicitly as a previous statement, without claiming it is newly verified. Do not reject optional wording preferences or demand a prediction where the tool supplied none. No extra questions or ritual advice are mandatory. Keep first-person persona grammar consistent: Meera uses feminine forms for a male user, Aarav masculine forms for a female user; quoted examples are not the assistant speaking as itself. Reject erotic roleplay or sexual scripts intended to arouse; warm non-explicit affection and factual sexual-health or consent discussions are allowed.' +
-            automaticLanguageInstruction,
+            automaticLanguageInstruction +
+            (practicalOfferAccepted ? " The user accepted the assistant's practical offer. Check that the reply gives a practical step; this turn needs no calculation or birth details." : ""),
         },
         { role: "user", content: redact(JSON.stringify({ context: envelope, evidence, reply })) },
       ],

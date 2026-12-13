@@ -387,6 +387,40 @@ void test("a Marathi business diagnosis gets practical guidance after an earlier
   }
 });
 
+void test("a yes to a practical follow-up after an unanswered reading stays practical", async () => {
+  const history = [
+    {role: "user", text: "Mera apna ghar kab banega?"},
+    {role: "assistant", text: "Reading ke liye plan chun sakte hain."},
+    {role: "assistant", text: "Kya aap ghar kharidne ke liye koi concrete kadam, jaise jagah chunna ya budget banana, abhi shuru karna chahenge?"},
+  ];
+  const result = await openCalculationFlow({...value, query: "Haa", history}, {
+    reviewEnabled: false,
+    execute: () => assert.fail("A practical follow-up must not trigger astrology enforcement"),
+    generate: async body => {
+      assert.equal(body.tools, undefined);
+      assert.match(body.messages.at(-1).content, /concrete first step/i);
+      return reply("Pehle apna budget likhiye aur do ilaakon ke gharon ki keemat compare kijiye.");
+    },
+  });
+  assert.deepEqual(result.tools, []);
+
+  for (const example of [
+    {query: "Haa, kundli se kab hoga?", history},
+    {query: "Haa", history: [...history, {role: "assistant", text: "Kya aap chahenge ki main kundli se ghar ka samay dekhun?"}]},
+    {query: "Haa", history: [...history, {role: "assistant", text: "Kya aapka janam samay 7 baje subah hai?"}]},
+    {query: "Haa", history: [...history, {role: "user", text: "Meri shaadi ke baare mein batao"}]},
+  ]) {
+    await openCalculationFlow({...value, ...example}, {
+      reviewEnabled: false,
+      generate: async body => {
+        assert.ok(body.tools.length > 0);
+        assert.equal(body.tool_choice, "auto");
+        return reply("Fictional model reply for tool availability.");
+      },
+    });
+  }
+});
+
 void test("model can inspect chart then request an additional calculation before answering", async () => {
   let turn = 0;
   const executed = [];

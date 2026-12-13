@@ -1,5 +1,19 @@
 import {userEventDate} from './user-event-date.mjs';
 
+export function acceptsPracticalOffer({query, history, reply_to: quoted}) {
+  const answer = String(query ?? '').normalize('NFKC').trim();
+  if (!/^(?:yes|yeah|sure|(?:ji\s+)?haa+n?|(?:जी\s+)?हा[ँं])[\s.!।]*$/iu.test(answer)) return false;
+
+  const prior = quoted ?? history?.at(-1);
+  if (prior?.role !== 'assistant') return false;
+  const question = String(prior.text ?? '').normalize('NFKC').trim().split(/(?<=[.!।?？])\s+/u).at(-1);
+  if (!/[?？]$/u.test(question)) return false;
+  const offer = /\b(?:would you like|do you want|kya aap|chah(?:te|ti|enge|engi))\b|क्या आप|चाहेंगे|चाहेंगी/iu;
+  const practicalStep = /\b(?:practical|concrete|first|next)\s+(?:step|kadam)\b|(?:व्यावहारिक|ठोस|पहला|अगला)\s+कदम/iu;
+  const competingOffer = /\b(?:astro(?:logy|logical)|horoscope|kund(?:a)?li|chart|dasha|prediction|predict|forecast|when will|kab|paywall|payment|subscription|birth details|janam samay)\b|कुंडली|कुण्डली|जन्म|दशा|भविष्य|भुगतान/iu;
+  return offer.test(question) && practicalStep.test(question) && !competingOffer.test(question);
+}
+
 export function isBusinessDiagnosis(query) {
   const text = String(query ?? '').normalize('NFKC').replace(/\s+/gu, ' ').trim();
   const chartRequest = /\b(?:astrolog(?:y|ical)|horoscope|kund(?:a)?li|chart|dasha|planet|transit|prediction|predict|when will|kab)\b|कुंडली|कुण्डली|पत्रिका|राशी|ज्योतिष|ग्रह|दशा|गोचर|कधी|कब|भविष्य|मिळेल का/iu;
