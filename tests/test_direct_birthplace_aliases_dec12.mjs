@@ -10,12 +10,16 @@ void test('Nisare resolves with the supplied Satara district', async () => {
   const point = {name: 'Nisare', latitude: 17.34669, longitude: 74.03157, tzOffset: '+05:30'};
   assert.deepEqual(geocode(original), point);
   assert.deepEqual(geocode('Nisare, Patan, 415205'), point);
+  assert.deepEqual(geocode('Nisare, Patan, Malharpeth post office'), point);
+  assert.deepEqual(geocode('Nisare, Patan, Malharpeth'), point);
+  assert.equal(geocode('Nisare, Malharpeth post office'), null);
+  assert.equal(geocode('Nisare, Patan, Malharpeth post office, Pune'), null);
   assert.deepEqual(geocode('Nisare, Patan, Satara, Koyana Dam, Koyana River'), point);
   assert.equal(geocode('Nisare, Koyana River'), null);
   assert.equal(geocode('Nisare Pune Maharashtra'), null);
   assert.notDeepEqual(geocode('Nisara, Katihar'), point);
   const result = await sourceReading('get_horoscope_predictions', {
-    birth_date: '1990-02-15', birth_time: '09:35', location_name: original + ', Koyana River',
+    birth_date: '1990-02-15', birth_time: '09:35', location_name: 'Nisare, Patan, Malharpeth post office',
   }, null, {rawSource: true});
   assert.equal(JSON.parse(result.content[0].text).birth_chart.location_used.latitude, point.latitude);
 });
