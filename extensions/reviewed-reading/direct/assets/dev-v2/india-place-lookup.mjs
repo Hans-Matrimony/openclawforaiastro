@@ -3,6 +3,7 @@ import regions from "./india-regions.json" with { type: "json" };
 import supplementalPlaces from "./india-supplemental-places.json" with { type: "json" };
 import administrativePlaces from "./india-admin-centre-places.json" with { type: "json" };
 import { settlementRows } from "./india-settlement-fallback.mjs";
+import { villageRows } from "./india-village-directory.mjs";
 
 const normalize = (text) => String(text ?? "").normalize("NFKD")
   .replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -246,4 +247,23 @@ function indiaPlaceOrdered(value) {
     return { name: row[1], latitude: row[2], longitude: row[3], tzOffset: "+05:30" };
   }
   return knownName || labelledVillage ? null : undefined;
+}
+
+export function indiaVillagePlace(value) {
+  const text = normalize(value).replace(/^village\s+/, '');
+  const words = text.split(' ');
+  if (!text || text.length > 200 || words.length > 24) return null;
+
+  for (let end = words.length; end > 0; end--) {
+    const rows = villageRows(words.slice(0, end).join(' '));
+    if (!rows.length) continue;
+    const tail = words.slice(end).join(' ');
+    const matching = rows.filter(row => qualifiersMatch(tail, row));
+    // A namesake without a map point still makes the name ambiguous.
+    if (matching.length !== 1) return null;
+    const [, name, latitude, longitude] = matching[0];
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+    return {name, latitude, longitude, tzOffset: '+05:30'};
+  }
+  return null;
 }

@@ -4,12 +4,12 @@
   "files": [
     {
       "path": "engine.mjs",
-      "sha256": "7bd8d15908da4504ed9a849f00607282d5278e462247b600ea8af2aa645b6060",
+      "sha256": "4412d97674b2c899bc8c431169da6691d823b8d5b5b6233c5b225ddf81d37309",
       "source_revision": "fb060c30c10568ab9d954b9e990ba4696528e1a9",
       "upstream_sha256": "e3ab64bc053e6236b7da7c25bce75065aab0aac8a91da206d1a3a8430d2fee86",
       "adaptation_revision": "f9b80ebfff197c284b03a24d85106e99dd094652",
-      "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested. Added a bounded, source-attributed supplementary locality lookup and a typed unresolved-place error at the input boundary; ephemeris and natal/transit calculation bodies are unchanged. Added a source-attributed offline India populated-place reference for exact unlisted city/alias names and checked regional qualifiers; established exact cities and ephemeris calculation bodies are preserved.",
-      "non_instruction_lf_sha256": "6d1b6425504e80c1e941c32b4b1c0e43c5066d13c882dfa552a7739e77a8a3a9",
+      "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested. Added a bounded, source-attributed supplementary locality lookup and a typed unresolved-place error at the input boundary; ephemeris and natal/transit calculation bodies are unchanged. Added a source-attributed offline India populated-place reference for exact unlisted city/alias names and checked regional qualifiers; established exact cities and ephemeris calculation bodies are preserved. Added an offline LGD village fallback after all existing resolution paths.",
+      "non_instruction_lf_sha256": "cd4c7094e0a5684183e9efc9be690fde40667e81f90e98f00d70425b76fe1427",
       "natal_core_lf_sha256": "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
       "matching_ruleset": "astrofriend-north-base-v1",
       "matching_adaptation_revision": "00091fa90bd897ce13978dd0bf809b92e7e3052d",
@@ -72,12 +72,12 @@
     {
       "path": "city-locations.mjs",
       "source": "GeoNames CC BY 4.0 and district government geographic references; exact locality inputs only; CGWB Korba locality reference and SBI spelling for Banki Mongra/Mogra; West Tripura official IGM Hospital directory and existing Agartala city reference",
-      "sha256": "0daac0bb070a21283b004ae33752045b06cd6253004c69951d3577763428d948"
+      "sha256": "460ba4cb69a88e9f36bcd745a3d86dc8edffe3c0399e2bd37a6f55d6fefc8e28"
     },
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "b0d21d882f9e1772ec18029c1ae69b12e787cabcd407c910ffe6cca5f18a1a74",
+      "sha256": "5842815c204bcc3eeb2db38d699e69ea9c5057eb057135b32fcb4af5142abdfa",
       "qualifier_correction": "Accept Muzaffarnagr only as an alias of the existing Muzaffarnagar district qualifier; preserve village identity, coordinates and conflicting-region rejection.",
       "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used. Official Hindi Baloda Bazar aliases from https://balodabazar.gov.in/ and the Mohammadabad spelling from https://ghazipur.nic.in/contact-directory/ reuse existing locality points and retain state/district checks. A leading Village label is removed only for exact lookup; an unresolved labelled village cannot fall back to its district city. Official Jalna/जालना names from https://jalna.gov.in/ and closed city/in/honorific wrappers reuse the existing point while retaining conflicting-region and namesake checks. Source-backed Chainpal Colony alias and Talcher/Angul qualifiers reuse GeoNames 10281811 without moving its reference point; closed district-first Talcher spelling maps to existing town 1255143. Odisha OPTCL Chainpal postal documentation and IndiaMapia coordinate reference verified. Karnataka Tourism spelling Davanagare reuses GeoNames 1273368 with existing qualifier checks. Census-backed Dhar (80) and D.P.F. Udhmu (177) reference records retain exact names, required regional qualifiers, and source attribution. The spaced Muzaffar Nagar spelling reuses the existing Muzaffarnagar city reference point."
     },
@@ -98,11 +98,11 @@
     },
     {
       "path": "india-supplemental-places.json",
-      "sha256": "7f757b750ea7b96755b18d65ca6eb3875c82d5d4d8b73eed9e3606314ce542ce"
+      "sha256": "7b349d83ece95f7e5192081c4cde19c3c5e3c2aa67f6dd8a37ced9dc1aefd769"
     },
     {
       "path": "india-supplemental-places.LICENSE.txt",
-      "sha256": "72b6238c5f2abd15788d6695666572a44e97797ecca5d36b1ffaa2c7380771ff"
+      "sha256": "866b106207747220202ce63a069e070bc30060d6e0c2543c6313ab635eb7566f"
     },
     {
       "path": "india-admin-centre-places.json",
@@ -117,7 +117,7 @@
     {
       "path": "india-settlement-fallback.mjs",
       "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
-      "sha256": "98d0e1b571218ec40691b40f7ff8f66fdb37c96d1d02d0affd0911caed3aec7f"
+      "sha256": "e4d330b7d8a30cb24d2fccf3d4735c3af51cca977627f93220509bf007bae5f1"
     },
     {
       "path": "india-settlement-shards/manifest.json",
@@ -133,6 +133,21 @@
       "path": "country-qualified-city.mjs",
       "sha256": "fd42f9f9f8c86ed9cb131ea044b8b445cac21088e059742008296d7a9bcce318",
       "adaptation": "Input-only adapter: country-only India/IN suffixes reuse the existing bundled Indian city point; other qualifiers remain unchanged."
+    },
+    {
+      "path": "india-village-directory.mjs",
+      "source": "LGD 2026-12-06 and NIC Bharatmaps; see india-village-shards.LICENSE.txt",
+      "sha256": "bf497e3a8be7907f9b3d94d830691951717cc3cfac7a2fc740a86feb0a40dfd5"
+    },
+    {
+      "path": "india-village-shards/manifest.json",
+      "source": "LGD 2026-12-06 and NIC Bharatmaps; see india-village-shards.LICENSE.txt",
+      "sha256": "1c58fcdf8c8bf4fae6007c9879a474f8634b477a6b8c25f2bf48c7378079c78c"
+    },
+    {
+      "path": "india-village-shards.LICENSE.txt",
+      "source": "LGD 2026-12-06 and NIC Bharatmaps; see india-village-shards.LICENSE.txt",
+      "sha256": "87e2b4ed407f25373c7fcffef7717e6c8e73a1e54e510cef73dd06857a91b350"
     }
   ]
 }

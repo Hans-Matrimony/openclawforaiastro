@@ -1,0 +1,18 @@
+Village names and administrative codes from the Government of India's Local
+Government Directory, published under the Government Open Data Licence India.
+https://data.gov.in/catalog/local-government-directory-lgd
+https://data.gov.in/Godl
+
+Roster mirrors, 6 December 2026:
+https://github.com/ramSeraph/opendata/releases/download/lgd-latest/villages.06Dec2026.csv.7z
+https://github.com/ramSeraph/opendata/releases/download/lgd-latest/districts.06Dec2026.csv.7z
+
+Village boundaries from NIC Bharatmaps, compiled by ramSeraph and distributed
+by bharatlas under CC0 1.0. The build verifies the snapshot hashes and retains
+an interior village reference point only for a unique, valid boundary joined
+to a current LGD village code and state. Unmapped names remain in the index
+to preserve ambiguity handling.
+https://github.com/ramSeraph/indian_admin_boundaries/releases/tag/villages
+https://bharatlas.com/api/v1/layers/lgd_villages
+https://data.bharatlas.com/admin/villages/LGD_Villages.487fa00b.parquet
+https://creativecommons.org/publicdomain/zero/1.0/

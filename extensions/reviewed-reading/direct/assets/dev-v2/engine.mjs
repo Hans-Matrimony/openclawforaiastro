@@ -5,7 +5,7 @@ import sweph from "sweph";
 import { gunaMilan } from "./guna-milan.mjs";
 import { matchingBirth, localBirthTime } from "./matching-birth.mjs";
 import { supplementalLocation } from "./city-locations.mjs";
-import { indiaPlace } from "./india-place-lookup.mjs";
+import { indiaPlace, indiaVillagePlace } from "./india-place-lookup.mjs";
 import { countryQualifiedIndianCity } from "./country-qualified-city.mjs";
 
 const C = sweph.constants;
@@ -316,7 +316,7 @@ export function geocode(name) {
   if (exact) return { name: exact[0], latitude: exact[1], longitude: exact[2], tzOffset: exact[3] };
   const partial = CITIES.find(c => c[0].toLowerCase().includes(q) || q.includes(c[0].toLowerCase()));
   if (partial) return { name: partial[0], latitude: partial[1], longitude: partial[2], tzOffset: partial[3] };
-  return null;
+  return indiaVillagePlace(name);
 }
 
 function parseBirth(dateStr, timeStr, locationName) {

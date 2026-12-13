@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { geocode } from '../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs';
+import { indiaPlace, indiaVillagePlace } from '../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs';
+import { sourceReading } from '../extensions/reviewed-reading/direct/source-engine.mjs';
+
+void test('LGD village reaches the chart source when the existing lookup has no match', async () => {
+  const input = 'Chandvadi, Satara';
+  assert.equal(indiaPlace(input), undefined);
+  const point = geocode(input);
+  assert.equal(point?.name, 'Chandvadi');
+  assert.equal(point.tzOffset, '+05:30');
+  assert.ok(point.latitude > 17.9 && point.latitude < 18.1);
+  assert.ok(point.longitude > 73.7 && point.longitude < 73.9);
+  const chart = await sourceReading('get_horoscope_predictions', {
+    birth_date: '1990-02-15', birth_time: '09:35', location_name: input,
+  }, null, {rawSource: true});
+  assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, point);
+});
+
+void test('India village lookup preserves legacy points and rejects conflicting qualifiers and namesakes', () => {
+  const nisare = 'Nisare, Patan, Malharpeth post office';
+  assert.deepEqual(geocode(nisare), indiaPlace(nisare));
+  assert.equal(geocode('London')?.tzOffset, '+00:00');
+  assert.equal(indiaVillagePlace('Chandvadi, Satara, Gujarat'), null);
+  assert.equal(indiaVillagePlace('Marathwadi, Patan, Satara'), null);
+  assert.equal(indiaVillagePlace('Amdanga'), null);
+  assert.equal(indiaVillagePlace('Fictional Missing Village, Satara'), null);
+});
