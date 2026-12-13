@@ -4,6 +4,17 @@ import {matchingFormText} from '../extensions/reviewed-reading/direct/matching-t
 import {confirmedFormBirth, birthKey} from '../extensions/reviewed-reading/direct/birth-evidence.mjs';
 import {sourceDate,sourceTime} from '../extensions/reviewed-reading/direct/source-engine.mjs';
 
+test('a missing second birth-date slash keeps the exact day, month and year', () => {
+  assert.equal(sourceDate('2/41997'), '2/4/1997');
+  assert.equal(sourceDate('17/112002'), '17/11/2002');
+  assert.equal(birthKey({date:'2/41997', time:'04:25', location_name:'Jaipur'})?.date, '1997-4-2');
+  const related = confirmedFormBirth(matchingFormText('2/41997\nसुबह ४:२५ बजे\nPlace: Jaipur Rajasthan'));
+  assert.equal(birthKey(related)?.date, '1997-4-2');
+  for (const text of ['31/41997', '2/13997', '2/497', '2/41997 or 3/4/1997']) {
+    assert.throws(() => sourceDate(text), /Invalid birth date/, text);
+  }
+});
+
 test('explicit Hindi clocks preserve the supplied daypart through form intake and calculation', () => {
   for (const [text, expected] of [['सुबह ४:२५ बजे', '04:25'], ['शाम 6:15 बजे', '18:15']]) {
     assert.equal(sourceTime(text), expected);

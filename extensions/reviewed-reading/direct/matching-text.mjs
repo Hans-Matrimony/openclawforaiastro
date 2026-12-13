@@ -6,6 +6,11 @@ const datePattern =
 const numericDate = /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{4})\b/g;
 const clock = /\b\d{1,2}:\d{2}(?:\s*(?:am|pm))?\b/gi;
 
+export function normalizeMissingBirthDateSlash(text) {
+  // Only recover a separator when the fields, including the year, are present.
+  return text.replace(/^[ \t]*(\d{1,2})[ \t]*\/[ \t]*(0?[1-9]|1[0-2])((?:19|20)\d{2})[ \t\r]*$/, "$1/$2/$3");
+}
+
 export function explicitHindiClock(text) {
   const digits = text.replace(/[०-९]/gu, digit => String(digit.charCodeAt(0) - 0x0966));
   const match = /^\s*(सुबह|शाम)\s+(\d{1,2})(?:\s*[:.]\s*(\d{2}))?(?:[ \t]*बजे)?(?:[ \t]*(AM|PM))?\s*$/iu.exec(digits);
@@ -24,7 +29,7 @@ export function matchingFormText(text) {
   for (let i = 0; i < lines.length; i++) {
     const clock = explicitHindiClock(lines[i]);
     if (clock === "") return "";
-    if (clock) lines[i] = clock;
+    lines[i] = clock || normalizeMissingBirthDateSlash(lines[i]);
   }
   text = lines.join("\n");
   // Whitespace around a clock's colon changes no value or daypart.

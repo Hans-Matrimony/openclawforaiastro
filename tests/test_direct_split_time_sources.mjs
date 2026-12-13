@@ -126,7 +126,7 @@ for (const subject of ["self", "other"]) {
           user_id: "919000009997",
           query:
             subject === "other"
-              ? "18 October 1998, Jaipur Rajasthan India. Please continue the reading"
+              ? "18/101998, Jaipur Rajasthan India. Please continue the reading"
               : "Please continue the reading",
           history,
           birth:
@@ -180,7 +180,7 @@ for (const subject of ["self", "other"]) {
                                       : selected,
                                   ...(subject === "other"
                                     ? {
-                                        date: { message_index: -1, text: "18 October 1998" },
+                                        date: { message_index: -1, text: "18/101998" },
                                         place: {
                                           message_index: -1,
                                           text: "Jaipur Rajasthan India",

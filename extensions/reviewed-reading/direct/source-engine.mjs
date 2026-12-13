@@ -1,8 +1,7 @@
-import { explicitHindiClock, matchingFormText } from "./matching-text.mjs";
+import { explicitHindiClock, matchingFormText, normalizeMissingBirthDateSlash } from "./matching-text.mjs";
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
 export function sourceDate(value) {
-  const text = String(value ?? "")
-    .trim()
+  const text = normalizeMissingBirthDateSlash(String(value ?? "").trim())
     // The WhatsApp collector also accepts closed comma-separated dates.
     // Preserve that source format when reading older history or another person.
     .replace(/^(\d{4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})$/, "$1-$2-$3")
