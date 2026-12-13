@@ -1,5 +1,14 @@
 import {userEventDate} from './user-event-date.mjs';
 
+export function isBusinessDiagnosis(query) {
+  const text = String(query ?? '').normalize('NFKC').replace(/\s+/gu, ' ').trim();
+  const chartRequest = /\b(?:astrolog(?:y|ical)|horoscope|kund(?:a)?li|chart|dasha|planet|transit|prediction|predict|when will|kab)\b|कुंडली|कुण्डली|पत्रिका|राशी|ज्योतिष|ग्रह|दशा|गोचर|कधी|कब|भविष्य|मिळेल का/iu;
+  if (chartRequest.test(text)) return false;
+  const diagnosticQuestion = /(?:\b(?:what (?:could|might) be (?:the )?reason|why (?:am I|is my|are my)|ky[aa]* (?:vajah|wajah|reason) (?:ho sakti|ho sakta))\b|काय कारण असू शकत[ें]|असं का होतंय|याचं कारण काय)/iu;
+  const businessShortfall = /(?:\b(?:orders?|customers?|clients?|sales|inquiries|enquiries|bookings?)\b[^.!?]{0,45}\b(?:down|fallen|dropped|slow|low|few|kam)\b|\b(?:fewer|not getting|not enough|too few)\s+(?:new\s+)?(?:orders?|customers?|clients?|inquiries|enquiries|bookings?|work)\b|(?:काम|ग्राहक|ऑर्डर)[^.!?।]{0,65}(?:मिळत नाही|मिळत नाहीत|कमी (?:आहे|झाले|झाली|झाल्या)))/iu;
+  return diagnosticQuestion.test(text) && businessShortfall.test(text);
+}
+
 export const practicalInstruction =
   "\n\n# Practical next step\nThe current question asks for a practical action, not a new chart reading or prediction. Give one or two concrete, reversible steps relevant to the user's stated goal. Use history for their circumstances, not as proof that past predictions are true. An earlier request to just listen or avoid advice applied to that earlier turn; the current explicit request for a step takes precedence. Do not continue an earlier tiredness conversation instead of answering the current goal. Do not repeat planets, dashas, predicted future years, or a reading/verdict format. You may refer to a concrete event date supplied by the user without predicting its outcome. Do not advise delaying applications, rejecting opportunities or avoiding a job change because of astrology. Do not call chart tools for this request. Keep the answer brief and leave any friendly question to the companion stage.\n";
 

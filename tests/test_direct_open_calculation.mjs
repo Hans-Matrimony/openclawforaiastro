@@ -335,6 +335,36 @@ void test("unlisted practical questions need no category or chart", async () => 
   assert.equal(result.tools.length, 0);
 });
 
+void test("a Marathi business diagnosis gets practical guidance after an earlier chart answer", async () => {
+  const query = "मी नवीन मशीन घेतली आहे पण मला पुरेसे काम मिळत नाही. काय कारण असू शकते?";
+  const history = [{role: "user", text: "कुंडलीतून व्यवसायाबद्दल सांगा"},
+    {role: "assistant", text: "फेब्रुवारी 2028 पर्यंतचा काळ तुलनेने अनुकूल आहे."}];
+  const answer = "किंमत, मागणी आणि ग्राहकांपर्यंत पोहोच तपासा. मागच्या आठवड्यात किती चौकशा आल्या ते आधी मोजा.";
+  const result = await openCalculationFlow({ ...value, query, history, language: "marathi" }, {
+    reviewEnabled: false,
+    execute: () => assert.fail("A business diagnosis does not need a calculation"),
+    generate: async (body) => {
+      assert.equal(body.tools, undefined);
+      assert.equal(body.tool_choice, undefined);
+      assert.match(body.messages.at(-1).content, /likely practical causes/);
+      return reply(answer);
+    },
+  });
+  assert.equal(result.reply, answer);
+  assert.deepEqual(result.tools, []);
+
+  for (const chartQuery of [`${query} कुंडलीतून सांगा`, "मला नवीन काम कधी मिळेल?"]) {
+    await openCalculationFlow({ ...value, query: chartQuery, history, language: "marathi" }, {
+      reviewEnabled: false,
+      generate: async (body) => {
+        assert.equal(body.tool_choice, "auto");
+        assert.ok(body.tools.length > 0);
+        return reply("A fictional response used to test tool availability.");
+      },
+    });
+  }
+});
+
 void test("model can inspect chart then request an additional calculation before answering", async () => {
   let turn = 0;
   const executed = [];

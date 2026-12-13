@@ -1,6 +1,7 @@
 import { isGenericAdEntry } from "./ad-entry.mjs";
 import { conversationRepairInstruction } from "./companion-style.mjs";
 import { personaInstruction } from "./persona.mjs";
+import { isBusinessDiagnosis } from "./practical-followup.mjs";
 import { automaticLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
 
@@ -424,6 +425,7 @@ export async function openCalculationFlow(
     deferredAcknowledgement ||
     /^(?:thanks(?: a lot)?|thank you(?: so much)?|dhanyavaad|shukriya)(?: ji)?$/i.test(latestText);
   const genericAdEntry = isGenericAdEntry(value);
+  const businessDiagnosis = isBusinessDiagnosis(value.query);
   const alreadyClarifiedPlace = repeatedBirthplaceClarification(value) && !canClarifyPostOffice(value);
   if (genericAdEntry) {
     messages.push({
@@ -437,6 +439,12 @@ export async function openCalculationFlow(
       role: "user",
       content:
         "The latest message is a standalone thank-you or closing acknowledgement. Reply warmly in one short sentence to that message. Do not resume an earlier unresolved reading, retry a calculation, request more birth details, remind them to return with details, recap the unavailable time or make a new chart claim.",
+    });
+  }
+  if (businessDiagnosis) {
+    messages.push({
+      role: "user",
+      content: "The latest message asks why a current business problem is happening. Answer in the user's current language with likely practical causes and one concrete check they can do. Earlier chart questions are background. Do not calculate a chart, infer a future date, or ask for birth details on this turn.",
     });
   }
   let modelCalls = 0,
@@ -466,9 +474,10 @@ export async function openCalculationFlow(
       repeatedBirthplaceFailure || (evidence.length > 0 && modelCalls >= 3);
     const response = await call({
       messages,
-      tools: openCalculationTools,
-      tool_choice:
-        closingAcknowledgement || genericAdEntry
+      tools: businessDiagnosis ? undefined : openCalculationTools,
+      tool_choice: businessDiagnosis
+        ? undefined
+        : closingAcknowledgement || genericAdEntry
           ? "none"
           : requireCalculation
             ? "required"
@@ -481,6 +490,9 @@ export async function openCalculationFlow(
       throw Error("Incomplete open calculation response");
     }
     const message = response.message;
+    if (message?.tool_calls?.length && businessDiagnosis) {
+      throw Error("Calculation requested for a practical business diagnosis");
+    }
     if (message?.tool_calls?.length) {
       messages.push({
         role: "assistant",
