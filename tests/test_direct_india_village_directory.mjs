@@ -40,3 +40,15 @@ void test('Arniyapanth resolves to the LGD village point with its district', asy
     assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, point);
   }
 });
+
+void test('Telimura resolves to Teliamura and respects supplied place qualifiers', async () => {
+  const point = geocode('Teliamura, Khowai, Tripura');
+  assert.equal(point?.name, 'Teliamura');
+  assert.deepEqual(geocode('Telimura'), point);
+  assert.deepEqual(geocode('Telimura, Khowai, Tripura'), point);
+  assert.equal(geocode('Telimura, Assam'), null);
+  const chart = await sourceReading('get_horoscope_predictions', {
+    birth_date: '1990-02-15', birth_time: '05:00', location_name: 'Telimura',
+  }, null, {rawSource: true});
+  assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, point);
+});

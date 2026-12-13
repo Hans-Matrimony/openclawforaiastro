@@ -26,7 +26,10 @@ for (const sourceRow of [...places.filter(row => !correctedIds.has(row[0])), ...
   const row = sourceRow[0] === 10281811
     ? [...sourceRow.slice(0, 6), [...sourceRow[6], 'Chainpal Colony'], [...(sourceRow[7] ?? []), 'Talcher', 'Talcher Sadar', '759104'], ...sourceRow.slice(8)]
     : sourceRow;
-  for (const alias of row[6]) {
+  // Tripura records use both spellings for the Teliamura area in Khowai.
+  // https://health.tripura.gov.in/sites/default/files/Final%20Data_merged_1.pdf#page=62
+  const aliases = row[0] === 12523317 ? [...row[6], 'Telimura'] : row[6];
+  for (const alias of aliases) {
     const key = normalize(alias);
     if (!key) continue;
     const rows = index.get(key) ?? [];
