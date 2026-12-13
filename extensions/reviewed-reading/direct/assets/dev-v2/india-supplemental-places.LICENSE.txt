@@ -235,3 +235,11 @@ https://hpsdma.nic.in/admnis/admin/showimg.aspx?ID=3755#page=440
 Nirmand is the official administrative spelling used in that directory.
 Reuse the existing Nermand settlement point, GeoNames 1261503.
 https://www.geonames.org/1261503/nermand.html
+
+Nisare, Patan, Satara, retrieved 2026-12-13:
+Maharashtra Gazetteer lists Nisare separately from Nisarale and Nizare.
+https://gazetteers.maharashtra.gov.in/cultural.maharashtra.gov.in/english/gazetteer/SATARA/directory14.html
+Locality point rounded from the postal directory and checked inside boundary
+564309 in the Patan village boundary data (Government Open Data Licence India).
+https://housing.com/pin-code/nisare-satara-pin-code-415205
+https://gisconvert.org/boundary-data/maharashtra/04264

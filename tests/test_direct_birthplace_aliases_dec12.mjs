@@ -5,6 +5,19 @@ import {geocode} from '../extensions/reviewed-reading/direct/assets/dev-v2/engin
 import {sourceReading} from '../extensions/reviewed-reading/direct/source-engine.mjs';
 import {confirmedSavedPlace} from '../extensions/reviewed-reading/direct/self-place-source.mjs';
 
+void test('Nisare resolves with the supplied Satara district', async () => {
+  const original = 'Nisare Satara Maharashtra';
+  const point = {name: 'Nisare', latitude: 17.34669, longitude: 74.03157, tzOffset: '+05:30'};
+  assert.deepEqual(geocode(original), point);
+  assert.deepEqual(geocode('Nisare, Patan, 415205'), point);
+  assert.equal(geocode('Nisare Pune Maharashtra'), null);
+  assert.notDeepEqual(geocode('Nisara, Katihar'), point);
+  const result = await sourceReading('get_horoscope_predictions', {
+    birth_date: '1990-02-15', birth_time: '09:35', location_name: original,
+  }, null, {rawSource: true});
+  assert.equal(JSON.parse(result.content[0].text).birth_chart.location_used.latitude, point.latitude);
+});
+
 void test('Berhampur needs a qualifier when both Odisha namesakes match', () => {
   for (const ambiguous of ['Berhampur', 'Berhampur Odisha', 'Odisha, Berhampur', 'Orissa Berhampur']) {
     assert.ok(!indiaPlace(ambiguous), ambiguous);
