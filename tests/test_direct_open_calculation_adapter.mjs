@@ -109,6 +109,7 @@ void test("the WhatsApp intake prompt does not reconfirm a labelled birthplace w
       const system = messages.find(message => message.role === "system").content;
       assert.match(system, /Do not echo it back as a yes\/no question, even if another field such as birth time is missing/);
       assert.match(system, /ask once for the specific qualifier that would distinguish it/);
+      assert.match(system, /Try the exact village with the already supplied district or state before adding optional landmarks/);
       inspectedPrompt = true;
       return response(choice("What district is Nandipur in?"));
     },
