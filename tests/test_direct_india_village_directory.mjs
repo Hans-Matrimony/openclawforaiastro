@@ -29,13 +29,14 @@ void test('India village lookup preserves legacy points and rejects conflicting 
 });
 
 void test('Arniyapanth resolves to the LGD village point with its district', async () => {
-  const input = 'Arniyapanth, Chittorgarh';
   const point = indiaVillagePlace('Arniya Panth, Chittorgarh');
   assert.equal(point?.name, 'Arniya Panth');
-  assert.deepEqual(geocode(input), point);
   assert.equal(geocode('Arniyapanth, Udaipur'), null);
-  const chart = await sourceReading('get_horoscope_predictions', {
-    birth_date: '1990-02-15', birth_time: '03:00', location_name: input,
-  }, null, {rawSource: true});
-  assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, point);
+  for (const input of ['Arniyapanth, Chittorgarh', 'अरनिया पंथ,चित्तौड़गढ़']) {
+    assert.deepEqual(geocode(input), point);
+    const chart = await sourceReading('get_horoscope_predictions', {
+      birth_date: '1990-02-15', birth_time: '04:00', location_name: input,
+    }, null, {rawSource: true});
+    assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, point);
+  }
 });
