@@ -250,3 +250,9 @@ https://www.zpsatara.gov.in/en/ps-patan/
 Nisare Branch Office is linked to Malharpeth Karad Sub Office at PIN 415205.
 This postal reference retains the existing district, taluka or postcode requirement.
 https://www.icbse.com/pincodes/nisare-office-82178
+
+Arniya Panth in Chittorgarh, LGD and Census village code 100821. The point
+comes from its current LGD village boundary in the packaged Bharatmaps index.
+The joined spelling Arniyapanth appears in the Rajasthan ward listing.
+https://jsrr.in/gram-panchayat/rajasthan/chittorgarh/chittorgarh/arniya-panth/
+https://www.mycorporator.in/rj/2026/gram-panchayat/chittorgarh/chittorgarh/arniya-panth
