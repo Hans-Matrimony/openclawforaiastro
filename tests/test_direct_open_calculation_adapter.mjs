@@ -69,6 +69,28 @@ const selected = (subject, extra = {}) => ({
 });
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
 
+void test("the WhatsApp intake prompt does not reconfirm a labelled birthplace when time is missing", async () => {
+  let inspectedPrompt = false;
+  await openCalculationAnswer({
+    ...value,
+    birth: null,
+    reply_surface: "whatsapp",
+    history: [{ role: "user", text: "Please read my chart." }],
+    query: "Date of birth: 10/04/1988\nTime: ?\nPlace of birth: Nandipur",
+  }, {
+    env: { ...env, ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" },
+    fetchImpl: async (_url, options) => {
+      const messages = JSON.parse(options.body).messages;
+      const system = messages.find(message => message.role === "system").content;
+      assert.match(system, /Do not echo it back as a yes\/no question, even if another field such as birth time is missing/);
+      assert.match(system, /ask once for the specific qualifier that would distinguish it/);
+      inspectedPrompt = true;
+      return response(choice("What district is Nandipur in?"));
+    },
+  });
+  assert.ok(inspectedPrompt);
+});
+
 void test("writer receives calculated house scores without standalone outcome labels", async () => {
   let calls = 0;
   let source;
