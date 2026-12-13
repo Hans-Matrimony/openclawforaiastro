@@ -65,3 +65,16 @@ void test('corrected birthplaces reach the actual chart engine',async()=>{
   assert.equal(location.latitude,29.15523);
   assert.equal(location.longitude,75.64544);
 });
+
+void test('Bisald accepts the supplied Pauri Garhwal district and calculates from the village',async()=>{
+  // Census 046286 and OSM hamlet node 8025154151 identify the same village.
+  const place='बिसल्ड, जिल्ला पौड़ी गड़वाल';
+  const point={name:'Bisald',latitude:30.11245,longitude:78.87797,tzOffset:'+05:30'};
+  assert.deepEqual(indiaPlace(place),point);
+  assert.deepEqual(indiaPlace('Bishald, Pauri Garhwal, Uttarakhand'),point);
+  assert.equal(indiaPlace('Bisald, Pauri Garhwal, 246999'),null);
+  assert.equal(indiaPlace('बिसल्ड, पौड़ी गड़वाल, राजस्थान'),null);
+  const result=await sourceReading('get_horoscope_predictions',
+    {birth_date:'1998-10-18',birth_time:'06:35',location_name:place},null,{rawSource:true});
+  assert.equal(JSON.parse(result.content[0].text).birth_chart.location_used.latitude,point.latitude);
+});
