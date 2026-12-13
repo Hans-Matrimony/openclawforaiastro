@@ -256,3 +256,12 @@ comes from its current LGD village boundary in the packaged Bharatmaps index.
 The joined spelling Arniyapanth appears in the Rajasthan ward listing.
 https://jsrr.in/gram-panchayat/rajasthan/chittorgarh/chittorgarh/arniya-panth/
 https://www.mycorporator.in/rj/2026/gram-panchayat/chittorgarh/chittorgarh/arniya-panth
+
+Tamkuhi Road in Kushinagar uses GeoNames 1255049 as its locality reference.
+https://www.geonames.org/1255049/
+https://ner.indianrailways.gov.in/uploads/files/1408621267170-BSB%20Div%20-%20System%20Map.pdf
+Gauri Jagdish (LGD 189487) and Kamijla (LGD 511551) reuse their points
+from the packaged Bharatmaps village index. The Animal Welfare Board
+records the Kamijala spelling in Viramgam.
+https://egazette.gov.in/WriteReadData/2026/276177.pdf#page=106
+https://awbi.gov.in/uploads/documents/172475808137Total%20REcognized%20AWOs%20till%2001.08.2024_updated001.pdf#page=4

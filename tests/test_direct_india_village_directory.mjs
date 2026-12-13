@@ -65,3 +65,23 @@ void test('Baishpatra reuses the Bankura village point for the Bengali spelling'
   }, null, {rawSource: true});
   assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, point);
 });
+
+void test('Gauri Jagdish and Kamijala use their mapped village points', async () => {
+  const gauri = indiaVillagePlace('Gauri Jagdish, Kushinagar, UP');
+  assert.equal(gauri?.name, 'Gauri Jagdish');
+  assert.deepEqual(geocode('Gauri Gajdish, Kushinagar, U.P.'), gauri);
+  assert.deepEqual(geocode('तमकुहीरोड Gauri जगदीश, Kushinagar, UP'), gauri);
+  assert.equal(geocode('Tamkuhi Road, Kushinagar, UP')?.name, 'Tamkuhi Road');
+  assert.equal(geocode('Gauri Jagdish, Bihar'), null);
+  const kamijla = indiaVillagePlace('Kamijla, Viramgam, Ahmedabad, Gujarat');
+  assert.equal(kamijla?.name, 'Kamijla');
+  assert.deepEqual(geocode('Kamijala Gav'), kamijla);
+  assert.deepEqual(geocode('Kamijala, Viramgam, Ahmedabad, Gujarat'), kamijla);
+  assert.equal(geocode('Kamijala, Viramgam, Madhya Pradesh'), null);
+  for (const input of ['Gauri Jagdish, Tamkuhi Road, Kushinagar', 'Kamijala Gav']) {
+    const chart = await sourceReading('get_horoscope_predictions', {
+      birth_date: '1990-02-15', birth_time: '20:00', location_name: input,
+    }, null, {rawSource: true});
+    assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, geocode(input));
+  }
+});
