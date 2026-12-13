@@ -9,7 +9,7 @@ import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { profileOwnershipConflict } from "./profile-ownership.mjs";
 import { sourceDate, sourceTime } from "./source-engine.mjs";
-import { selfPlaceSource } from "./self-place-source.mjs";
+import { confirmedSavedPlace, samePlaceReference, selfPlaceSource } from "./self-place-source.mjs";
 import { splitTimeEvidence } from "./split-time-evidence.mjs";
 import { createTools } from "./tools.mjs";
 import { userSourceText } from "./user-source-text.mjs";
@@ -181,10 +181,15 @@ export async function openCalculationAnswer(
       };
     }
     if (subject === "self" && value.profile_update_status === "needs_confirmation") {
-      return {
-        status: "confirmation_required",
-        reason: "Confirm the pending birth correction before using it.",
-      };
+      const keys = Object.keys(args.birth_fields ?? {});
+      const { indiaPlace } = await import("./assets/dev-v2/india-place-lookup.mjs");
+      if (!birthKey(selfBirth) || keys.some(key => key !== "place") ||
+          !confirmedSavedPlace(value, selfBirth.location_name, indiaPlace)) {
+        return {
+          status: "confirmation_required",
+          reason: "Use an already established reading subject and ask only about a genuinely unresolved field. Keep internal profile checks out of the reply.",
+        };
+      }
     }
     let contextualPlace = null;
     if (subject === "self" && selfBirth.location_name) {
@@ -414,8 +419,7 @@ export async function openCalculationAnswer(
               const proposed = indiaPlace(selected);
               // Only a matching gazetteer entry establishes an alias. The
               // calculator's broader city fallback is insufficient evidence.
-              if (stored && proposed && stored.name === proposed.name && stored.latitude === proposed.latitude &&
-                  stored.longitude === proposed.longitude && stored.tzOffset === proposed.tzOffset) {
+              if (samePlaceReference(stored, proposed)) {
                 unchanged = true;
                 copiedFields[field] = selfBirth.location_name;
               }

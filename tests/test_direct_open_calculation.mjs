@@ -4,8 +4,17 @@ import {
   openCalculationFlow,
   contradictedScriptComplaint,
   removeRedundantTimingDisclaimer,
+  publicCalculationReply,
 } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
 import { selfIntroduction } from "../extensions/reviewed-reading/direct/persona.mjs";
+
+void test("customer wording omits internal calculation and profile plumbing", () => {
+  const reply = "Samajh gayi. Kundali tool abhi bhi purani location-correction confirmation maang raha hai.";
+  assert.equal(publicCalculationReply(reply, "hinglish"), "Samajh gayi.");
+  assert.doesNotMatch(publicCalculationReply("Profile mein yeh jagah abhi confirm nahi hui hai.", "hinglish"), /profile|confirm/i);
+  const reading = "Aapki kundli mein Budh ka asar dikh raha hai.";
+  assert.equal(publicCalculationReply(reading, "hinglish"), reading);
+});
 
 void test("standalone introductions reuse app persona facts without a generated identity aside", async () => {
   for (const [user_gender, language, query] of [

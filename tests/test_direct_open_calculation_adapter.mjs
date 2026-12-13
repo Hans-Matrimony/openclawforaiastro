@@ -7,6 +7,8 @@ import {
 } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
 import { sourceReading, sourceTime, sourceDate } from "../extensions/reviewed-reading/direct/source-engine.mjs";
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
+import { confirmedSavedPlace } from "../extensions/reviewed-reading/direct/self-place-source.mjs";
+import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
 const env = {
   OPENROUTER_API_KEY: "test",
@@ -801,6 +803,39 @@ void test("a source-backed alias for the saved birthplace reuses it without anot
     );
     assert.equal(readings, same ? 1 : 0, place);
     assert.equal(result.answer_outcome, same ? "answered" : "needs_details", place);
+  }
+});
+
+void test("an affirmative reply about the same saved place resumes the pending reading", async () => {
+  let calls = 0;
+  let readings = 0;
+  const result = await openCalculationAnswer({
+    ...value,
+    birth: { ...birth, location_name: "Jamhar, Mahasamund, Chhattisgarh" },
+    query: "Haan",
+    history: [
+      { role: "user", text: "Meri kundli ke baare mein batao. Janam-sthan Gram Jamhar." },
+      { role: "assistant", text: "Kya aapka janam-sthan Gram Jamhar, Pithora tehsil, Mahasamund district, Chhattisgarh hi hai?" },
+    ],
+    profile_update_status: "needs_confirmation",
+    language: "hinglish",
+  }, {
+    env: { ...env, ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" },
+    makeTools: options => createTools({ ...options, reading: async (name, args) => {
+      readings++;
+      return sourceReading(name, args, null, { rawSource: true });
+    } }),
+    fetchImpl: async () => response(++calls === 1 ? selected("self") : choice("Yeh aapki kundli ka saar hai.")),
+  });
+  assert.equal(readings, 1);
+  assert.equal(result.answer_outcome, "answered");
+  const saved = "Jamhar, Mahasamund, Chhattisgarh";
+  for (const [query, text] of [
+    ["Haan", "Kya aapka janam-sthan Pithora, Mahasamund, Chhattisgarh hi hai?"],
+    ["Haan", "Kya aapka janam-sthan Jamhar ya Pithora hai?"],
+    ["Nahi", "Kya aapka janam-sthan Gram Jamhar, Pithora, Mahasamund, Chhattisgarh hai?"],
+  ]) {
+    assert.equal(confirmedSavedPlace({query, history:[{role:"assistant", text}]}, saved, indiaPlace), false);
   }
 });
 
