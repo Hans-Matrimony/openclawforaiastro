@@ -69,6 +69,31 @@ const selected = (subject, extra = {}) => ({
 });
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
 
+void test("a Roman Telugu request for clarification gets the previous answer as context", async () => {
+  const priorReply = "Mee chart prakaram ee vishayamlo meeku pattudala undavachu.";
+  let checkedPrompt = false;
+  const result = await openCalculationAnswer({
+    ...value,
+    query: "Ardham kala",
+    language: "telugish",
+    reply_surface: "whatsapp",
+    history: [{ role: "assistant", text: priorReply }],
+  }, {
+    env: { ...env, ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" },
+    fetchImpl: async (_url, options) => {
+      const messages = JSON.parse(options.body).messages;
+      const system = messages.find(message => message.role === "system").content;
+      assert.match(system, /briefly explain the previous answer in simpler words/);
+      assert.match(system, /'ardham kala', 'artham kaledu' and 'naku ardham kala'/);
+      assert.ok(JSON.stringify(messages).includes(priorReply));
+      checkedPrompt = true;
+      return response(choice("Simple ga cheppalante, ibbandi vachina malli prayatnistaru."));
+    },
+  });
+  assert.ok(checkedPrompt);
+  assert.deepEqual(result.answer_reading_tools, []);
+});
+
 void test("the WhatsApp intake prompt does not reconfirm a labelled birthplace when time is missing", async () => {
   let inspectedPrompt = false;
   await openCalculationAnswer({
