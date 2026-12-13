@@ -52,3 +52,16 @@ void test('Telimura resolves to Teliamura and respects supplied place qualifiers
   }, null, {rawSource: true});
   assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, point);
 });
+
+void test('Baishpatra reuses the Bankura village point for the Bengali spelling', async () => {
+  const point = indiaVillagePlace('Baishpatra, Sarenga, Bankura');
+  assert.equal(point?.name, 'Baishpatra');
+  assert.deepEqual(geocode('বাইশ পাতড়া জেলা বাঁকুড়া'), point);
+  assert.deepEqual(geocode('Baispatra, Bankura'), point);
+  assert.equal(geocode('বাইশ পাতড়া জেলা পুরুলিয়া'), null);
+  assert.equal(geocode('বাইশ পাঁচড়া জেলা বাঁকুড়া'), null);
+  const chart = await sourceReading('get_horoscope_predictions', {
+    birth_date: '1990-02-15', birth_time: '20:00', location_name: 'বাইশ পাতড়া জেলা বাঁকুড়া',
+  }, null, {rawSource: true});
+  assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, point);
+});

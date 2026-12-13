@@ -605,7 +605,7 @@ export async function openCalculationFlow(
     }
     const unattemptedFailure =
       evidence.length === 0 &&
-      /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart/iu.test(
+      /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart|জন্মছক\s+হিসাব\s+করার\s+সুবিধা\s+নেই/iu.test(
         reply,
       );
     if (!reviewEnabled) {

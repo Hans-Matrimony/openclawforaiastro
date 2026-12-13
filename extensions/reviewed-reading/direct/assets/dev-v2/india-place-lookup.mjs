@@ -252,8 +252,17 @@ function indiaPlaceOrdered(value) {
   return knownName || labelledVillage ? null : undefined;
 }
 
+// West Bengal lists Baishpatra (also Baispatra) in Bankura. Resolve the
+// Bengali spelling only with its district, using the existing village point.
+// https://maps.wbphed.gov.in/house_hold-2020/com-ong-pwss-school-awc/at-339
+const baishpatraAliases = new Set(['baispatra bankura',
+  ...['বাইশ পাতড়া', 'বাইশ পাত্রা', 'বাইশপাতড়া', 'বাইশপাত্রা'].flatMap(name =>
+    [`${name} বাঁকুড়া`, `${name} জেলা বাঁকুড়া`, `গ্রাম ${name} জেলা বাঁকুড়া`]),
+].map(normalize));
+
 export function indiaVillagePlace(value) {
-  const text = normalize(value).replace(/^village\s+/, '');
+  const normalized = normalize(value).replace(/^village\s+/, '');
+  const text = baishpatraAliases.has(normalized) ? 'baishpatra bankura' : normalized;
   const words = text.split(' ');
   if (!text || text.length > 200 || words.length > 24) return null;
 

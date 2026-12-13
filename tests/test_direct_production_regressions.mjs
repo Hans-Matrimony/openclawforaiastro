@@ -119,6 +119,23 @@ void test("a calculation-unavailable draft cannot pass review without a tool att
   assert.deepEqual(result.tools, ["get_horoscope_predictions"]);
 });
 
+void test("a Bengali chart outage claims a failure only after a calculation attempt", async () => {
+  let turn = 0;
+  const result = await openCalculationFlow({ ...value, language: "bengali" }, {
+    reviewEnabled: false,
+    execute: async () => ({ chart_factors: { verified: true } }),
+    generate: async (body) => {
+      if (++turn === 1) return stop("এখন আপনার জন্মছক হিসাব করার সুবিধা নেই।");
+      if (turn === 2) {
+        assert.equal(body.tool_choice, "required");
+        return chartCall({});
+      }
+      return stop("আপনার জন্মছক দেখে ব্যবসার প্রশ্নটির উত্তর দিচ্ছি।");
+    },
+  });
+  assert.deepEqual(result.tools, ["get_horoscope_predictions"]);
+});
+
 void test("unresolved supplied place and ambiguous year retain distinct non-reading outcomes", async () => {
   for (const [birth, expected] of [
     [{ ...value.birth, location_name: "Unlisted Village" }, "place"],
