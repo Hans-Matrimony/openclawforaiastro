@@ -89,6 +89,17 @@ void test("an unsupplied time still allows one targeted collection question", as
   assert.equal(result.answer_outcome, "needs_details");
 });
 
+void test("a source-backed unknown self birth time survives a missing model field selection", async () => {
+  const {result, evidence} = await run({text: "Mujhe mera time nahin pata, date of birth pata hai"});
+  assert.equal(evidence[0].status, "precision_unavailable");
+  assert.deepEqual(evidence[0].unavailable_fields, ["time"]);
+  assert.equal(result.answer_outcome, "calculation_unavailable");
+  assert.deepEqual(result.answer_reading_tools, []);
+
+  const other = await run({text: "Mujhe mere bete ka time nahin pata"});
+  assert.deepEqual(other.evidence[0].fields, ["time"]);
+});
+
 void test("a missing birthplace is collected without reopening an explicitly unavailable time", async () => {
   const { result, evidence } = await run({ availability: "unavailable", place: "" });
   assert.equal(evidence[0].status, "needs_birth_details");

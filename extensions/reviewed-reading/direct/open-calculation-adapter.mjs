@@ -466,6 +466,14 @@ export async function openCalculationAnswer(
       if (!supplied?.location_name?.trim() || supplied.location_name.toLowerCase() === "unknown") {
         fields.push("place");
       }
+      // The drafter can omit a time argument even when the user already
+      // said their own birth time is unknown. Keep that user evidence scoped
+      // to self and never override a usable clock or another person's chart.
+      if (subject === "self" && fields.includes("time") &&
+          [...(value.history ?? []).slice(-20), {role:"user",text:value.query}].some(({role,text}) =>
+            role === "user" && /^\s*(?:(?:mujhe\s+)?mer[ai]\s+(?:jan(?:am|m)\s+)?(?:birth\s+)?(?:time|samay)\s+(?:nahi+n?|nhi)\s+pata\b|i\s+(?:do\s+not|don['’]t)\s+know\s+my\s+birth\s+time\b|मुझे\s+(?:अपना|मेरा)\s+जन्म\s*समय\s+नहीं\s+पता)/iu.test(String(text ?? "")))) {
+        unavailableFields.add("time");
+      }
       const unavailable = fields.filter((field) => unavailableFields.has(field));
       const needed = fields.filter((field) => !unavailableFields.has(field));
       if (unavailable.length && !needed.length) {
@@ -475,7 +483,7 @@ export async function openCalculationAnswer(
           reason:
             "The user already said these birth fields are unavailable: " +
             unavailable.join(", ") +
-            ". Do not ask for them again or suggest returning with them later. No exact chart or timing was calculated. If timing is the only question, give one short sentence about the unavailable precision and end there. Otherwise answer the supported or practical part. Omit refusal-to-guess sentences, verification language and certainty disclaimers. Do not reopen birth collection or invent a clock/date.",
+            ". Do not ask for them again or suggest returning with them later. No exact chart or timing was calculated. If timing is the only question, give one short sentence about the unavailable precision and end there. Otherwise answer the supported or practical part, or ask one relevant question about the person's current situation if their request was broad. An unavailable birth time is a limit of the reading, not a service error. Do not add a generic calculation failure, restate stored details, or switch the language or script in the final sentence. Omit refusal-to-guess sentences, verification language and certainty disclaimers. Do not reopen birth collection or invent a clock/date.",
         };
       }
       return {
