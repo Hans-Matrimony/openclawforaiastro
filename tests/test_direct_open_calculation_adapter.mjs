@@ -7,7 +7,7 @@ import {
 } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
 import { sourceReading, sourceTime, sourceDate } from "../extensions/reviewed-reading/direct/source-engine.mjs";
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
-import { confirmedSavedPlace } from "../extensions/reviewed-reading/direct/self-place-source.mjs";
+import { confirmedSavedPlace, confirmedUserPlace } from "../extensions/reviewed-reading/direct/self-place-source.mjs";
 import { indiaPlace } from "../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs";
 
 const env = {
@@ -804,6 +804,34 @@ void test("a source-backed alias for the saved birthplace reuses it without anot
     assert.equal(readings, same ? 1 : 0, place);
     assert.equal(result.answer_outcome, same ? "answered" : "needs_details", place);
   }
+});
+
+void test("a source-backed confirmed birthplace correction is used for the current reading", async () => {
+  const previousBirth = { ...birth, location_name: "Jaipur, Rajasthan, India" };
+  const question = { role: "assistant", text: "Kya aapka janm-sthan **Titnwar, Udaipurwati, Jhunjhunu, Rajasthan** hai?" };
+  const history = [{ role: "user", text: "Titnwar" }, question];
+  let calls = 0;
+  let readings = 0;
+  const result = await openCalculationAnswer({
+    ...value, birth: previousBirth, query: "Ha", history,
+    profile_update_status: "needs_confirmation", language: "hinglish",
+  }, {
+    env: { ...env, ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" },
+    makeTools: options => createTools({ ...options, reading: async (name, args) => {
+      readings++;
+      assert.equal(args.location_name, "Titnwar");
+      return sourceReading(name, args, null, { rawSource: true });
+    } }),
+    fetchImpl: async () => response(++calls === 1 ? selected("self") : choice("Yeh aapki kundli ka saar hai.")),
+  });
+  assert.equal(readings, 1);
+  assert.equal(result.answer_outcome, "answered");
+  assert.equal(previousBirth.location_name, "Jaipur, Rajasthan, India");
+  for (const candidate of ["Jaipur", "Titnwar, Punjab", "My son's birthplace is Titnwar"]) {
+    assert.equal(confirmedUserPlace({query:"Ha",history:[{role:"user",text:candidate},question]}, indiaPlace), null);
+  }
+  assert.equal(confirmedUserPlace({query:"Ha",history:[question]}, indiaPlace), null);
+  assert.equal(confirmedUserPlace({query:"Nahi",history}, indiaPlace), null);
 });
 
 void test("an affirmative reply about the same saved place resumes the pending reading", async () => {

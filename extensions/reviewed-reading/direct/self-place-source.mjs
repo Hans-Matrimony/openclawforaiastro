@@ -46,14 +46,30 @@ export function samePlaceReference(left, right) {
     left.longitude === right.longitude && left.tzOffset === right.tzOffset;
 }
 
-export function confirmedSavedPlace(value, savedPlace, resolve) {
-  if (!/^(?:ha|han|haan|yes|ji|जी|हाँ|हां)[.!।]*$/iu.test(value.query.trim())) return false;
+function affirmedBirthplace(value) {
+  if (!/^(?:ha|han|haan|yes|ji|जी|हाँ|हां)[.!।]*$/iu.test(value.query.trim())) return null;
   const last = value.history?.at(-1);
-  if (last?.role !== "assistant") return false;
+  if (last?.role !== "assistant") return null;
   const match = /(?:^|[.!?।]\s*)(?:kya\s+aapka\s+jan[am]*[- ]sth[a]+n\s+(.+?)\s+(?:hi\s+)?(?:hai|tha|thi)|(?:is|was) your (?:birthplace|place of birth)\s+(.+?))\?\s*$/iu.exec(last.text);
   const place = match?.[1] ?? match?.[2];
-  if (!place || /\b(?:or|ya|date|time)\b|तारीख|समय/iu.test(place)) return false;
-  return samePlaceReference(resolve(savedPlace), resolve(place));
+  return place && !/\b(?:or|ya|date|time)\b|तारीख|समय/iu.test(place) ? place : null;
+}
+
+export function confirmedSavedPlace(value, savedPlace, resolve) {
+  const place = affirmedBirthplace(value);
+  return !!place && samePlaceReference(resolve(savedPlace), resolve(place));
+}
+
+export function confirmedUserPlace(value, resolve) {
+  const place = affirmedBirthplace(value);
+  if (!place) return null;
+  const history = (value.history ?? []).slice(-20);
+  const source = history.at(-2);
+  const text = source?.role === "user" ? source.text.trim() : "";
+  // The source must itself identify the place. An assistant's suggestion or a
+  // reference to a different person cannot supply a new birthplace.
+  if (!text || text.length > 160 || /[\r\n;?]/u.test(text) || relative.test(text) || unsafe.test(text)) return null;
+  return samePlaceReference(resolve(text), resolve(place)) ? { message_index: history.length - 2, text } : null;
 }
 
 export function selfPlaceSource(value, savedPlace, resolve) {

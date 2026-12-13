@@ -9,7 +9,7 @@ import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { profileOwnershipConflict } from "./profile-ownership.mjs";
 import { sourceDate, sourceTime } from "./source-engine.mjs";
-import { confirmedSavedPlace, samePlaceReference, selfPlaceSource } from "./self-place-source.mjs";
+import { confirmedSavedPlace, confirmedUserPlace, samePlaceReference, selfPlaceSource } from "./self-place-source.mjs";
 import { splitTimeEvidence } from "./split-time-evidence.mjs";
 import { createTools } from "./tools.mjs";
 import { userSourceText } from "./user-source-text.mjs";
@@ -180,19 +180,25 @@ export async function openCalculationAnswer(
           "Select subject self or other from the requested person in the conversation. This is a missing tool argument, not missing user details; do not ask the user to repeat their birth form.",
       };
     }
-    if (subject === "self" && value.profile_update_status === "needs_confirmation") {
+    let contextualPlace = null;
+    if (subject === "self" && (value.profile_update_status === "needs_confirmation" ||
+        /^(?:ha|han|haan|yes|ji|जी|हाँ|हां)[.!।]*$/iu.test(value.query.trim()))) {
       const keys = Object.keys(args.birth_fields ?? {});
       const { indiaPlace } = await import("./assets/dev-v2/india-place-lookup.mjs");
-      if (!birthKey(selfBirth) || keys.some(key => key !== "place") ||
-          !confirmedSavedPlace(value, selfBirth.location_name, indiaPlace)) {
+      const placeOnly = birthKey(selfBirth) && keys.every(key => key === "place");
+      if (placeOnly) contextualPlace = confirmedUserPlace(value, indiaPlace);
+      if (value.profile_update_status === "needs_confirmation" && (!placeOnly ||
+          (!contextualPlace && !confirmedSavedPlace(value, selfBirth.location_name, indiaPlace)))) {
         return {
           status: "confirmation_required",
           reason: "Use an already established reading subject and ask only about a genuinely unresolved field. Keep internal profile checks out of the reply.",
         };
       }
     }
-    let contextualPlace = null;
-    if (subject === "self" && selfBirth.location_name) {
+    if (contextualPlace) {
+      // Apply the already affirmed correction to this calculation only.
+      args = { ...args, birth_fields: { ...args.birth_fields, place: contextualPlace } };
+    } else if (subject === "self" && selfBirth.location_name) {
       const { geocode } = await import("./assets/dev-v2/engine.mjs");
       const place = selfPlaceSource(value, selfBirth.location_name, geocode);
       if (place && (!args.birth_fields?.place ||
