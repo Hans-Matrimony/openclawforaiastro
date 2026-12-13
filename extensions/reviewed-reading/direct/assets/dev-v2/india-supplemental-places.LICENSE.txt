@@ -243,3 +243,7 @@ Locality point rounded from the postal directory and checked inside boundary
 564309 in the Patan village boundary data (Government Open Data Licence India).
 https://housing.com/pin-code/nisare-satara-pin-code-415205
 https://gisconvert.org/boundary-data/maharashtra/04264
+Koyna/Koyana river and dam mentions are optional geographic context. They
+cannot select Nisare without its own name and a matching district, taluka or
+postcode, and they do not change the village reference point.
+https://www.zpsatara.gov.in/en/ps-patan/
