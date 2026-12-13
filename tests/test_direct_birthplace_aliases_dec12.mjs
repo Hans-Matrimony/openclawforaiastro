@@ -4,6 +4,23 @@ import {indiaPlace} from '../extensions/reviewed-reading/direct/assets/dev-v2/in
 import {sourceReading} from '../extensions/reviewed-reading/direct/source-engine.mjs';
 import {confirmedSavedPlace} from '../extensions/reviewed-reading/direct/self-place-source.mjs';
 
+void test('Tharla keeps its village point when Kullu district or Nirmand tehsil is supplied', async () => {
+  const locality = {name: 'Tharla', latitude: 31.5569, longitude: 77.56028, tzOffset: '+05:30'};
+  for (const place of ['Tharla Kullu', 'Tharla, Tehsil Nirmand, District Kullu', 'ठारला, Jaon, Himachal Pradesh']) {
+    assert.deepEqual(indiaPlace(place), locality, place);
+  }
+  for (const place of ['Tharla', 'Tharla, Nirmand, Shimla', 'Tharla, Haryana']) {
+    assert.ok(!indiaPlace(place), place);
+  }
+  assert.deepEqual(indiaPlace('Nirmand Kullu'), indiaPlace('Nermand Kullu'));
+  assert.notEqual(indiaPlace('Nirmand Kullu').latitude, locality.latitude);
+  assert.notEqual(indiaPlace('Dhar Tharla Kullu').latitude, locality.latitude);
+  const result = await sourceReading('get_horoscope_predictions', {
+    birth_date: '1990-01-15', birth_time: '09:35', location_name: 'Tharla, Nirmand, Kullu',
+  }, null, {rawSource: true});
+  assert.equal(JSON.parse(result.content[0].text).birth_chart.location_used.latitude, locality.latitude);
+});
+
 void test('Bhandup accepts its Mumbai and Kurla qualifiers at the existing locality point', async () => {
   const locality = indiaPlace('Bhandup');
   assert.equal(locality.name, 'Bhāndup');

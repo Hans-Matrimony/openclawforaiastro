@@ -224,3 +224,14 @@ Census village code 446299: https://censusindia.mha.gov.in/nada/index.php/catalo
 Official Hindi alias: https://ceochhattisgarh.nic.in/assets/pdf%20files/AC%20wise%20Polling%20stations2024LA.pdf#page=215
 Locality reference point: https://www.mapsofindia.com/pincode/india/chhattisgarh/mahasamund/jamhar.html
 Require an explicit matching tehsil, district or postcode.
+
+Tharla and Nirmand, Kullu, retrieved 2026-12-13:
+The Himachal Pradesh Forest Department lists Tharla village, Jaon post office,
+Chail panchayat and Nirmand tehsil in nursery row 73. Its compressed coordinate
+notation is used as decimal degrees for a locality reference point.
+https://hpforest.gov.in/storage/files/1/pdf/Nursery%20Information%20under%20ek%20ped%20maa%20ke%20naam.pdf#page=5
+The nearby government Daman–Tharla–Jaon water scheme corroborates that area.
+https://hpsdma.nic.in/admnis/admin/showimg.aspx?ID=3755#page=440
+Nirmand is the official administrative spelling used in that directory.
+Reuse the existing Nermand settlement point, GeoNames 1261503.
+https://www.geonames.org/1261503/nermand.html
