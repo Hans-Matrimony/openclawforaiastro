@@ -198,12 +198,17 @@ function indiaPlaceOrdered(value) {
   const text = jhansiWithState ? 'jhansi uttar pradesh' : angulFirst ? 'talcher angul odisha' : normalized, words = text.split(" ");
   let knownName = false;
   for (let end = words.length; end > 0; end--) {
-    const rows = index.get(words.slice(0, end).join(" "));
+    const alias = words.slice(0, end).join(" ");
+    const rows = index.get(alias);
     if (!rows) continue;
     knownName = true;
     const qualifier = cityQualifier(words.slice(end).join(" "));
     const matching = rows.filter(row => qualifiersMatch(qualifier, row));
-    const canonical = matching.filter(row => normalize(row[1]) === words.slice(0, end).join(" "));
+    // Berhampur is equally valid for the Baleshwar locality and Ganjam city.
+    // https://www.geonames.org/12522797/berhampur.html
+    // https://www.berhampur.gov.in/wp-content/uploads/2020/08/Suo-Moto-Disclosure.pdf#page=3
+    if (alias === "berhampur" && matching.filter(row => row[4] === "Odisha").length > 1) return null;
+    const canonical = matching.filter(row => normalize(row[1]) === alias);
     const matches = canonical.length ? canonical : matching;
     if (matches.length > 1) return null;
     if (!matches.length) {

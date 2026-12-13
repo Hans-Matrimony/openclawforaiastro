@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {indiaPlace} from '../extensions/reviewed-reading/direct/assets/dev-v2/india-place-lookup.mjs';
+import {geocode} from '../extensions/reviewed-reading/direct/assets/dev-v2/engine.mjs';
 import {sourceReading} from '../extensions/reviewed-reading/direct/source-engine.mjs';
 import {confirmedSavedPlace} from '../extensions/reviewed-reading/direct/self-place-source.mjs';
+
+void test('Berhampur needs a qualifier when both Odisha namesakes match', () => {
+  for (const ambiguous of ['Berhampur', 'Berhampur Odisha', 'Odisha, Berhampur', 'Orissa Berhampur']) {
+    assert.ok(!indiaPlace(ambiguous), ambiguous);
+    assert.equal(geocode(ambiguous), null, ambiguous);
+  }
+  assert.equal(geocode('Berhampur, Balasore, Odisha').latitude, 21.55109);
+  assert.equal(geocode('Berhampur, Ganjam, Odisha').latitude, 19.31151);
+  assert.equal(geocode('Brahmapur, Odisha').latitude, 19.31151);
+});
 
 void test('Tharla keeps its village point when Kullu district or Nirmand tehsil is supplied', async () => {
   const locality = {name: 'Tharla', latitude: 31.5569, longitude: 77.56028, tzOffset: '+05:30'};
