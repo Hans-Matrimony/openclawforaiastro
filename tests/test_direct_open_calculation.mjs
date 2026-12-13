@@ -12,6 +12,8 @@ void test("customer wording omits internal calculation and profile plumbing", ()
   const reply = "Samajh gayi. Kundali tool abhi bhi purani location-correction confirmation maang raha hai.";
   assert.equal(publicCalculationReply(reply, "hinglish"), "Samajh gayi.");
   assert.doesNotMatch(publicCalculationReply("Profile mein yeh jagah abhi confirm nahi hui hai.", "hinglish"), /profile|confirm/i);
+  const failedLookup = "Ajmer janam-sthaan hai. Calculation numeric entry ko sahi date-source ke roop mein accept nahi kar rahi.";
+  assert.equal(publicCalculationReply(failedLookup, "hinglish"), "Ajmer janam-sthaan hai.");
   const reading = "Aapki kundli mein Budh ka asar dikh raha hai.";
   assert.equal(publicCalculationReply(reading, "hinglish"), reading);
 });

@@ -12,7 +12,7 @@ const chartNames = new Set([
 ]);
 const bare = (name) => name.replace(/^mcp__VedAstro__/u, "");
 
-const internalCalculationWording = /\b(?:kundali|kundli|astrology|chart|calculation)\s+tool\b|\b(?:retry_arguments|confirmation_required|birth_fields|location[-_ ]correction confirmation)\b|\bprofile (?:mein|me)\b[^.!?\n।]{0,90}\bconfirm(?:ation)?\s+(?:nahi|nahin|pending)\b|(?:कुंडली|कुण्डली|गणना)\s*(?:टूल|सॉफ़्टवेयर)/iu;
+const internalCalculationWording = /\b(?:kundali|kundli|astrology|chart|calculation)\s+tool\b|\b(?:retry_arguments|confirmation_required|birth_fields|location[-_ ]correction confirmation|date[-_]source)\b|\bprofile (?:mein|me)\b[^.!?\n।]{0,90}\bconfirm(?:ation)?\s+(?:nahi|nahin|pending)\b|(?:कुंडली|कुण्डली|गणना)\s*(?:टूल|सॉफ़्टवेयर)/iu;
 
 export function publicCalculationReply(reply, language) {
   if (!internalCalculationWording.test(reply)) return reply;
