@@ -421,6 +421,30 @@ void test("a yes to a practical follow-up after an unanswered reading stays prac
   }
 });
 
+void test("a WhatsApp callback request addresses calling and offers a voice note", async () => {
+  const answer = "I can't place a call from here. You can send me a voice note or message instead.";
+  const history = [{role: "assistant", text: "Hi! How are you?"}];
+  const result = await openCalculationFlow({...value, query: "Call me", history, reply_surface: "whatsapp"}, {
+    reviewEnabled: false,
+    execute: () => assert.fail("A call request does not need astrology"),
+    generate: async body => {
+      assert.ok(!body.tools?.length);
+      assert.match(body.messages.at(-1).content, /voice note/);
+      return reply(answer);
+    },
+  });
+  assert.equal(result.reply, answer);
+  assert.deepEqual(result.tools, []);
+
+  await openCalculationFlow({...value, query: "Call me Nila", history, reply_surface: "whatsapp"}, {
+    reviewEnabled: false,
+    generate: async body => {
+      assert.doesNotMatch(body.messages.at(-1).content, /voice note/);
+      return reply("Sure, Nila.");
+    },
+  });
+});
+
 void test("model can inspect chart then request an additional calculation before answering", async () => {
   let turn = 0;
   const executed = [];

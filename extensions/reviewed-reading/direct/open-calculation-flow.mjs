@@ -451,7 +451,9 @@ export async function openCalculationFlow(
   const genericAdEntry = isGenericAdEntry(value);
   const businessDiagnosis = isBusinessDiagnosis(value.query);
   const practicalOfferAccepted = acceptsPracticalOffer(value);
-  const practicalTurn = businessDiagnosis || practicalOfferAccepted;
+  const callbackRequest = value.reply_surface === "whatsapp" &&
+    /^(?:(?:(?:can|could|would) you |please )?(?:call|phone|ring) me(?: back| now)?(?: please)?|(?:mujhe|mujhko) (?:call|phone) (?:karo|kijiye|kar do)|मुझे (?:कॉल|फोन|फ़ोन) (?:करो|कीजिए|कर दीजिए))[.!?।]*$/iu.test(String(value.query ?? "").normalize("NFKC").trim().replace(/\s+/gu, " "));
+  const nonReadingTurn = businessDiagnosis || practicalOfferAccepted || callbackRequest;
   const alreadyClarifiedPlace = repeatedBirthplaceClarification(value) && !canClarifyPostOffice(value);
   if (genericAdEntry) {
     messages.push({
@@ -477,6 +479,12 @@ export async function openCalculationFlow(
     messages.push({
       role: "user",
       content: "The latest reply accepts the practical step the assistant offered. Give one concrete first step for that goal in the user's language. Use the accepted offer and relevant history. Do not reopen an earlier chart or payment conversation, make a prediction, or request birth details.",
+    });
+  }
+  if (callbackRequest) {
+    messages.push({
+      role: "user",
+      content: "The user is asking for a phone call. Answer that request first, in their language. Briefly say you cannot place an outbound call from this WhatsApp chat, and offer to help here by text or voice note. Do not promise a callback, ask for their number, or restart an introduction or reading.",
     });
   }
   let modelCalls = 0,
@@ -506,8 +514,8 @@ export async function openCalculationFlow(
       repeatedBirthplaceFailure || (evidence.length > 0 && modelCalls >= 3);
     const response = await call({
       messages,
-      tools: practicalTurn ? undefined : openCalculationTools,
-      tool_choice: practicalTurn
+      tools: nonReadingTurn ? undefined : openCalculationTools,
+      tool_choice: nonReadingTurn
         ? undefined
         : closingAcknowledgement || genericAdEntry
           ? "none"
@@ -522,8 +530,8 @@ export async function openCalculationFlow(
       throw Error("Incomplete open calculation response");
     }
     const message = response.message;
-    if (message?.tool_calls?.length && practicalTurn) {
-      throw Error("Calculation requested for a practical turn");
+    if (message?.tool_calls?.length && nonReadingTurn) {
+      throw Error("Calculation requested for a non-reading turn");
     }
     if (message?.tool_calls?.length) {
       messages.push({
