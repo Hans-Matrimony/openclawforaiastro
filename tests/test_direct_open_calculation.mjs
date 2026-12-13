@@ -5,6 +5,7 @@ import {
   contradictedScriptComplaint,
   removeRedundantTimingDisclaimer,
   publicCalculationReply,
+  publicAccessReply,
 } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
 import { selfIntroduction } from "../extensions/reviewed-reading/direct/persona.mjs";
 
@@ -16,6 +17,27 @@ void test("customer wording omits internal calculation and profile plumbing", ()
   assert.equal(publicCalculationReply(failedLookup, "hinglish"), "Ajmer janam-sthaan hai.");
   const reading = "Aapki kundli mein Budh ka asar dikh raha hai.";
   assert.equal(publicCalculationReply(reading, "hinglish"), reading);
+});
+
+void test("mixed access and reading requests keep useful intake but never promise free access", async () => {
+  const query = "पैसे नहीं देंगे और हिंदी में कुंडली बनाओ";
+  const form = "जन्म तिथि:\nजन्म समय:\nजन्म स्थान:";
+  const unsupported = "कुंडली बनाने के लिए पैसे देने की ज़रूरत नहीं है।";
+  const result = await openCalculationFlow({ query, language: "hindi" }, {
+    reviewEnabled: false,
+    generate: async (body) => {
+      assert.match(body.messages[0].content, /Do not promise that chat, chart creation/);
+      return {finish_reason: "stop", message: {content: `${unsupported}\n\n${form}`}};
+    },
+  });
+  assert.equal(result.reply, `शुरुआत में मुफ़्त इस्तेमाल की सीमा है।\n\n${form}`);
+  const bounded = "Within your free allowance, you do not need to pay.";
+  assert.equal(publicAccessReply(bounded, "english", "Is the reading free?"), bounded);
+  const paid = "With your active plan, you do not need to pay again.";
+  assert.equal(publicAccessReply(paid, "english", "Do I need to pay to chat?"), paid);
+  const practical = "You do not need to pay for the public library's course.";
+  assert.equal(publicAccessReply(practical, "english", "Is the library course free?"), practical);
+  assert.equal(publicAccessReply(unsupported, "hindi", "एक कहानी लिखो"), unsupported);
 });
 
 void test("standalone introductions reuse app persona facts without a generated identity aside", async () => {
