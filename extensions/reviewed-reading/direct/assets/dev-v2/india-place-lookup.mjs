@@ -140,6 +140,13 @@ function qualifiersMatch(text, row) {
   return true;
 }
 
+const settlementQualifierCorrections = new Map([
+  [10837664, ['Piro', 'Piru', '802207', 'PS Piro']],
+  // Mumbai Suburban District lists Bhandup in Kurla taluka, within Mumbai.
+  // https://mumbaisuburban.gov.in/en/kurla-3/
+  [1276174, ['Mumbai', 'Mumbai Suburban', 'Kurla']],
+]);
+
 // Exact name/alias lookup only. Never choose a nearby city or the largest
 // population when the supplied state/district still leaves multiple places.
 export function indiaPlace(value) {
@@ -222,7 +229,10 @@ function indiaPlaceOrdered(value) {
     // https://censusindia.gov.in/nada/index.php/catalog/260/download/690/DH_2011_1029_PART_A_DCHB_BHOJPUR.pdf
     // https://www.mapsofindia.com/pincode/india/bihar/bhojpur/baisa-dih.html
     const rows = (alias === 'baisa dih' ? [...settlementRows(alias), ...settlementRows('baisadih').filter(row => row[0] === 10837664)] : settlementRows(alias))
-      .map(row => row[0] === 10837664 ? [...row.slice(0, 7), [...(row[7] ?? []), 'Piro', 'Piru', '802207', 'PS Piro'], ...row.slice(8)] : row);
+      .map(row => {
+        const qualifiers = settlementQualifierCorrections.get(row[0]);
+        return qualifiers ? [...row.slice(0, 7), [...(row[7] ?? []), ...qualifiers], ...row.slice(8)] : row;
+      });
     if (rows.length) knownName = true;
     const matches = rows.filter(row => qualifiersMatch(cityQualifier(words.slice(end).join(" ")), row));
     if (matches.length > 1) return null;

@@ -4,6 +4,23 @@ import {indiaPlace} from '../extensions/reviewed-reading/direct/assets/dev-v2/in
 import {sourceReading} from '../extensions/reviewed-reading/direct/source-engine.mjs';
 import {confirmedSavedPlace} from '../extensions/reviewed-reading/direct/self-place-source.mjs';
 
+void test('Bhandup accepts its Mumbai and Kurla qualifiers at the existing locality point', async () => {
+  const locality = indiaPlace('Bhandup');
+  assert.equal(locality.name, 'Bhāndup');
+  for (const place of ['Bhandup Mumbai', 'Bhandup, Kurla, Mumbai Suburban, Maharashtra']) {
+    assert.deepEqual(indiaPlace(place), locality, place);
+  }
+  for (const place of ['Bhandup, Mumbai, Bihar', 'Bhandup, Mumbai, Andheri']) {
+    assert.equal(indiaPlace(place), null, place);
+  }
+  const result = await sourceReading('get_horoscope_predictions', {
+    birth_date: '1990-01-15', birth_time: '09:35', location_name: 'Bhandup Mumbai',
+  }, null, {rawSource: true});
+  const location = JSON.parse(result.content[0].text).birth_chart.location_used;
+  assert.equal(location.latitude, locality.latitude);
+  assert.equal(location.longitude, locality.longitude);
+});
+
 void test('spaced Muzaffar Nagar uses the existing city point and checks qualifiers',()=>{
   const city=indiaPlace('Muzaffarnagar, Uttar Pradesh');
   assert.equal(city.name,'Muzaffarnagar');
