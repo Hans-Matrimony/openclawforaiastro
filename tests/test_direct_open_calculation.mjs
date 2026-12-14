@@ -238,6 +238,73 @@ void test("car timing recovery stays out of sales, loans, and unresolved self de
   }
 });
 
+void test("WhatsApp self marriage timing recovers a skipped calculator without asking for saved birth details", async () => {
+  const birth = { date: "1992-05-12", time: "09:20 AM", location_name: "Lucknow, India" };
+  const selected = { topic: "marriage", from: "2027-03", to: "2027-06" };
+  for (const query of ["Meri shaadi kab hogi?", "Meti shadi kb hogi", "When will I get married?", "मेरी शादी कब होगी?"]) {
+    const calls = [];
+    const result = await openCalculationFlow({ ...value, query, birth, reply_surface: "whatsapp" }, {
+      reviewEnabled: false,
+      execute: async (name, args) => {
+        calls.push(name);
+        assert.deepEqual(args, { topic: "marriage", event: "marriage", subject: "self" });
+        return { subject: "self", calculation_scope: "marriage", requested_event: "marriage", event_timing: { selected } };
+      },
+      generate: async () => reply("Abhi calculation nahi ho pa rahi."),
+    });
+    assert.deepEqual(calls, ["calculate_event_timing"]);
+    assert.match(result.reply, /(?:March|मार्च) 2027.+(?:June|जून) 2027/u);
+    assert.doesNotMatch(result.reply, /nahi ho pa rahi|birth details/u);
+  }
+});
+
+void test("marriage timing recovery preserves genuine missing details, other subjects and no-window outcomes", async () => {
+  const birth = { date: "1992-05-12", time: "09:20 AM", location_name: "Lucknow, India" };
+  const query = "Meri shaadi kab hogi?";
+  const result = await openCalculationFlow({ ...value, query, birth, reply_surface: "whatsapp" }, {
+    reviewEnabled: false,
+    execute: async () => ({ subject: "self", calculation_scope: "marriage", requested_event: "marriage", event_timing: { status: "no_qualifying_window" } }),
+    generate: async () => reply("Abhi shaadi ke samay ka saaf sanket nahi dikh raha."),
+  });
+  assert.deepEqual(result.tools, ["calculate_event_timing"]);
+  assert.doesNotMatch(result.reply, /20\d{2}/u);
+  for (const overrides of [
+    { query: "Meri behen ki shaadi kab hogi?" }, { query: "Meri shaadi usse kab hogi?" },
+    { birth: null }, { profile_owner_conflict: true }, { profile_update_status: "needs_confirmation" },
+  ]) {
+    const guarded = await openCalculationFlow({ ...value, query, birth, reply_surface: "whatsapp", ...overrides }, {
+      reviewEnabled: false,
+      execute: () => assert.fail("The normal subject or intake checks must remain in control"),
+      generate: async () => reply("Let's look at what you need first."),
+    });
+    assert.deepEqual(guarded.tools, []);
+  }
+});
+
+void test("an existing self marriage calculation is reused and its grounded wording is preserved", async () => {
+  let calls = 0;
+  const draft = "Shaadi ke liye March 2027 se June 2027 ka samay anukool dikh raha hai.\n\nIs dauraan Guru ka gochar saptam bhav ko sahara deta hai.";
+  const result = await openCalculationFlow({
+    ...value, query: "Meri shaadi kab hogi?", reply_surface: "whatsapp",
+    birth: { date: "1992-05-12", time: "09:20 AM", location_name: "Lucknow, India" },
+  }, {
+    reviewEnabled: false,
+    execute: async () => {
+      calls++;
+      return { subject: "self", calculation_scope: "marriage", requested_event: "wedding", event_timing: {
+        selected: { topic: "marriage", from: "2027-03", to: "2027-06" },
+      } };
+    },
+    generate: async ({ messages }) => messages.at(-1).role === "tool" ? reply(draft) : {
+      finish_reason: "tool_calls", message: { tool_calls: [{ id: "marriage", type: "function",
+        function: { name: "calculate_event_timing", arguments: JSON.stringify({ topic: "marriage", event: "wedding" }) },
+      }] },
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.reply, draft);
+});
+
 for (const [user_gender, name, gender, first_person] of [
   ["female", "Aarav", "male", "main kar sakta hoon"],
   ["male", "Meera", "female", "main kar sakti hoon"],

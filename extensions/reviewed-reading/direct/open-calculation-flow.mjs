@@ -22,6 +22,15 @@ function vehiclePurchaseTimingRequest(query) {
   return new RegExp(`^(?:(?:main|mai|mein) ${vehicle} kab(?: tak)? ${buying}|(?:when|how soon) (?:will|can) i (?:buy|get) ${vehicle})[.!?।]*$`, "iu").test(text);
 }
 
+function selfEventTimingRequest(query) {
+  if (vehiclePurchaseTimingRequest(query)) return { topic: "vehicle", event: "purchase", subject: "self" };
+  const text = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
+  if (/^(?:(?:meri|meti) (?:shaa?di|vivah) (?:kab|kb)(?: tak)? hogi|when (?:will|might) i (?:get married|marry)|मेरी (?:शादी|विवाह) कब(?: तक)? (?:होगी|होगा))[.!?।]*$/iu.test(text)) {
+    return { topic: "marriage", event: "marriage", subject: "self" };
+  }
+  return null;
+}
+
 const internalCalculationWording = /\b(?:kundali|kundli|astrology|chart|calculation)\s+tool\b|\b(?:retry_arguments|confirmation_required|birth_fields|location[-_ ]correction confirmation|date[-_]source)\b|\bprofile (?:mein|me)\b[^.!?\n।]{0,90}\bconfirm(?:ation)?\s+(?:nahi|nahin|pending)\b|(?:कुंडली|कुण्डली|गणना)\s*(?:टूल|सॉफ़्टवेयर)/iu;
 
 export function publicCalculationReply(reply, language) {
@@ -464,9 +473,11 @@ export async function openCalculationFlow(
   const callbackRequest = value.reply_surface === "whatsapp" &&
     /^(?:(?:(?:can|could|would) you |please )?(?:call|phone|ring) me(?: back| now)?(?: please)?|(?:mujhe|mujhko) (?:call|phone) (?:karo|kijiye|kar do)|मुझे (?:कॉल|फोन|फ़ोन) (?:करो|कीजिए|कर दीजिए))[.!?।]*$/iu.test(String(value.query ?? "").normalize("NFKC").trim().replace(/\s+/gu, " "));
   const nonReadingTurn = businessDiagnosis || practicalOfferAccepted || callbackRequest;
-  const knownSelfVehicleTiming = value.reply_surface === "whatsapp" && !nonReadingTurn &&
+  const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn &&
     !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
-    birthKey(value.birth) && vehiclePurchaseTimingRequest(value.query);
+    birthKey(value.birth) && selfEventTimingRequest(value.query);
+  const matchesSelfTiming = (args) => knownSelfTiming && args.subject === "self" && args.topic === knownSelfTiming.topic &&
+    (args.topic === "marriage" || args.event === knownSelfTiming.event);
   const alreadyClarifiedPlace = repeatedBirthplaceClarification(value) && !canClarifyPostOffice(value);
   if (genericAdEntry) {
     messages.push({
@@ -505,7 +516,7 @@ export async function openCalculationFlow(
     repairs = 0,
     argumentRepairs = 0,
     repeatedBirthplaceFailure = false,
-    selfVehicleTimingAttempted = false,
+    selfTimingAttempted = false,
     requireCalculation = false;
   const call = async (body) => {
     signal?.throwIfAborted();
@@ -546,13 +557,13 @@ export async function openCalculationFlow(
     let message = response.message;
     // A fluent draft can omit the calculator entirely. Use the same validated
     // tool path for an unambiguous self request before any reply is returned.
-    if (knownSelfVehicleTiming && !message?.tool_calls?.length && !selfVehicleTimingAttempted) {
+    const alreadyReadMarriageChart = knownSelfTiming?.topic === "marriage" && evidence.some(({ name, result }) =>
+      bare(name) === "get_horoscope_predictions" && result?.chart_factors);
+    if (knownSelfTiming && !message?.tool_calls?.length && !selfTimingAttempted && !alreadyReadMarriageChart) {
       message = { tool_calls: [{
-        id: "vehicle-purchase-timing",
+        id: "self-event-timing",
         type: "function",
-        function: { name: "calculate_event_timing", arguments: JSON.stringify({
-          topic: "vehicle", event: "purchase", subject: "self",
-        }) },
+        function: { name: "calculate_event_timing", arguments: JSON.stringify(knownSelfTiming) },
       }] };
     }
     if (message?.tool_calls?.length && nonReadingTurn) {
@@ -577,8 +588,7 @@ export async function openCalculationFlow(
           if (!args || typeof args !== "object" || Array.isArray(args)) {
             throw Error("Invalid tool arguments");
           }
-          if (tool.function.name === "calculate_event_timing" && args.topic === "vehicle" &&
-              args.event === "purchase" && args.subject === "self") selfVehicleTimingAttempted = true;
+          if (tool.function.name === "calculate_event_timing" && matchesSelfTiming(args)) selfTimingAttempted = true;
           key = JSON.stringify([tool.function.name, args]);
           if (cache.has(key)) {
             result = cache.get(key);
@@ -588,6 +598,10 @@ export async function openCalculationFlow(
           } else {
             result = await execute(tool.function.name, args);
             cache.set(key, result);
+          }
+          if (tool.function.name === "calculate_event_timing" &&
+              matchesSelfTiming({ subject: result?.subject, topic: result?.calculation_scope, event: result?.requested_event })) {
+            selfTimingAttempted = true;
           }
         } catch (error) {
           signal?.throwIfAborted();
@@ -629,18 +643,25 @@ export async function openCalculationFlow(
     if (!reply) {
       throw Error("Empty open calculation answer");
     }
-    if (knownSelfVehicleTiming) {
+    if (knownSelfTiming) {
       const timing = evidence.findLast(({ name, result }) => name === "calculate_event_timing" &&
-        result?.subject === "self" && result?.calculation_scope === "vehicle" &&
-        result?.requested_event === "purchase")?.result.event_timing;
-      if (timing?.selected?.topic === "vehicle" && eventWindowReplyIssue(reply, timing)) {
-        const month = (value) => new Intl.DateTimeFormat("en-IN", {
+        matchesSelfTiming({ subject: result?.subject, topic: result?.calculation_scope, event: result?.requested_event }))?.result.event_timing;
+      if (timing?.selected?.topic === knownSelfTiming.topic && eventWindowReplyIssue(reply, timing)) {
+        const query = value.query.trim();
+        const hindi = knownSelfTiming.topic === "marriage" && /^मेरी/u.test(query);
+        const month = (value) => new Intl.DateTimeFormat(hindi ? "hi-IN" : "en-IN", {
           month: "long", year: "numeric", timeZone: "UTC",
         }).format(new Date(`${value}-01T00:00:00Z`));
         const from = month(timing.selected.from), to = month(timing.selected.to);
-        reply = /^(?:main|mai|mein)\b/iu.test(value.query.trim())
-          ? `Aapke liye gaadi lene ke anukool sanket ${from} se ${to} ke beech dikhte hain.`
-          : `Your chart suggests a favorable window for buying a vehicle from ${from} to ${to}.`;
+        if (knownSelfTiming.topic === "marriage") {
+          reply = hindi ? `आपकी कुंडली में शादी के लिए ${from} से ${to} के बीच अनुकूल संकेत दिखते हैं।`
+            : /^(?:meri|meti)\b/iu.test(query) ? `Aapki kundli mein shaadi ke liye ${from} se ${to} ke beech anukool sanket dikhte hain.`
+            : `Your chart suggests a favorable period for marriage from ${from} to ${to}.`;
+        } else {
+          reply = /^(?:main|mai|mein)\b/iu.test(query)
+            ? `Aapke liye gaadi lene ke anukool sanket ${from} se ${to} ke beech dikhte hain.`
+            : `Your chart suggests a favorable window for buying a vehicle from ${from} to ${to}.`;
+        }
       }
     }
     const unattemptedFailure =
