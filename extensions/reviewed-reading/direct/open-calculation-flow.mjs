@@ -1,5 +1,7 @@
 import { isGenericAdEntry } from "./ad-entry.mjs";
+import { birthKey } from "./birth-evidence.mjs";
 import { conversationRepairInstruction } from "./companion-style.mjs";
+import { eventWindowReplyIssue } from "./event-window-evidence.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { acceptsPracticalOffer, isBusinessDiagnosis } from "./practical-followup.mjs";
 import { automaticLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
@@ -12,6 +14,13 @@ const chartNames = new Set([
   "get_horary_prediction",
 ]);
 const bare = (name) => name.replace(/^mcp__VedAstro__/u, "");
+
+function vehiclePurchaseTimingRequest(query) {
+  const text = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
+  const vehicle = "(?:a |my |apni |nayi |nai |new )*(?:car|gaadi|gadi|bike|vehicle)";
+  const buying = "(?:le|khareed|kharid) (?:paunga|paaunga|paungi|paaungi|sakta hoon|sakti hoon)";
+  return new RegExp(`^(?:(?:main|mai|mein) ${vehicle} kab(?: tak)? ${buying}|(?:when|how soon) (?:will|can) i (?:buy|get) ${vehicle})[.!?।]*$`, "iu").test(text);
+}
 
 const internalCalculationWording = /\b(?:kundali|kundli|astrology|chart|calculation)\s+tool\b|\b(?:retry_arguments|confirmation_required|birth_fields|location[-_ ]correction confirmation|date[-_]source)\b|\bprofile (?:mein|me)\b[^.!?\n।]{0,90}\bconfirm(?:ation)?\s+(?:nahi|nahin|pending)\b|(?:कुंडली|कुण्डली|गणना)\s*(?:टूल|सॉफ़्टवेयर)/iu;
 
@@ -455,6 +464,9 @@ export async function openCalculationFlow(
   const callbackRequest = value.reply_surface === "whatsapp" &&
     /^(?:(?:(?:can|could|would) you |please )?(?:call|phone|ring) me(?: back| now)?(?: please)?|(?:mujhe|mujhko) (?:call|phone) (?:karo|kijiye|kar do)|मुझे (?:कॉल|फोन|फ़ोन) (?:करो|कीजिए|कर दीजिए))[.!?।]*$/iu.test(String(value.query ?? "").normalize("NFKC").trim().replace(/\s+/gu, " "));
   const nonReadingTurn = businessDiagnosis || practicalOfferAccepted || callbackRequest;
+  const knownSelfVehicleTiming = value.reply_surface === "whatsapp" && !nonReadingTurn &&
+    !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
+    birthKey(value.birth) && vehiclePurchaseTimingRequest(value.query);
   const alreadyClarifiedPlace = repeatedBirthplaceClarification(value) && !canClarifyPostOffice(value);
   if (genericAdEntry) {
     messages.push({
@@ -493,6 +505,7 @@ export async function openCalculationFlow(
     repairs = 0,
     argumentRepairs = 0,
     repeatedBirthplaceFailure = false,
+    selfVehicleTimingAttempted = false,
     requireCalculation = false;
   const call = async (body) => {
     signal?.throwIfAborted();
@@ -530,7 +543,18 @@ export async function openCalculationFlow(
     if (response.finish_reason !== "stop" && response.finish_reason !== "tool_calls") {
       throw Error("Incomplete open calculation response");
     }
-    const message = response.message;
+    let message = response.message;
+    // A fluent draft can omit the calculator entirely. Use the same validated
+    // tool path for an unambiguous self request before any reply is returned.
+    if (knownSelfVehicleTiming && !message?.tool_calls?.length && !selfVehicleTimingAttempted) {
+      message = { tool_calls: [{
+        id: "vehicle-purchase-timing",
+        type: "function",
+        function: { name: "calculate_event_timing", arguments: JSON.stringify({
+          topic: "vehicle", event: "purchase", subject: "self",
+        }) },
+      }] };
+    }
     if (message?.tool_calls?.length && nonReadingTurn) {
       throw Error("Calculation requested for a non-reading turn");
     }
@@ -553,6 +577,8 @@ export async function openCalculationFlow(
           if (!args || typeof args !== "object" || Array.isArray(args)) {
             throw Error("Invalid tool arguments");
           }
+          if (tool.function.name === "calculate_event_timing" && args.topic === "vehicle" &&
+              args.event === "purchase" && args.subject === "self") selfVehicleTimingAttempted = true;
           key = JSON.stringify([tool.function.name, args]);
           if (cache.has(key)) {
             result = cache.get(key);
@@ -596,12 +622,26 @@ export async function openCalculationFlow(
       }
       continue;
     }
-    const reply = removeRedundantPersonalitySuffix(
+    let reply = removeRedundantPersonalitySuffix(
       removeRedundantTimingDisclaimer(message?.content?.trim()),
       value.query,
     );
     if (!reply) {
       throw Error("Empty open calculation answer");
+    }
+    if (knownSelfVehicleTiming) {
+      const timing = evidence.findLast(({ name, result }) => name === "calculate_event_timing" &&
+        result?.subject === "self" && result?.calculation_scope === "vehicle" &&
+        result?.requested_event === "purchase")?.result.event_timing;
+      if (timing?.selected?.topic === "vehicle" && eventWindowReplyIssue(reply, timing)) {
+        const month = (value) => new Intl.DateTimeFormat("en-IN", {
+          month: "long", year: "numeric", timeZone: "UTC",
+        }).format(new Date(`${value}-01T00:00:00Z`));
+        const from = month(timing.selected.from), to = month(timing.selected.to);
+        reply = /^(?:main|mai|mein)\b/iu.test(value.query.trim())
+          ? `Aapke liye gaadi lene ke anukool sanket ${from} se ${to} ke beech dikhte hain.`
+          : `Your chart suggests a favorable window for buying a vehicle from ${from} to ${to}.`;
+      }
     }
     const unattemptedFailure =
       evidence.length === 0 &&

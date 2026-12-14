@@ -197,6 +197,47 @@ const tool = (id, name, args) => ({
   function: { name, arguments: JSON.stringify(args) },
 });
 
+void test("WhatsApp car-purchase timing recovers a skipped calculation and preserves its month bounds", async () => {
+  const query = "main new car kab tak le paunga";
+  const birth = { date: "1990-08-15", time: "09:20 AM", location_name: "Delhi, India" };
+  const selected = { topic: "vehicle", from: "2027-03", to: "2027-06" };
+  for (const window of [selected, null]) {
+    const calls = [];
+    const result = await openCalculationFlow({ ...value, query, birth, reply_surface: "whatsapp" }, {
+      reviewEnabled: false,
+      execute: async (name, args) => {
+        calls.push(name);
+        assert.deepEqual(args, { topic: "vehicle", event: "purchase", subject: "self" });
+        return { subject: "self", calculation_scope: "vehicle", requested_event: "purchase", event_timing: { selected: window } };
+      },
+      generate: async ({ messages }) => reply(messages.at(-1).role === "tool" && !window
+        ? "Filhaal gaadi lene ke liye koi saaf samay nahi dikh raha."
+        : "Yeh kundli se nahi bataya ja sakta."),
+    });
+    assert.deepEqual(calls, ["calculate_event_timing"]);
+    if (window) assert.match(result.reply, /March 2027 se June 2027/u);
+    else assert.doesNotMatch(result.reply, /20\d{2}/u);
+  }
+});
+
+void test("car timing recovery stays out of sales, loans, and unresolved self details", async () => {
+  const birth = { date: "1990-08-15", time: "09:20 AM", location_name: "Delhi, India" };
+  for (const input of [
+    { query: "When can I sell my car?" },
+    { query: "When can I get a car loan?" },
+    { query: "When can my brother buy a car?" },
+    { query: "main new car kab tak le paunga", profile_update_status: "needs_confirmation" },
+    { query: "main new car kab tak le paunga", birth: null },
+  ]) {
+    const result = await openCalculationFlow({ ...value, birth, reply_surface: "whatsapp", ...input }, {
+      reviewEnabled: false,
+      execute: () => assert.fail("This turn must stay with the normal reply flow"),
+      generate: async () => reply("Let's look at what you need first."),
+    });
+    assert.deepEqual(result.tools, []);
+  }
+});
+
 for (const [user_gender, name, gender, first_person] of [
   ["female", "Aarav", "male", "main kar sakta hoon"],
   ["male", "Meera", "female", "main kar sakti hoon"],
