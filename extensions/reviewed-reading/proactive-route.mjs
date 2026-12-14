@@ -70,6 +70,13 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   }
   const birthplaceLabel = /\b(?:birth\s*place|place of birth|janam[- ]sthaan?)\b|जन्म[\s-]*स्थान/iu;
   const recent = value.history.slice(-10);
+  const birthplaceMention = /\b(?:birth\s*place|place of birth|jan[ae]?m[- ]sthaan?|jagah|locality|post office|pin\s*code|postcode|gaon)\b|जन्म[\s-]*स्थान|जगह|डाकघर|पिन\s*कोड/iu;
+  const latestPlaceTurn = recent.findLast(turn => birthplaceMention.test(turn.text));
+  const savedBirthplaceAcknowledged = latestPlaceTurn?.role === "assistant" &&
+    latestPlaceTurn.text.split(/(?<=[.!?\n])\s+/u).some(sentence =>
+      birthplaceMention.test(sentence) &&
+      /\b(?:mere paas (?:hai|hain)|already (?:have|saved|provided)|pehle (?:hi )?(?:de|bata) chuke)\b|मेरे पास (?:है|हैं)|पहले ही (?:दे|बता) चुके/iu.test(sentence) &&
+      !/\?|\b(?:nahi|nahin|galat|wrong|incorrect|missing|unresolved|conflict|need|needs|required|chahiye|unable|couldn.t|cannot)\b|नहीं|गलत|चाहिए/iu.test(sentence));
   const hasResolvableBirthplace = () => recent.some((turn, index) => {
     const prior = recent[index - 1];
     if (turn.role !== "user" || (!birthplaceLabel.test(turn.text) &&
@@ -121,7 +128,7 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   if (!skipReason && value.purpose === "customer_service") {
     if (/https?:\/\/|www\.|\b(?:buy now|subscribe now|promo code|coupon code|special offer|limited[ -]time discount)\b/iu.test(reply)) {
       skipReason = "service_reply_link_or_promotion";
-    } else if (preciseBirthplaceRequest.test(reply) && (openBirthForm || hasResolvableBirthplace())) {
+    } else if (preciseBirthplaceRequest.test(reply) && (openBirthForm || savedBirthplaceAcknowledged || hasResolvableBirthplace())) {
       skipReason = "service_reply_repeated_question";
     } else if (appSetup(reply) && !askedForAppSetup) {
       skipReason = "service_reply_unrequested_app_setup";

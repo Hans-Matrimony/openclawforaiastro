@@ -31,6 +31,23 @@ const fixture = { gender: "female", language: "hinglish", history: [{ role: "use
 const env = { OPENROUTER_API_KEY: "fictional", VEDASTRO_DIRECT_MODEL: "fictional-model" };
 const response = (content, finish_reason = "stop", tool_calls = undefined) => new Response(JSON.stringify({ choices: [{ finish_reason, message: { content, tool_calls } }], usage: { cost: 0.0001 } }));
 
+void test("a saved birthplace acknowledged during intake does not trigger a postal follow-up", async () => {
+  const history = [
+    { role: "user", text: "Meri shaadi kab hogi?" },
+    { role: "assistant", text: "Janm-tareekh chahiye. Baaki janm-samay aur jagah mere paas hain." },
+    { role: "user", text: "Maine pehle di thi" },
+    { role: "assistant", text: "Kya 5 June 1997 sahi hai?" },
+    { role: "user", text: "Haan" },
+    { role: "assistant", text: "Abhi shaadi ka samay calculate nahi ho pa raha." },
+  ];
+  const context = { ...fixture, history, purpose: "customer_service" };
+  const fetchImpl = async () => response("Janm sthan ke liye koi specific area ya post office bata sakte hain?");
+  assert.equal((await generateProactive(context, { env, fetchImpl })).skip_reason, "service_reply_repeated_question");
+
+  const corrected = [...history, { role: "user", text: "Mera janm sthan galat hai, gaon ka naam Rampur hai." }];
+  assert.match((await generateProactive({ ...context, history: corrected }, { env, fetchImpl })).reply, /post office/);
+});
+
 void test("proactive generation is one bounded text-only request, no session or tools", async () => {
   let calls = 0;
   const result = await generateProactive(fixture, { env, fetchImpl: async (url, opts) => {
