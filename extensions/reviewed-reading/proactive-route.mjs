@@ -113,11 +113,15 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   const appSetup = (text) => /\b(?:app|astro\s*friend)\b/iu.test(text) && /\b(?:install(?:ation|ed|ing)?|download(?:ed|ing)?|set ?up)\b/iu.test(text);
   const askedForAppSetup = appSetup(latestUser) && /\b(?:how|kaise|kais[ea]|help|problem|error|issue|unable|cannot|failed|nahi|nahin)\b/iu.test(latestUser);
   const lastTurn = value.history.at(-1);
+  const openBirthForm = lastTurn?.role === "assistant" &&
+    /(?:^|\n)\s*(?:janam tithi|date of birth|dob|जन्म तिथि)\s*:\s*(?:\n|$)/iu.test(lastTurn.text) &&
+    /(?:^|\n)\s*(?:janam sthaan?|place of birth|birthplace|जन्म स्थान)\s*:\s*(?:\n|$)/iu.test(lastTurn.text);
+  const preciseBirthplaceRequest = /\b(?:post office|postal code|post\s*code|pin\s*code|daak ghar|dak ghar|exact (?:naam|name|location|place|address))\b|डाकघर|डाक घर|पिन\s*कोड/iu;
   let skipReason = reply.toUpperCase() === "SKIP" ? "model_no_service_continuation" : null;
   if (!skipReason && value.purpose === "customer_service") {
     if (/https?:\/\/|www\.|\b(?:buy now|subscribe now|promo code|coupon code|special offer|limited[ -]time discount)\b/iu.test(reply)) {
       skipReason = "service_reply_link_or_promotion";
-    } else if (/\b(?:post office|postal code|post\s*code|pin\s*code|daak ghar|dak ghar)\b|डाकघर|पिन\s*कोड/iu.test(reply) && hasResolvableBirthplace()) {
+    } else if (preciseBirthplaceRequest.test(reply) && (openBirthForm || hasResolvableBirthplace())) {
       skipReason = "service_reply_repeated_question";
     } else if (appSetup(reply) && !askedForAppSetup) {
       skipReason = "service_reply_unrequested_app_setup";
