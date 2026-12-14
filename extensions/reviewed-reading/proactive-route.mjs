@@ -1,4 +1,5 @@
 import { createReadingHandler } from "./direct-http.mjs";
+import { indiaPlace, indiaVillagePlace } from "./direct/assets/dev-v2/india-place-lookup.mjs";
 
 const questionFillers = new Set(["a", "an", "the", "you", "your", "and", "or", "aap", "apne", "mein", "ka", "ke", "ki", "ko", "kya", "hai", "hain", "ya", "kuch", "aur"]);
 
@@ -67,7 +68,19 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   if (!latestUser || /\b(?:stop|unsubscribe|do not (?:message|contact)|don['’]t (?:message|contact)|goodbye|good night|bye|message mat karo)\b/iu.test(latestUser)) {
     return { reply: "SKIP", cost_usd: 0 };
   }
+  const birthplaceLabel = /\b(?:birth\s*place|place of birth|janam[- ]sthaan?)\b|जन्म[\s-]*स्थान/iu;
+  const recent = value.history.slice(-10);
+  const hasResolvableBirthplace = () => recent.some((turn, index) => {
+    const prior = recent[index - 1];
+    if (turn.role !== "user" || (!birthplaceLabel.test(turn.text) &&
+        !(prior?.role === "assistant" && birthplaceLabel.test(prior.text)))) return false;
+    return turn.text.split("\n").some(line => {
+      const place = line.trim().replace(/^(?:birth\s*place|place of birth|janam[- ]sthaan?|जन्म[\s-]*स्थान)\s*[:=-]\s*/iu, "");
+      return place.length <= 120 && /\p{L}/u.test(place) && Boolean(indiaPlace(place) || indiaVillagePlace(place));
+    });
+  });
   if (value.purpose === "customer_service" && pendingHinglishBirthplace(value.history)) {
+    if (hasResolvableBirthplace()) return { reply: "SKIP", cost_usd: 0, skip_reason: "service_reply_repeated_question" };
     return { reply: "Aapke janam wale gaon ko sahi jagah se match karne ke liye ek baat bata dijiye: gaon kis post office ke under aata hai?", cost_usd: 0 };
   }
   if (!env.OPENROUTER_API_KEY) throw Error("Generation unavailable");
@@ -104,6 +117,8 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   if (!skipReason && value.purpose === "customer_service") {
     if (/https?:\/\/|www\.|\b(?:buy now|subscribe now|promo code|coupon code|special offer|limited[ -]time discount)\b/iu.test(reply)) {
       skipReason = "service_reply_link_or_promotion";
+    } else if (/\b(?:post office|postal code|post\s*code|pin\s*code|daak ghar|dak ghar)\b|डाकघर|पिन\s*कोड/iu.test(reply) && hasResolvableBirthplace()) {
+      skipReason = "service_reply_repeated_question";
     } else if (appSetup(reply) && !askedForAppSetup) {
       skipReason = "service_reply_unrequested_app_setup";
     } else if (lastTurn?.role === "assistant" && repeatsPendingQuestion(reply, lastTurn.text)) {

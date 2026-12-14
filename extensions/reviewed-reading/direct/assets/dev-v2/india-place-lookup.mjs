@@ -95,6 +95,13 @@ if (bhindarTown) {
 }
 
 const cityLabels = new Set(['city', 'सिटी', 'शहर'].map(normalize));
+
+// Valsad district lists the Pardi municipal office at Killa-Pardi, 396125.
+// https://valsad.nic.in/public-utility/pardi-nagarpalika/
+const pardiTown = (index.get('pardi') ?? []).find(row => row[0] === 1260335);
+if (pardiTown) {
+  index.set('killa pardi', [[...pardiTown.slice(0, 7), [...(pardiTown[7] ?? []), '396125']]]);
+}
 function cityQualifier(text) {
   const words = text.split(' ');
   // Only a label immediately after a known full place alias is redundant.

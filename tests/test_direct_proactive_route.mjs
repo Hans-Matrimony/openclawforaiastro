@@ -1,6 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generateProactive, validateProactiveInput } from "../extensions/reviewed-reading/proactive-route.mjs";
+
+void test("a mapped birthplace does not trigger a postal follow-up", async () => {
+  const value = { language: "hinglish", gender: "unknown", purpose: "customer_service", memory: [], history: [
+    { role: "assistant", text: "Janam sthaan bata dijiye?" },
+    { role: "user", text: "Killa Pardi, Valsad" },
+  ] };
+  const response = await generateProactive(value, {
+    env: { OPENROUTER_API_KEY: "fixture", ASTROFRIEND_PROACTIVE_MODEL: "fixture" },
+    fetchImpl: async () => Response.json({ choices: [{ finish_reason: "stop", message: {
+      content: "Killa Pardi, Valsad ke janam sthan ke liye konsi post office service karti hai?",
+    } }] }),
+  });
+  assert.equal(response.reply, "SKIP");
+  assert.equal(response.skip_reason, "service_reply_repeated_question");
+});
 import directAnswer from "../extensions/direct-answer/index.ts";
 
 void test("production direct-answer plugin registers the exact authenticated follow-up route", () => {

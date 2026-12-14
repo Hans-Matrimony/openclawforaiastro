@@ -85,3 +85,15 @@ void test('Gauri Jagdish and Kamijala use their mapped village points', async ()
     assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, geocode(input));
   }
 });
+
+void test('Killa Pardi resolves to the Pardi town point without a postcode', async () => {
+  const point = geocode('Pardi, Valsad');
+  assert.ok(point);
+  assert.deepEqual(geocode('Killa-Pardi, Valsad'), point);
+  assert.deepEqual(geocode('Killa Pardi, Valsad, Gujarat, 396125'), point);
+  assert.equal(geocode('Killa Pardi, Valsad, 396001'), null);
+  const chart = await sourceReading('get_horoscope_predictions', {
+    birth_date: '1990-02-15', birth_time: '20:00', location_name: 'Killa Pardi, Valsad',
+  }, null, {rawSource: true});
+  assert.deepEqual(JSON.parse(chart.content[0].text).birth_chart.location_used, point);
+});
