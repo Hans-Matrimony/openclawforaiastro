@@ -1,0 +1,25 @@
+FROM node:22-bookworm-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends build-essential python3 python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m venv /opt/astro-python \
+    && /opt/astro-python/bin/pip install --no-cache-dir \
+      geopy requests python-dotenv pyswisseph==2.10.3.2 timezonefinder==9.0.0 tzdata==2026.4
+
+ENV PATH="/opt/astro-python/bin:${PATH}" \
+    ASTROFRIEND_STANDALONE_REPLY_HOST=0.0.0.0
+
+WORKDIR /app
+COPY extensions/reviewed-reading/ ./extensions/reviewed-reading/
+COPY skills/qdrant/qdrant_client.py ./skills/qdrant/qdrant_client.py
+COPY scripts/astrofriend-standalone-replies.mjs ./scripts/
+
+RUN cd extensions/reviewed-reading/direct/assets/dev-v2 \
+    && npm ci --omit=dev --no-audit --no-fund \
+    && node --input-type=module -e "import {get_horoscope_predictions as chart} from './engine.mjs'; const result=JSON.parse(chart({birth_date:'01/01/2000',birth_time:'12:00',location_name:'Delhi'}).content[0].text); if(result.engine!=='local-sweph-v2'||result.ashtakavarga.grand_total!==337)process.exit(1)"
+
+USER node
+EXPOSE 8790
+CMD ["node", "scripts/astrofriend-standalone-replies.mjs"]
