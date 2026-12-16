@@ -202,6 +202,8 @@ void test("WhatsApp uses the model and kundli to answer car timing without canne
   const selected = { topic: "vehicle", from: "2027-03", to: "2027-06" };
   const cases = [
     { query: "main new car kab tak le paunga", window: selected, answer: "March 2027 se June 2027 ke beech gaadi lene ka behtar samay dikh raha hai." },
+    { query: "mai new car kb tak le paunga", window: selected, answer: "Gaadi lene ke liye March 2027 se June 2027 ka samay behtar dikh raha hai." },
+    { query: "car kb tk ayegi", window: selected, answer: "March 2027 se June 2027 ke beech gaadi lene ke chances behtar hain." },
     { query: "car kab le paung", window: selected, answer: "Gaadi ke liye March 2027 se June 2027 ka samay anukool lagta hai." },
     { query: "car kab ayegi?", window: selected, answer: "March 2027 se June 2027 ke beech gaadi lene ke chances behtar hain.", repair: true },
     { query: "car kab le paunga", window: null, answer: "Filhaal gaadi lene ka koi saaf samay nahi dikh raha.", repair: true },
@@ -220,7 +222,7 @@ void test("WhatsApp uses the model and kundli to answer car timing without canne
       },
       generate: async ({messages, tool_choice}) => {
         if (drafts++ === 0) {
-          assert.equal(tool_choice.function.name, "calculate_event_timing");
+          assert.equal(tool_choice?.function?.name, "calculate_event_timing", query);
           return { finish_reason: "tool_calls", message: {tool_calls: [tool("vehicle", "calculate_event_timing", {topic: "vehicle", event: "purchase", subject: "self"})]} };
         }
         assert.match(messages.find(({role}) => role === "tool").content, /event_timing/);
@@ -243,6 +245,7 @@ void test("car timing recovery stays out of sales, loans, and unresolved self de
     { query: "When can my brother buy a car?" },
     { query: "Maine car book kar di hai, delivery kab ayegi?" },
     { query: "car kab ayegi", history: [{role: "user", text: "Maine car book kar di hai"}] },
+    { query: "car kb tk ayegi", history: [{role: "user", text: "Dealer ne delivery confirm kar di hai"}] },
     { query: "main new car kab tak le paunga", profile_update_status: "needs_confirmation" },
     { query: "main new car kab tak le paunga", birth: null },
   ]) {

@@ -19,8 +19,9 @@ function vehiclePurchaseTimingRequest(query, previousUserText) {
   const text = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
   const vehicle = "(?:a |my |apni |nayi |nai |new )*(?:car|gaadi|gadi|bike|vehicle)";
   const buying = "(?:le|khareed|kharid) (?:paung|paunga|paaunga|paungi|paaungi|sakta hoon|sakti hoon)";
-  const purchase = new RegExp(`^(?:(?:(?:main|mai|mein) )?${vehicle} kab(?: tak)? ${buying}|(?:when|how soon) (?:will|can) i (?:buy|get) ${vehicle})[.!?।]*$`, "iu");
-  const arrival = new RegExp(`^${vehicle} kab(?: tak)? (?:aa?yegi|aaygi)[.!?।]*$`, "iu");
+  const when = "(?:kab|kb)(?: (?:tak|tk))?";
+  const purchase = new RegExp(`^(?:(?:(?:main|mai|mein) )?${vehicle} ${when} ${buying}|(?:when|how soon) (?:will|can) i (?:buy|get) ${vehicle})[.!?।]*$`, "iu");
+  const arrival = new RegExp(`^${vehicle} ${when} (?:aa?yegi|aaygi)[.!?।]*$`, "iu");
   const deliveryContext = /\b(?:delivery|dealership|showroom|booked|booking|book kar|ordered|order kar)\b/iu;
   return purchase.test(text) || (arrival.test(text) && !deliveryContext.test(previousUserText ?? ""));
 }
