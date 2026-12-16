@@ -121,18 +121,19 @@ export function sourceTime(value) {
     .replace(/^(\d{1,2})[ \t]*(AM|PM)$/i, "$1:00 $2")
     .replace(/^(\d{1,2})[ \t]+(\d{2})\s*(AM|PM)$/i, "$1:$2 $3")
     .replace(/^(\d{1,2})\s*[:.,/-]\s*(\d{2})\s*(AM|PM)$/i, "$1:$2 $3");
-  const match = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(AM|PM))?$/i.exec(text);
+  const match = /^(\d{1,2})\s*[:.]\s*(\d{2})(?::([0-5]\d))?(?:\.?\s*(AM|PM))?$/i.exec(text);
   if (!match) {
     throw new Error("Invalid birth time");
   }
-  let hour = +match[1];
-  if (+match[2] > 59 || (match[3] ? hour < 1 || hour > 12 : hour > 23)) {
+  const [, hours, minutes, , daypart] = match;
+  let hour = +hours;
+  if (+minutes > 59 || (daypart ? hour < 1 || hour > 12 : hour > 23)) {
     throw new Error("Invalid birth time");
   }
-  if (match[3]) {
-    hour = (hour % 12) + (match[3].toUpperCase() === "PM" ? 12 : 0);
+  if (daypart) {
+    hour = (hour % 12) + (daypart.toUpperCase() === "PM" ? 12 : 0);
   }
-  return `${String(hour).padStart(2, "0")}:${match[2]}`;
+  return `${String(hour).padStart(2, "0")}:${minutes}`;
 }
 
 export async function sourceReading(
