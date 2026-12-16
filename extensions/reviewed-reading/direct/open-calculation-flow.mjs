@@ -496,8 +496,11 @@ export async function openCalculationFlow(
   const usableSelfBirth =
     !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
     Boolean(birthKey(value.birth));
-  const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn && usableSelfBirth &&
+  const requestedTiming = !nonReadingTurn && usableSelfBirth &&
     selfEventTimingRequest(value.query, previousUser?.text);
+  const knownSelfTiming = value.reply_surface === "whatsapp" ||
+    (requestedTiming?.topic === "marriage" && ["app", "web"].includes(value.reply_surface))
+    ? requestedTiming : null;
   const vehicleTiming = knownSelfTiming?.topic === "vehicle";
   const matchesSelfTiming = (args) => knownSelfTiming && args.subject === "self" && args.topic === knownSelfTiming.topic &&
     (args.topic === "marriage" || args.event === knownSelfTiming.event);
@@ -594,9 +597,7 @@ export async function openCalculationFlow(
     let message = response.message;
     // A fluent draft can omit the calculator entirely. Use the same validated
     // tool path for an unambiguous self request before any reply is returned.
-    const alreadyReadMarriageChart = knownSelfTiming?.topic === "marriage" && evidence.some(({ name, result }) =>
-      bare(name) === "get_horoscope_predictions" && result?.chart_factors);
-    if (knownSelfTiming?.topic === "marriage" && !message?.tool_calls?.length && !selfTimingAttempted && !alreadyReadMarriageChart) {
+    if (knownSelfTiming?.topic === "marriage" && !message?.tool_calls?.length && !selfTimingAttempted) {
       message = { tool_calls: [{
         id: "self-event-timing",
         type: "function",
@@ -680,9 +681,15 @@ export async function openCalculationFlow(
     if (!reply) {
       throw Error("Empty open calculation answer");
     }
+    let groundedMarriageWindow = false;
     if (knownSelfTiming) {
       const timing = evidence.findLast(({ name, result }) => name === "calculate_event_timing" &&
         matchesSelfTiming({ subject: result?.subject, topic: result?.calculation_scope, event: result?.requested_event }))?.result.event_timing;
+      groundedMarriageWindow = knownSelfTiming.topic === "marriage" &&
+        timing?.selected?.topic === "marriage" &&
+        /^\d{4}-(?:0[1-9]|1[0-2])$/.test(timing.selected.from ?? "") &&
+        /^\d{4}-(?:0[1-9]|1[0-2])$/.test(timing.selected.to ?? "") &&
+        timing.selected.from <= timing.selected.to;
       if (vehicleTiming) {
         let issue = eventWindowReplyIssue(reply, timing);
         if (!selfTimingAttempted) {
@@ -697,7 +704,7 @@ export async function openCalculationFlow(
           messages.push({ role: "assistant", content: reply }, { role: "user", content: issue });
           continue;
         }
-      } else if (timing?.selected?.topic === knownSelfTiming.topic && eventWindowReplyIssue(reply, timing)) {
+      } else if (groundedMarriageWindow && eventWindowReplyIssue(reply, timing)) {
         const query = value.query.trim();
         const hindi = /^मेरी/u.test(query);
         const month = (value) => new Intl.DateTimeFormat(hindi ? "hi-IN" : "en-IN", {
@@ -714,7 +721,7 @@ export async function openCalculationFlow(
       /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart|জন্মছক\s+হিসাব\s+করার\s+সুবিধা\s+নেই/iu.test(
         reply,
       );
-    if (!reviewEnabled) {
+    if (!reviewEnabled || (groundedMarriageWindow && !responseScriptIssue(reply, value))) {
       // Source/person validation still runs inside execute. Do not add a second
       // model judge that can turn a usable reply into a generic service error.
       const latest = evidence.at(-1)?.result;

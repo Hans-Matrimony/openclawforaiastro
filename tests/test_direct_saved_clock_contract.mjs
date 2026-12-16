@@ -2,8 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { birthKey, sameBirth } from "../extensions/reviewed-reading/direct/birth-evidence.mjs";
 import { openCalculationAnswer } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
-import { sourceTime, sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
+import { sourceDate, sourceTime, sourceReading } from "../extensions/reviewed-reading/direct/source-engine.mjs";
 import { createTools } from "../extensions/reviewed-reading/direct/tools.mjs";
+
+void test("saved birth formats share the calculator's date and clock grammar", () => {
+  for (const date of ["27 November 1998", "November 27th 1998", "27/11/1998", "1998/11/27",
+    "27 11 1998", "27111998", "२७/११/१९९८", "২৭/১১/১৯৯৮"]) {
+    assert.equal(sourceDate(date), "27/11/1998", date);
+  }
+  for (const time of ["9:50AM", "9.50 a.m.", "०९:५०", "০৯:৫০", "सुबह ९:५०"]) {
+    assert.equal(sourceTime(time), "09:50", time);
+  }
+  assert.throws(() => sourceDate("३१/०२/१९९८"), /Invalid birth date/);
+});
 
 void test("saved birth identity accepts the calculator's explicit clock formats", () => {
   const birth = { date: "11 julay 1994", location_name: "sabarmati amdabad" };

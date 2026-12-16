@@ -1,11 +1,19 @@
 import { explicitHindiClock, matchingFormText, normalizeMissingBirthDateSlash } from "./matching-text.mjs";
+
+function normalizeBirthDigits(text) {
+  // Each listed Indic decimal block starts at a code point ending in hex 6.
+  return text.normalize("NFKC").replace(/[\u0966-\u096f\u09e6-\u09ef\u0a66-\u0a6f\u0ae6-\u0aef\u0b66-\u0b6f\u0be6-\u0bef\u0c66-\u0c6f\u0ce6-\u0cef\u0d66-\u0d6f]/gu,
+    (digit) => String(digit.charCodeAt(0) % 16 - 6));
+}
+
 // Keep the supplied calculation/judgment code unchanged; adapt only input formatting.
 export function sourceDate(value) {
-  const text = normalizeMissingBirthDateSlash(String(value ?? "").trim())
+  const text = normalizeMissingBirthDateSlash(normalizeBirthDigits(String(value ?? "").trim()))
     .replace(/^(\d{1,2})(?:st|nd|rd|th)?\s+day of\s+(?=[a-z])/i, "$1 ")
     // The WhatsApp collector also accepts closed comma-separated dates.
     // Preserve that source format when reading older history or another person.
     .replace(/^(\d{4})\s*,\s*(\d{1,2})\s*,\s*(\d{1,2})$/, "$1-$2-$3")
+    .replace(/^(\d{4})\s*([/._:'’ -])\s*(\d{1,2})\s*\2\s*(\d{1,2})$/, "$1-$3-$4")
     .replace(/^(\d{1,2})\s*,\s*(\d{1,2})\s*,\s*(\d{4})$/, "$1/$2/$3")
     .replace(/^(\d{1,2})\s*([_:\u0027\u2019])\s*(\d{1,2})\s*\2\s*(\d{4})$/, "$1/$3/$4")
     .replace(/^(\d{1,4})\s*([/.-])\s*(\d{1,2})\s*\2\s*(\d{1,4})$/, "$1$2$3$2$4");
@@ -75,8 +83,7 @@ export function sourceTime(value) {
   const namedClock = String(value ?? "").trim().toLowerCase();
   if (namedClock === "midnight") return "00:00";
   if (namedClock === "noon") return "12:00";
-  const supplied = String(value ?? "")
-    .replace(/[੦-੯]/gu, (digit) => String(digit.charCodeAt(0) - 0x0a66))
+  const supplied = normalizeBirthDigits(String(value ?? ""))
     // Closed Punjabi clock expressions with an explicit daypart. The bare
     // word ਵਜੇ establishes a clock, not AM/PM; do not infer missing dayparts.
     .replace(
@@ -87,7 +94,6 @@ export function sourceTime(value) {
         return `${hour}:${minute ?? "00"} ${part === "ਸਵੇਰੇ" ? "AM" : "PM"}`;
       },
     )
-    .replace(/[୦-୯]/gu, (digit) => String(digit.charCodeAt(0) - 0x0b66))
     .replace(/\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s*$/i, "")
     // A closed Odia morning clock carries an explicit daypart. Do not require
     // the user to translate it or repeat AM/PM before source calculation.

@@ -105,10 +105,17 @@ void test("unresolved hospital profile uses the supplied city in a real calculat
         }] } }] });
       }
       const tool = JSON.parse(body.messages.findLast(row => row.role === "tool").content);
-      assert.ok(tool.chart_factors, JSON.stringify(tool));
+      if (calls === 2) {
+        assert.ok(tool.chart_factors, JSON.stringify(tool));
+      } else {
+        assert.equal(tool.subject, "self", JSON.stringify(tool));
+        assert.equal(tool.calculation_scope, "marriage", JSON.stringify(tool));
+        assert.ok(tool.event_timing, JSON.stringify(tool));
+      }
       return Response.json({ choices: [{ finish_reason: "stop", message: { content: "Your chart shows mixed relationship indications." } }] });
     },
   });
-  assert.deepEqual(result.answer_reading_tools, ["get_horoscope_predictions"]);
+  assert.equal(calls, 3);
+  assert.deepEqual(result.answer_reading_tools, ["get_horoscope_predictions", "calculate_event_timing"]);
   assert.deepEqual(fixture, original);
 });

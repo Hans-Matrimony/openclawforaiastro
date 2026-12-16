@@ -315,6 +315,41 @@ void test("WhatsApp self marriage timing recovers a skipped calculator without a
   }
 });
 
+void test("app and web marriage timing use the saved profile and require timing after a natal reading", async () => {
+  const birth = { date: "1998-11-27", time: "09:50", location_name: "Lucknow" };
+  const selected = { topic: "marriage", from: "2027-03", to: "2027-06" };
+  const predictionRequest = {
+    finish_reason: "tool_calls",
+    message: { tool_calls: [{
+      id: "natal", type: "function",
+      function: { name: "mcp__VedAstro__get_horoscope_predictions", arguments: JSON.stringify({ subject: "self" }) },
+    }] },
+  };
+  for (const reply_surface of ["app", "web"]) {
+    const tools = [];
+    let rounds = 0;
+    const result = await openCalculationFlow({ ...value, query: "Meri shadi kb hogi?", birth, reply_surface }, {
+      reviewEnabled: true,
+      execute: async (name, args) => {
+        tools.push(name);
+        assert.equal(args.subject, "self");
+        if (name === "mcp__VedAstro__get_horoscope_predictions") {
+          return { subject: "self", chart_factors: { marriage: "Guru" } };
+        }
+        return { subject: "self", calculation_scope: "marriage", requested_event: "marriage", event_timing: { selected } };
+      },
+      generate: async ({ review }) => {
+        assert.notEqual(review, true, "A validated self-marriage window needs no second model review");
+        return rounds++ === 0 ? predictionRequest : reply("Abhi calculation nahi ho pa rahi.");
+      },
+    });
+    assert.deepEqual(tools, ["mcp__VedAstro__get_horoscope_predictions", "calculate_event_timing"]);
+    assert.match(result.reply, /March 2027.+June 2027/u);
+    assert.doesNotMatch(result.reply, /birth details|nahi ho pa rahi/u);
+    assert.equal(result.reviewed, false);
+  }
+});
+
 void test("marriage timing recovery preserves genuine missing details, other subjects and no-window outcomes", async () => {
   const birth = { date: "1992-05-12", time: "09:20 AM", location_name: "Lucknow, India" };
   const query = "Meri shaadi kab hogi?";
