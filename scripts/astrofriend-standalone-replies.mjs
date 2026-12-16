@@ -9,6 +9,16 @@ import {
 
 const digest = (value) => createHash("sha256").update(value).digest();
 
+function admissionSetting(env, name, defaultValue, min, max) {
+  const raw = env[`ASTROFRIEND_STANDALONE_${name}`];
+  if (raw === undefined) return defaultValue;
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < min || value > max) {
+    throw new Error(`Invalid standalone admission setting: ${name}`);
+  }
+  return value;
+}
+
 export function createStandaloneReplyServer({ env = process.env, calculate } = {}) {
   const token = env.ASTROFRIEND_STANDALONE_REPLY_TOKEN;
   if (
@@ -21,7 +31,12 @@ export function createStandaloneReplyServer({ env = process.env, calculate } = {
   }
 
   const expectedAuthorization = digest(`Bearer ${token}`);
-  const direct = createDirectHandler(calculate, { env });
+  const maxActive = admissionSetting(env, "MAX_ACTIVE", 2, 1, 64);
+  const maxQueued = admissionSetting(env, "MAX_QUEUED", 16, 0, 4096);
+  const queueTimeoutMs = admissionSetting(env, "QUEUE_TIMEOUT_MS", 20_000, 1, 60_000);
+  const direct = createDirectHandler(calculate, {
+    env, maxActive, maxQueued, queueTimeoutMs, retryAfterSeconds: 2,
+  });
   return createServer((req, res) => {
     if (req.url === "/health" && req.method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });

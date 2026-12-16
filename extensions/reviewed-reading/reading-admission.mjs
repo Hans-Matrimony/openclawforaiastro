@@ -2,10 +2,10 @@
 // so new requests cannot overtake queued ones or start duplicate generations.
 const queues = new WeakMap();
 
-export function acquireReadingSlot(state, { signal, maxQueued = 0, waitMs = 20_000 } = {}) {
+export function acquireReadingSlot(state, { signal, maxActive = 2, maxQueued = 0, waitMs = 20_000 } = {}) {
   let queue = queues.get(state);
   if (!queue) {
-    queue = [];
+    queue = new Set();
     queues.set(state, queue);
   }
   const release = () => {
@@ -16,17 +16,17 @@ export function acquireReadingSlot(state, { signal, maxQueued = 0, waitMs = 20_0
       }
       released = true;
       state.active -= 1;
-      queue[0]?.finish(true);
+      queue.values().next().value?.finish(true);
     };
   };
   if (signal?.aborted) {
     return Promise.resolve(null);
   }
-  if (state.active < 2 && queue.length === 0) {
+  if (state.active < maxActive && queue.size === 0) {
     state.active += 1;
     return Promise.resolve(release());
   }
-  if (queue.length >= maxQueued) {
+  if (queue.size >= maxQueued) {
     return Promise.resolve(null);
   }
   return new Promise((resolve) => {
@@ -39,7 +39,7 @@ export function acquireReadingSlot(state, { signal, maxQueued = 0, waitMs = 20_0
         settled = true;
         clearTimeout(timer);
         signal?.removeEventListener("abort", abort);
-        queue.splice(queue.indexOf(item), 1);
+        queue.delete(item);
         if (admitted) {
           state.active += 1;
         }
@@ -49,7 +49,7 @@ export function acquireReadingSlot(state, { signal, maxQueued = 0, waitMs = 20_0
     const abort = () => item.finish(false);
     const timer = setTimeout(abort, waitMs);
     timer.unref?.();
-    queue.push(item);
+    queue.add(item);
     signal?.addEventListener("abort", abort, { once: true });
   });
 }
