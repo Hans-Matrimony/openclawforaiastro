@@ -409,11 +409,13 @@ export async function openCalculationAnswer(
           unchanged = false;
         try {
           if (field === "date") {
-            originalValid = !!sourceDate(selfBirth.date);
-            unchanged = sourceDate(selfBirth.date) === sourceDate(selected);
+            const original = sourceDate(selfBirth.date);
+            originalValid = true;
+            unchanged = original === sourceDate(selected);
           } else if (field === "time") {
-            originalValid = !!sourceTime(selfBirth.time);
-            unchanged = sourceTime(selfBirth.time) === sourceTime(selected);
+            const original = sourceTime(selfBirth.time);
+            originalValid = true;
+            unchanged = original === sourceTime(selected);
           } else {
             const { geocode } = await import("./assets/dev-v2/engine.mjs");
             originalValid = !!geocode(selfBirth.location_name);

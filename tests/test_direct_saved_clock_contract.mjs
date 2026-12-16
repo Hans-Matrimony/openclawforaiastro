@@ -61,6 +61,14 @@ void test("saved birth identity accepts the calculator's explicit clock formats"
   }
 });
 
+void test("the birth identity uses calculator output without changing existing keys", () => {
+  const birth = { date: "05/01/2000", time: "12:05:10 a.m.", location_name: " Jaipur, India " };
+  assert.deepEqual(birthKey(birth), { date: "2000-1-5", time: "0:5", place: "jaipur,india" });
+  assert.equal(birthKey({ ...birth, date: "29/02/2001" }), null);
+  assert.equal(birthKey({ ...birth, time: "12:05:60 AM" }), null);
+  assert.equal(birthKey({ ...birth, location_name: "Unknown" }), null);
+});
+
 void test("an absent review setting never restores a second model judge", async () => {
   let calls = 0;
   const result = await openCalculationAnswer(

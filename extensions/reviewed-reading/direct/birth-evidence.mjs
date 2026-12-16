@@ -3,39 +3,16 @@ import { sourceDate, sourceTime } from "./source-engine.mjs";
 import { isIndianMatchingCity } from "./assets/dev-v2/matching-birth.mjs";
 // Input provenance belongs at the tool boundary, outside the chart calculators.
 export function birthKey(birth) {
-  let date = String(birth?.date ?? "").trim();
-  // Saved WhatsApp profiles retain complete user-authored month names. Reuse
-  // the calculator's strict parser; never let Date.parse guess a locale or day.
+  let date, time;
   try {
-    date = sourceDate(date);
-  } catch {
-    return null;
-  }
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(date);
-  const dmy = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(date);
-  const parts = iso ? [+iso[1], +iso[2], +iso[3]] : dmy ? [+dmy[3], +dmy[2], +dmy[1]] : [];
-  const [y, m, d] = parts;
-  const day = new Date(Date.UTC(y, m - 1, d));
-  // Use the calculator's clock grammar here too. A separate, narrower parser
-  // rejected valid saved dayparts and dotted meridiems before calculation.
-  let time;
-  try {
+    date = sourceDate(birth?.date);
     time = sourceTime(birth?.time);
   } catch {
     return null;
   }
-  const clock = /^(\d{1,2})[:.](\d{2})(?:\.?\s*(am|pm))?$/i.exec(time);
-  if (
-    !clock ||
-    day.getUTCFullYear() !== y ||
-    day.getUTCMonth() + 1 !== m ||
-    day.getUTCDate() !== d ||
-    +clock[2] > 59 ||
-    (clock[3] ? +clock[1] < 1 || +clock[1] > 12 : +clock[1] > 23)
-  ) {
-    return null;
-  }
-  const hour = clock[3] ? (+clock[1] % 12) + (clock[3].toLowerCase() === "pm" ? 12 : 0) : +clock[1];
+  // The calculator already validated these values and returned D/M/YYYY and HH:MM.
+  const [day, month, year] = date.split("/");
+  const [hour, minute] = time.split(":").map(Number);
   const place = String(birth?.location_name ?? birth?.place ?? "")
     .trim()
     .toLowerCase()
@@ -43,7 +20,7 @@ export function birthKey(birth) {
   if (!place || place === "unknown") {
     return null;
   }
-  return { date: `${y}-${m}-${d}`, time: `${hour}:${+clock[2]}`, place };
+  return { date: `${year}-${month}-${day}`, time: `${hour}:${minute}`, place };
 }
 
 export function sameBirth(a, b) {
