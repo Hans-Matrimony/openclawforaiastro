@@ -214,11 +214,10 @@ export async function openCalculationAnswer(
   const freshSelfIntake = ["web","app"].includes(value.reply_surface)
     && !value.birth && userTurns.some(text=>/\b(?:my|meri|mera|mere|apni)\s+(?:birth|janm|janam|kundli|chart|shaadi|shadi|marriage|career|job|naukri)\b/i.test(text))
     && !userTurns.some(text=>/\b(?:partner|wife|husband|girlfriend|boyfriend|friend|mother|father|sister|brother|daughter|son|pati|patni|dost|uski|uska|unki|unka|his|her|their|example|suppose|assume|imagine)\b/i.test(text));
-  function rememberFreshSelf(subject, birth, copied, row) {
-    if (!freshSelfIntake || subject !== "self" || !chartFactorEvidence([row])
-        || !["date","time","location_name"].every(key=>typeof copied[key]==="string" && copied[key])) return;
-    // Calendar and clock are checked by source-engine; the chart tool has
-    // successfully resolved the exact user-supplied location.
+  function rememberFreshSelf(subject, birth, row) {
+    if (!freshSelfIntake || subject !== "self" || !chartFactorEvidence([row])) return;
+    // The self profile started empty. Each field was copied from user evidence
+    // before the successful tool call, possibly across multiple calls.
     freshSelfBirth={date:sourceDate(birth.date),time:sourceTime(birth.time),location_name:birth.location_name};
   }
   const model =
@@ -567,7 +566,7 @@ export async function openCalculationAnswer(
       if (!factors) {
         throw Error("Missing calculated chart");
       }
-      rememberFreshSelf(subject, birth, copiedFields, row);
+      rememberFreshSelf(subject, birth, row);
       // Source instructions belonged to the old multi-stage writer and suppress
       // companion follow-ups. Only calculated data belongs in this tool result.
       const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
@@ -598,7 +597,7 @@ export async function openCalculationAnswer(
     if (row.content) {
       row = JSON.parse(row.content.find((c) => c.type === "text")?.text ?? "{}");
     }
-    rememberFreshSelf(subject, birth, copiedFields, row);
+    rememberFreshSelf(subject, birth, row);
     const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
     const timing = calculateEventTiming(row, {
       topic: args.topic,
