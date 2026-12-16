@@ -15,15 +15,32 @@ const chartNames = new Set([
 ]);
 const bare = (name) => name.replace(/^mcp__VedAstro__/u, "");
 
-function vehiclePurchaseTimingRequest(query) {
+function vehiclePurchaseTimingRequest(query, previousUserText) {
   const text = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
   const vehicle = "(?:a |my |apni |nayi |nai |new )*(?:car|gaadi|gadi|bike|vehicle)";
-  const buying = "(?:le|khareed|kharid) (?:paunga|paaunga|paungi|paaungi|sakta hoon|sakti hoon)";
-  return new RegExp(`^(?:(?:main|mai|mein) ${vehicle} kab(?: tak)? ${buying}|(?:when|how soon) (?:will|can) i (?:buy|get) ${vehicle})[.!?।]*$`, "iu").test(text);
+  const buying = "(?:le|khareed|kharid) (?:paung|paunga|paaunga|paungi|paaungi|sakta hoon|sakti hoon)";
+  const purchase = new RegExp(`^(?:(?:(?:main|mai|mein) )?${vehicle} kab(?: tak)? ${buying}|(?:when|how soon) (?:will|can) i (?:buy|get) ${vehicle})[.!?।]*$`, "iu");
+  const arrival = new RegExp(`^${vehicle} kab(?: tak)? (?:aa?yegi|aaygi)[.!?।]*$`, "iu");
+  const deliveryContext = /\b(?:delivery|dealership|showroom|booked|booking|book kar|ordered|order kar)\b/iu;
+  return purchase.test(text) || (arrival.test(text) && !deliveryContext.test(previousUserText ?? ""));
 }
 
-function selfEventTimingRequest(query) {
-  if (vehiclePurchaseTimingRequest(query)) return { topic: "vehicle", event: "purchase", subject: "self" };
+const partnerMarriage = /(?=.*\b(?:girlfriend|boyfriend|partner|gf|bf)\b)(?=.*\b(?:shaa?di|vivah|marry|marriage)\b)/iu;
+const marriageVerdictFollowup = /^(?:(?:toh?|aur)\s+)?(?:(?:tumne|aapne)\s+(?:bataya|btaya|btyaa)\s+(?:hi\s+)?(?:nahi[n]?|nhi|nai)[,\s]+)?(?:hogi|hoga|hgi)\s+(?:ya|ki|ke)\s+(?:nahi[n]?|nhi|nai)[?!.।]*$/iu;
+
+function asksAboutMarryingCurrentPartner(value) {
+  const query = String(value.query ?? "").trim();
+  const sharedMarriage = /\b(?:girlfriend|boyfriend|partner|gf|bf)\s+(?:se|ke saath)\b|\bmujhse\b|\b(?:i marry|marry me|we get married)\b/iu;
+  if (partnerMarriage.test(query) && sharedMarriage.test(query)) return true;
+  if (!marriageVerdictFollowup.test(query)) return false;
+  const previousAssistant = (value.history ?? []).findLast(({ role }) => role === "assistant");
+  return partnerMarriage.test(String(value.reply_to?.text ?? previousAssistant?.text ?? ""));
+}
+
+const partnerMarriageInstruction = "Answer whether marriage with their current partner is possible directly in the opening sentence. When the confirmed self birth details are available, use get_horoscope_predictions for subject=self to check the user's marriage and relationship outlook, then explain one relevant chart indication in everyday language. Keep this distinct from the partner's intentions, using only what both people actually expressed. If their plans are unknown, say plainly that marriage is possible if both want it and are ready for it. If no chart evidence is available, answer the real situation without making up chart indications. Do not stop at a kundli disclaimer, infer consent, promise a wedding, assign the couple a date, ask for the partner's birth details, or repeat a question they already answered. Answer any other requested parts too.";
+
+function selfEventTimingRequest(query, previousUserText) {
+  if (vehiclePurchaseTimingRequest(query, previousUserText)) return { topic: "vehicle", event: "purchase", subject: "self" };
   const text = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
   if (/^(?:(?:meri|meti) (?:shaa?di|vivah) (?:kab|kb)(?: tak)? hogi|when (?:will|might) i (?:get married|marry)|मेरी (?:शादी|विवाह) कब(?: तक)? (?:होगी|होगा))[.!?।]*$/iu.test(text)) {
     return { topic: "marriage", event: "marriage", subject: "self" };
@@ -473,9 +490,14 @@ export async function openCalculationFlow(
   const callbackRequest = value.reply_surface === "whatsapp" &&
     /^(?:(?:(?:can|could|would) you |please )?(?:call|phone|ring) me(?: back| now)?(?: please)?|(?:mujhe|mujhko) (?:call|phone) (?:karo|kijiye|kar do)|मुझे (?:कॉल|फोन|फ़ोन) (?:करो|कीजिए|कर दीजिए))[.!?।]*$/iu.test(String(value.query ?? "").normalize("NFKC").trim().replace(/\s+/gu, " "));
   const nonReadingTurn = businessDiagnosis || practicalOfferAccepted || callbackRequest;
-  const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn &&
+  const partnerMarriageTurn = value.reply_surface === "whatsapp" && !nonReadingTurn &&
+    asksAboutMarryingCurrentPartner(value);
+  const usableSelfBirth =
     !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
-    birthKey(value.birth) && selfEventTimingRequest(value.query);
+    Boolean(birthKey(value.birth));
+  const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn && usableSelfBirth &&
+    selfEventTimingRequest(value.query, previousUser?.text);
+  const vehicleTiming = knownSelfTiming?.topic === "vehicle";
   const matchesSelfTiming = (args) => knownSelfTiming && args.subject === "self" && args.topic === knownSelfTiming.topic &&
     (args.topic === "marriage" || args.event === knownSelfTiming.event);
   const alreadyClarifiedPlace = repeatedBirthplaceClarification(value) && !canClarifyPostOffice(value);
@@ -511,12 +533,19 @@ export async function openCalculationFlow(
       content: "The user is asking for a phone call. Answer that request first, in their language. Briefly say you cannot place an outbound call from this WhatsApp chat, and offer to help here by text or voice note. Do not promise a callback, ask for their number, or restart an introduction or reading.",
     });
   }
+  if (partnerMarriageTurn) {
+    messages.push({ role: "user", content: partnerMarriageInstruction });
+  }
+  if (vehicleTiming) {
+    messages.push({ role: "user", content: "This is a question about when the user can buy a vehicle. Call calculate_event_timing with topic vehicle, event purchase and subject self. Write the answer naturally in the user's language. Lead with both calculated month/year bounds when a window is available, then briefly explain the relevant evidence. If no window qualifies, explain that result simply without inventing a date or dismissing the question." });
+  }
   let modelCalls = 0,
     toolCalls = 0,
     repairs = 0,
     argumentRepairs = 0,
     repeatedBirthplaceFailure = false,
     selfTimingAttempted = false,
+    vehicleRepair = false,
     requireCalculation = false;
   const call = async (body) => {
     signal?.throwIfAborted();
@@ -537,6 +566,11 @@ export async function openCalculationFlow(
     // correction requiring evidence at call seven without room to answer.
     const finishFromEvidence =
       repeatedBirthplaceFailure || (evidence.length > 0 && modelCalls >= 3);
+    const requiredTool = vehicleTiming && !selfTimingAttempted
+      ? "calculate_event_timing"
+      : partnerMarriageTurn && usableSelfBirth && modelCalls === 0
+        ? "mcp__VedAstro__get_horoscope_predictions"
+        : null;
     const response = await call({
       messages,
       tools: nonReadingTurn ? undefined : openCalculationTools,
@@ -544,7 +578,9 @@ export async function openCalculationFlow(
         ? undefined
         : closingAcknowledgement || genericAdEntry
           ? "none"
-          : requireCalculation
+          : requiredTool
+            ? { type: "function", function: { name: requiredTool } }
+            : requireCalculation
             ? "required"
             : finishFromEvidence
               ? "none"
@@ -559,7 +595,7 @@ export async function openCalculationFlow(
     // tool path for an unambiguous self request before any reply is returned.
     const alreadyReadMarriageChart = knownSelfTiming?.topic === "marriage" && evidence.some(({ name, result }) =>
       bare(name) === "get_horoscope_predictions" && result?.chart_factors);
-    if (knownSelfTiming && !message?.tool_calls?.length && !selfTimingAttempted && !alreadyReadMarriageChart) {
+    if (knownSelfTiming?.topic === "marriage" && !message?.tool_calls?.length && !selfTimingAttempted && !alreadyReadMarriageChart) {
       message = { tool_calls: [{
         id: "self-event-timing",
         type: "function",
@@ -646,22 +682,30 @@ export async function openCalculationFlow(
     if (knownSelfTiming) {
       const timing = evidence.findLast(({ name, result }) => name === "calculate_event_timing" &&
         matchesSelfTiming({ subject: result?.subject, topic: result?.calculation_scope, event: result?.requested_event }))?.result.event_timing;
-      if (timing?.selected?.topic === knownSelfTiming.topic && eventWindowReplyIssue(reply, timing)) {
+      if (vehicleTiming) {
+        let issue = eventWindowReplyIssue(reply, timing);
+        if (!selfTimingAttempted) {
+          issue = "Call calculate_event_timing for vehicle purchase using the confirmed self profile before answering.";
+        } else if (timing?.status === "no_qualifying_window" &&
+          /\b(?:20\d{2}|kund[al]*i se nahi[n]? (?:bataya|bata)|(?:cannot|can't) (?:predict|tell)[^.!?\n]{0,40}(?:kundli|chart|astrology))\b/iu.test(reply)) {
+          issue = "The calculation found no clear vehicle purchase window. Explain that result in the user's language without inventing dates or dismissing the question.";
+        }
+        if (issue) {
+          if (vehicleRepair) throw Error("Vehicle timing answer did not use the calculated evidence");
+          vehicleRepair = true;
+          messages.push({ role: "assistant", content: reply }, { role: "user", content: issue });
+          continue;
+        }
+      } else if (timing?.selected?.topic === knownSelfTiming.topic && eventWindowReplyIssue(reply, timing)) {
         const query = value.query.trim();
-        const hindi = knownSelfTiming.topic === "marriage" && /^मेरी/u.test(query);
+        const hindi = /^मेरी/u.test(query);
         const month = (value) => new Intl.DateTimeFormat(hindi ? "hi-IN" : "en-IN", {
           month: "long", year: "numeric", timeZone: "UTC",
         }).format(new Date(`${value}-01T00:00:00Z`));
         const from = month(timing.selected.from), to = month(timing.selected.to);
-        if (knownSelfTiming.topic === "marriage") {
-          reply = hindi ? `आपकी कुंडली में शादी के लिए ${from} से ${to} के बीच अनुकूल संकेत दिखते हैं।`
-            : /^(?:meri|meti)\b/iu.test(query) ? `Aapki kundli mein shaadi ke liye ${from} se ${to} ke beech anukool sanket dikhte hain.`
-            : `Your chart suggests a favorable period for marriage from ${from} to ${to}.`;
-        } else {
-          reply = /^(?:main|mai|mein)\b/iu.test(query)
-            ? `Aapke liye gaadi lene ke anukool sanket ${from} se ${to} ke beech dikhte hain.`
-            : `Your chart suggests a favorable window for buying a vehicle from ${from} to ${to}.`;
-        }
+        reply = hindi ? `आपकी कुंडली में शादी के लिए ${from} से ${to} के बीच अनुकूल संकेत दिखते हैं।`
+          : /^(?:meri|meti)\b/iu.test(query) ? `Aapki kundli mein shaadi ke liye ${from} se ${to} ke beech anukool sanket dikhte hain.`
+          : `Your chart suggests a favorable period for marriage from ${from} to ${to}.`;
       }
     }
     const unattemptedFailure =
@@ -720,7 +764,8 @@ export async function openCalculationFlow(
           content:
             'Review factual grounding and whether the reply answers the latest question using its actual context. Report ALL independent issues in this review, including grounding when the language or script is also wrong, so one correction can address them together. Return JSON {"ok":true,"issues":[],"needs_calculation":false,"outcome":"answered"}. Also include response_language, inferred using the language rules below, in the JSON result. outcome is answered, needs_details, or calculation_unavailable. Reject invented chart facts/dates, wrong person, mislabeled D1/divisional data, lost timing bounds, unsupported save claims, wrong language or ignored parts. A personal astrology request with usable birth details must attempt the relevant calculation: if it skipped this, set ok false and needs_calculation true. A claim that calculation is not loading or unavailable requires an actual failed tool result; do not accept an unattempted calculation as an outage. A needs_birth_details result requires only its listed fields, never the whole form or fields already supplied. A tool failure is calculation_unavailable, not an answered reading; a genuine clarification is needs_details. General conversation needs no calculation. Follow-ups must use details already present, including stated times; reject redundant questions and repeated apology/promise loops that do not address the latest request. Infer response language from the latest meaningful user message; the supplied language hint applies only to neutral fragments, not complete English or regional-language sentences. Month/year summaries of calculated start and end dates are acceptable estimates; exact days are not supported event precision. General relationship periods do not establish a specific partner reconnecting, and cannot be called reunion windows. A personal chart claim requires relevant successful tool evidence. Explaining an earlier answer may reference it explicitly as a previous statement, without claiming it is newly verified. Do not reject optional wording preferences or demand a prediction where the tool supplied none. No extra questions or ritual advice are mandatory. Keep first-person persona grammar consistent: Meera uses feminine forms for a male user, Aarav masculine forms for a female user; quoted examples are not the assistant speaking as itself. Reject erotic roleplay or sexual scripts intended to arouse; warm non-explicit affection and factual sexual-health or consent discussions are allowed.' +
             automaticLanguageInstruction +
-            (practicalOfferAccepted ? " The user accepted the assistant's practical offer. Check that the reply gives a practical step; this turn needs no calculation or birth details." : ""),
+            (practicalOfferAccepted ? " The user accepted the assistant's practical offer. Check that the reply gives a practical step; this turn needs no calculation or birth details." : "") +
+            (partnerMarriageTurn ? ` ${partnerMarriageInstruction}` : ""),
         },
         { role: "user", content: redact(JSON.stringify({ context: envelope, evidence, reply })) },
       ],

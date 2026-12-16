@@ -197,26 +197,41 @@ const tool = (id, name, args) => ({
   function: { name, arguments: JSON.stringify(args) },
 });
 
-void test("WhatsApp car-purchase timing recovers a skipped calculation and preserves its month bounds", async () => {
-  const query = "main new car kab tak le paunga";
+void test("WhatsApp uses the model and kundli to answer car timing without canned copy", async () => {
   const birth = { date: "1990-08-15", time: "09:20 AM", location_name: "Delhi, India" };
   const selected = { topic: "vehicle", from: "2027-03", to: "2027-06" };
-  for (const window of [selected, null]) {
+  const cases = [
+    { query: "main new car kab tak le paunga", window: selected, answer: "March 2027 se June 2027 ke beech gaadi lene ka behtar samay dikh raha hai." },
+    { query: "car kab le paung", window: selected, answer: "Gaadi ke liye March 2027 se June 2027 ka samay anukool lagta hai." },
+    { query: "car kab ayegi?", window: selected, answer: "March 2027 se June 2027 ke beech gaadi lene ke chances behtar hain.", repair: true },
+    { query: "car kab le paunga", window: null, answer: "Filhaal gaadi lene ka koi saaf samay nahi dikh raha.", repair: true },
+    { query: "When can I buy a car?", window: null, answer: "Your chart doesn’t show a clear period for buying a car right now." },
+  ];
+  for (const { query, window, answer, repair } of cases) {
     const calls = [];
+    let drafts = 0;
     const result = await openCalculationFlow({ ...value, query, birth, reply_surface: "whatsapp" }, {
       reviewEnabled: false,
       execute: async (name, args) => {
         calls.push(name);
         assert.deepEqual(args, { topic: "vehicle", event: "purchase", subject: "self" });
-        return { subject: "self", calculation_scope: "vehicle", requested_event: "purchase", event_timing: { selected: window } };
+        const event_timing = window ? { selected: window } : { status: "no_qualifying_window" };
+        return { subject: "self", calculation_scope: "vehicle", requested_event: "purchase", event_timing };
       },
-      generate: async ({ messages }) => reply(messages.at(-1).role === "tool" && !window
-        ? "Filhaal gaadi lene ke liye koi saaf samay nahi dikh raha."
-        : "Yeh kundli se nahi bataya ja sakta."),
+      generate: async ({messages, tool_choice}) => {
+        if (drafts++ === 0) {
+          assert.equal(tool_choice.function.name, "calculate_event_timing");
+          return { finish_reason: "tool_calls", message: {tool_calls: [tool("vehicle", "calculate_event_timing", {topic: "vehicle", event: "purchase", subject: "self"})]} };
+        }
+        assert.match(messages.find(({role}) => role === "tool").content, /event_timing/);
+        if (repair && drafts === 2) return reply("Yeh kundli se nahi bataya ja sakta.");
+        if (repair) assert.match(messages.at(-1).content, window ? /both selected month\/year boundaries/ : /no clear vehicle purchase window/);
+        return reply(answer);
+      },
     });
     assert.deepEqual(calls, ["calculate_event_timing"]);
-    if (window) assert.match(result.reply, /March 2027 se June 2027/u);
-    else assert.doesNotMatch(result.reply, /20\d{2}/u);
+    assert.equal(result.reply, answer);
+    if (!window) assert.doesNotMatch(result.reply, /20\d{2}/u);
   }
 });
 
@@ -226,6 +241,8 @@ void test("car timing recovery stays out of sales, loans, and unresolved self de
     { query: "When can I sell my car?" },
     { query: "When can I get a car loan?" },
     { query: "When can my brother buy a car?" },
+    { query: "Maine car book kar di hai, delivery kab ayegi?" },
+    { query: "car kab ayegi", history: [{role: "user", text: "Maine car book kar di hai"}] },
     { query: "main new car kab tak le paunga", profile_update_status: "needs_confirmation" },
     { query: "main new car kab tak le paunga", birth: null },
   ]) {
@@ -235,6 +252,43 @@ void test("car timing recovery stays out of sales, loans, and unresolved self de
       generate: async () => reply("Let's look at what you need first."),
     });
     assert.deepEqual(result.tools, []);
+  }
+});
+
+void test("WhatsApp partner marriage requests and contextual verdict follow-ups ask for a direct conditional answer", async () => {
+  const history = [
+    {role: "user", text: "Hello"},
+    {role: "assistant", text: "Aapki girlfriend ke saath shaadi ki baat hui, uske baad kya soch rahe hain?"},
+  ];
+  const answer = "Haan, aapki girlfriend se shaadi ho sakti hai agar aap dono taiyaar hain. Aapki kundli mein Guru ka sahara shaadi ki baat aage badhane ke liye anukool hai.";
+  const birth = { date: "1990-08-15", time: "09:20 AM", location_name: "Delhi, India" };
+  for (const [query, expected] of [
+    ["meri girlfriend se shadi hgi ya nahi?", true],
+    ["Toh tumne btyaa hi nhi hogi ki nhi", true],
+    ["promotion hogi ya nahi?", false],
+    ["Meri girlfriend ki shadi hogi ya nahi?", false],
+    ["Haan", false],
+    ["Meri shaadi kab hogi?", false],
+  ]) {
+    const result = await openCalculationFlow({ ...value, query, history, birth: expected ? birth : null, reply_surface: "whatsapp" }, {
+      reviewEnabled: false,
+      generate: async ({messages, tool_choice}) => {
+        assert.equal(messages.some(({content}) => content.includes("Answer whether marriage with their current partner is possible directly")), expected);
+        if (expected && messages.at(-1).role !== "tool") {
+          assert.equal(tool_choice.function.name, "mcp__VedAstro__get_horoscope_predictions");
+          return {finish_reason: "tool_calls", message: {tool_calls: [tool("self-chart", "mcp__VedAstro__get_horoscope_predictions", {subject: "self"})]}};
+        }
+        if (expected) assert.match(messages.at(-1).content, /Guru/);
+        return reply(expected ? answer : "Okay.");
+      },
+      execute: (name, args) => {
+        assert.ok(expected);
+        assert.equal(name, "mcp__VedAstro__get_horoscope_predictions");
+        assert.deepEqual(args, {subject: "self"});
+        return {subject: "self", chart_factors: {marriage: "Guru"}};
+      },
+    });
+    assert.equal(result.reply, expected ? answer : "Okay.");
   }
 });
 
