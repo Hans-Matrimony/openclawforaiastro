@@ -17,7 +17,7 @@ export function selfBirthTimeUnknown(turns) {
   });
 }
 
-export const unknownTimeWording = "\nIf the user says the birth time is unknown, use the date and birthplace for the available general reading. Do not ask for the time again. The tool uses local midnight as a calculation reference. It is not the person's birth time. Use only the date-only evidence it returns, skip exact timing and time-sensitive chart placements, and answer naturally. If date or place is missing, ask only for the missing field.";
+export const unknownTimeWording = "\nIf the user says the birth time is unknown, use the date and birthplace for the available general reading. Do not ask for the time again. The tool uses local midnight as a calculation reference. It is not the person's birth time. When date_only_planet_signs are returned, give one useful topic-relevant observation grounded in those signs before any optional remedy. This is a general reading: the event timing verdict format does not apply. If asked when, convey the broader outlook in one or two natural sentences without repeating a refusal or adding a month, year or date range. Do not infer time-sensitive chart placements. If date or place is missing, ask only for the missing field.";
 
 export async function dateOnlyBirthOutlook(subject, date, location) {
   const { dateOnlyPlanetSigns } = await import("./assets/dev-v2/engine.mjs");

@@ -8,14 +8,19 @@ const unknown = { role: "user", text: "Mujhe mera janm samay nahi pata." };
 const env = { OPENROUTER_API_KEY: "fixture", ASTROFRIEND_READING_WRITER_MODEL: "fixture",
   ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" };
 
-async function reading({ history = [unknown], birth = { date, location_name: "Delhi" } } = {}) {
+async function reading({ history = [unknown], birth = { date, location_name: "Delhi" }, review = false } = {}) {
   let evidence;
   const answer = await openCalculationAnswer({ user_id: "fixture", reply_surface: "web", language: "hinglish",
     birth, history, query: "Ab meri shaadi ke baare mein batao." }, {
-    env,
+    env: review ? { ...env, ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "1" } : env,
     makeTools: () => assert.fail("An unknown time must never reach the exact timing calculator"),
     fetchImpl: async (_url, options) => {
-      const { messages } = JSON.parse(options.body);
+      const { messages, response_format } = JSON.parse(options.body);
+      if (response_format?.type === "json_object") {
+        return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({
+          ok: true, issues: [], outcome: "calculation_unavailable", response_language: "hinglish",
+        }) } }] });
+      }
       const latestTool = messages.findLast(row => row.role === "tool");
       if (!latestTool) return Response.json({ choices: [{ finish_reason: "tool_calls", message: { tool_calls: [{
         id: "location", type: "function", function: { name: "calculate_event_timing",
@@ -35,6 +40,7 @@ test("unknown birth time uses midnight for date-only planet signs without export
   assert.deepEqual(evidence.unavailable_fields, ["time"]);
   assert.ok(evidence.date_only_planet_signs.some(({ planet }) => planet === "Sun"));
   assert.ok(evidence.date_only_planet_signs.every(row => Object.keys(row).sort().join(",") === "planet,sign"));
+  assert.equal(answer.answer_outcome, "answered");
   assert.deepEqual(answer.answer_reading_tools, []);
   assert.equal(answer.answer_fresh_self_birth, undefined);
   assert.equal(answer.answer_self_birth_fields?.time, undefined);
@@ -45,6 +51,14 @@ test("explicitly unknown time stays closed when birthplace is still missing", as
   assert.deepEqual(evidence.fields, ["place"]);
   assert.deepEqual(evidence.unavailable_fields, ["time"]);
   assert.equal(evidence.reference_time, undefined);
+});
+
+test("optional review does not classify usable date-only evidence as a failed calculation", async () => {
+  const { evidence, answer } = await reading({ review: true });
+  assert.ok(evidence.date_only_planet_signs.length);
+  assert.equal(answer.answer_outcome, "answered");
+  assert.deepEqual(answer.answer_reading_tools, []);
+  assert.equal(answer.answer_self_birth_fields?.time, undefined);
 });
 
 test("a silent user, unrelated answer or another person's unknown time never authorizes midnight for self", async () => {

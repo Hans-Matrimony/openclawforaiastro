@@ -76,7 +76,7 @@ void test("an explicitly unavailable time gives date-only evidence without reope
     assert.equal(calls, 2);
     assert.equal(evidence[0].status, "precision_unavailable");
     assert.deepEqual(evidence[0].unavailable_fields, ["time"]);
-    assert.equal(result.answer_outcome, "calculation_unavailable");
+    assert.equal(result.answer_outcome, "answered");
     assert.deepEqual(result.answer_reading_tools, []);
     assert.match(evidence[0].reason, /Do not ask for the birth time again/);
     assert.match(evidence[0].reference_time, /^00:00 local/);
@@ -95,7 +95,7 @@ void test("a source-backed unknown self birth time survives a missing model fiel
   const {result, evidence} = await run({text: "Mujhe mera time nahin pata, date of birth pata hai"});
   assert.equal(evidence[0].status, "precision_unavailable");
   assert.deepEqual(evidence[0].unavailable_fields, ["time"]);
-  assert.equal(result.answer_outcome, "calculation_unavailable");
+  assert.equal(result.answer_outcome, "answered");
   assert.deepEqual(result.answer_reading_tools, []);
 
   const other = await run({text: "Mujhe mere bete ka time nahin pata"});

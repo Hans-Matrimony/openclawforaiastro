@@ -713,6 +713,7 @@ export async function openCalculationFlow(
           : `Your chart suggests a favorable period for marriage from ${from} to ${to}.`;
       }
     }
+    const hasDateOnlyReading = evidence.some(({ result }) => result?.date_only_planet_signs?.length > 0);
     const unattemptedFailure =
       evidence.length === 0 &&
       /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart|জন্মছক\s+হিসাব\s+করার\s+সুবিধা\s+নেই/iu.test(
@@ -755,7 +756,7 @@ export async function openCalculationFlow(
         evidence,
         outcome: needsDetails
           ? "needs_details"
-          : evidence.length && !successful.length
+          : evidence.length && !successful.length && !hasDateOnlyReading
             ? "calculation_unavailable"
             : "answered",
         tools: [...new Set(successful.map((e) => bare(e.name)))],
@@ -769,7 +770,7 @@ export async function openCalculationFlow(
           content:
             'Review factual grounding and whether the reply answers the latest question using its actual context. Report ALL independent issues in this review, including grounding when the language or script is also wrong, so one correction can address them together. Return JSON {"ok":true,"issues":[],"needs_calculation":false,"outcome":"answered"}. Also include response_language, inferred using the language rules below, in the JSON result. outcome is answered, needs_details, or calculation_unavailable. Reject invented chart facts/dates, wrong person, mislabeled D1/divisional data, lost timing bounds, unsupported save claims, wrong language or ignored parts. A personal astrology request with usable birth details must attempt the relevant calculation: if it skipped this, set ok false and needs_calculation true. A claim that calculation is not loading or unavailable requires an actual failed tool result; do not accept an unattempted calculation as an outage. A needs_birth_details result requires only its listed fields, never the whole form or fields already supplied. A tool failure is calculation_unavailable, not an answered reading; a genuine clarification is needs_details. General conversation needs no calculation. Follow-ups must use details already present, including stated times; reject redundant questions and repeated apology/promise loops that do not address the latest request. Infer response language from the latest meaningful user message; the supplied language hint applies only to neutral fragments, not complete English or regional-language sentences. Month/year summaries of calculated start and end dates are acceptable estimates; exact days are not supported event precision. General relationship periods do not establish a specific partner reconnecting, and cannot be called reunion windows. A personal chart claim requires relevant successful tool evidence. Explaining an earlier answer may reference it explicitly as a previous statement, without claiming it is newly verified. Do not reject optional wording preferences or demand a prediction where the tool supplied none. No extra questions or ritual advice are mandatory. Keep first-person persona grammar consistent: Meera uses feminine forms for a male user, Aarav masculine forms for a female user; quoted examples are not the assistant speaking as itself. Reject erotic roleplay or sexual scripts intended to arouse; warm non-explicit affection and factual sexual-health or consent discussions are allowed.' +
             automaticLanguageInstruction +
-            " Date-only planet signs in tool evidence support an approximate reading. Treat the assumed midnight as a calculator reference only. Reject claims about houses, ascendant, dashas, exact event dates, confirmed birth time or a request to provide time again when it is already explicitly unknown." +
+            " Date-only planet signs in tool evidence support an approximate reading. Mark a grounded date-only reply answered even when precise event timing is unavailable. Treat the assumed midnight as a calculator reference only. Reject claims about houses, ascendant, dashas, exact event dates, confirmed birth time or a request to provide time again when it is already explicitly unknown." +
             (practicalOfferAccepted ? " The user accepted the assistant's practical offer. Check that the reply gives a practical step; this turn needs no calculation or birth details." : "") +
             (partnerMarriageTurn ? ` ${partnerMarriageInstruction}` : ""),
         },
@@ -817,8 +818,8 @@ export async function openCalculationFlow(
             "retry_arguments",
           ].includes(e.result?.status),
       );
-      const outcome =
-        evidence.length && !successful.length
+      const dateOnlyAnswer = hasDateOnlyReading && evidence.at(-1)?.result?.status === "precision_unavailable";
+      const outcome = evidence.length && !successful.length && !dateOnlyAnswer
           ? evidence.some((e) =>
               ["needs_birth_details", "confirmation_required"].includes(e.result?.status),
             )
@@ -828,7 +829,7 @@ export async function openCalculationFlow(
                 !evidence.at(-1)?.result?.clarification_repeated
               ? "needs_details"
               : "calculation_unavailable"
-          : ["answered", "needs_details", "calculation_unavailable"].includes(review.outcome)
+          : !dateOnlyAnswer && ["answered", "needs_details", "calculation_unavailable"].includes(review.outcome)
             ? review.outcome
             : "answered";
       return {
