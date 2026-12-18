@@ -5,6 +5,7 @@ import { projectedTiming } from "./event-window-evidence.mjs";
 import { matchingFormText } from "./matching-text.mjs";
 import { createModelRequest } from "./model-request.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
+import { omitRedundantLocationDisclaimer } from "./location-outlook.mjs";
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { profileOwnershipConflict } from "./profile-ownership.mjs";
@@ -40,6 +41,7 @@ function mayPersistSelfEvidence(turns, sourceIndex) {
 }
 
 export function formatOpenCalculationBubbles(reply, tools = []) {
+  if (tools.length) reply = omitRedundantLocationDisclaimer(reply);
   const paragraphs = reply.split(/\n\s*\n/u);
   if (!tools.includes("calculate_event_timing") || paragraphs.length < 2 || /```|https?:\/\/|(?:^|\n)\s*\||^\s*[\[{]/u.test(reply)) {
     return splitReadingBubbles(reply);
