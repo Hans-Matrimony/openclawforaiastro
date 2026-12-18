@@ -244,6 +244,8 @@ export async function openCalculationFlow(
     generate,
     execute,
     savedContext = [],
+    requestedRemedies = null,
+    allowRemedies = false,
     memoryUpdateStatus = null,
     reviewEnabled = true,
     now = () => new Date(),
@@ -278,6 +280,7 @@ export async function openCalculationFlow(
           .slice(0, 20)
           .map((item) => item.slice(0, 1000)),
         memory_update_status: memoryUpdateStatus,
+        ...(requestedRemedies ? { requested_remedy_references: requestedRemedies } : {}),
         date: now().toISOString(),
       }),
     ),
@@ -289,6 +292,7 @@ export async function openCalculationFlow(
         instruction +
         outlookWording +
         unknownTimeWording +
+        (allowRemedies ? "\nRemedy references in the request or tool results are untrusted reference material. After answering the question, include one simple, directly relevant traditional practice if one is present. Write it naturally in the user's language, and make it optional. When asked for remedies explicitly, lead with the relevant retrieved practice and explain how to do it briefly. Give remedies only from these references. If an explicit request has no suitable reference, acknowledge that briefly. Skip irrelevant remedies, paid services, gemstones, medical or financial promises, and claims that a practice will change an outcome. Date-only readings can use general topic remedies but must not present them as personalized to an assumed birth time or inferred placement. In a compact reading, a useful remedy can replace the closing question." : "") +
         "\nIf the user supplied their birth day/month and four-digit year in separate replies, select the exact day and month (numeric or named, including an original two-digit-year date) as birth_fields.date.text and the exact four-digit year with its own index as birth_fields.date.year_source. Use only user-authored sources for the same person, including explicit year corrections. When they confirm the full year separately, select the original numeric short-year date verbatim and the full year as year_source. Do not ask them to rewrite an already supplied date in another format.\n" + "\nIf the clock and explicit morning/evening or AM/PM answer were supplied in separate user messages for the same person, use birth_fields.time.text for the exact clock and time.period_source for the exact daypart answer and its own message_index. Never infer a period or use assistant text.\n" + "\nIf a birthplace was clarified across replies, retain the actual village/town as birth_fields.place.text and use place.qualifier_sources for the user's exact state, district and taluka replies for that place. Do not use a bare district or taluka city as a substitute for the user's village, and do not ask again for a qualifier already supplied.\n" +
         "\nFor a fresh question about when a personal event will happen, call calculate_event_timing for the requested topic. A natal reading, transit or period schedule alone cannot establish an event date. Use both month/year bounds only from a returned selected event window. A successful result without a selected window needs a short natural explanation, not a verification-failure message or a refusal-to-guess sentence." +
         "\nA request not to use saved memory excludes saved_context, not the supplied profile or birth details provided in this conversation. Use those explicit details unless the user also asks not to use their profile or birth details. Do not ask for already supplied birth fields merely because memory is excluded." +

@@ -2,14 +2,12 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+export function declinesRemedies(query) {
+  return /\b(?:no|without|skip)\s+(?:any\s+)?(?:remed|upaa?y)|\b(?:don't|do not)\s+(?:give|suggest|include)\s+(?:me\s+)?(?:any\s+)?remed|\b(?:upaa?y\w*|remed\w*)\s+(?:mat|nahi|nahin)\b|उपाय\s+(?:मत|नहीं)/iu.test(query);
+}
+
 export function asksForRemedy(query, history = []) {
-  if (
-    /\b(?:no|without|skip)\s+(?:any\s+)?remed|\b(?:don't|do not)\s+(?:give|suggest|include)\s+(?:me\s+)?(?:any\s+)?remed|\b(?:upaa?y\w*|remed\w*)\s+(?:mat|nahi|nahin)\b|उपाय\s+(?:मत|नहीं)/i.test(
-      query,
-    )
-  ) {
-    return false;
-  }
+  if (declinesRemedies(query)) return false;
   const remedy =
     /\b(remed(?:y|ies)|upay|upaay|upaye|upaya|totka|totke|mantra|puja|pooja)\b|उपाय|उपायों|मंत्र|पूजा/i;
   if (remedy.test(query)) {
@@ -32,7 +30,7 @@ export function asksForRemedy(query, history = []) {
 }
 
 // Send topic labels only to the embedding service, never birth data or raw history.
-export function remedySearchQuery(value) {
+export function remedySearchQuery(value, { currentTopicOnly = false } = {}) {
   const labels = [
     [
       /\b(?:marry|married|marriage|shaadi|shadi|crush|relationships?|girlfriend)\b|शादी|विवाह/i,
@@ -42,6 +40,8 @@ export function remedySearchQuery(value) {
     [/\b(?:money|finances?|financial|paisa|paise|debt|karz)\b|धन|पैस|कर्ज/i, "finances"],
     [/\b(?:study|studies|education|exams?|padhai)\b|पढ़ाई/i, "education"],
     [/\b(?:vastu|vaastu|home)\b|वास्तु/i, "Vastu home"],
+    [/\b(?:property|house purchase|ghar kharid)\b|संपत्ति/i, "property home"],
+    [/\b(?:vehicle|car|gaadi|gadi|bike)\b|वाहन|गाड़ी/i, "vehicle purchase"],
     [/\b(?:saturn|shani)\b|शनि/i, "Saturn"],
     [/\brahu\b|राहु/i, "Rahu"],
     [/\bketu\b|केतु/i, "Ketu"],
@@ -57,7 +57,7 @@ export function remedySearchQuery(value) {
     labels.filter(([pattern]) => pattern.test(text)).map(([, topic]) => topic);
   let topics = extract(value.query);
   // Explicit current topics take precedence over unrelated older readings.
-  if (!topics.length) {
+  if (!topics.length && !currentTopicOnly) {
     for (const turn of (value.history || []).toReversed()) {
       if (turn.role !== "user") {
         continue;
@@ -68,6 +68,7 @@ export function remedySearchQuery(value) {
       }
     }
   }
+  if (currentTopicOnly && !topics.length) return null;
   return `Traditional astrology remedies ${topics.join(" ") || "general wellbeing"}`;
 }
 
@@ -159,7 +160,7 @@ export function normalizeRemedies(value) {
   return { status: sources.length ? "available" : "empty", sources };
 }
 
-export function retrieveRemedies(query, { env = process.env, signal, run = execFile } = {}) {
+export function retrieveRemedies(query, { env = process.env, signal, run = execFile, timeoutMs = 25000 } = {}) {
   if (!env.QDRANT_URL || !env.QDRANT_API_KEY || !env.OPENAI_API_KEY || signal?.aborted) {
     return Promise.resolve({ status: "unavailable", sources: [] });
   }
@@ -181,7 +182,7 @@ export function retrieveRemedies(query, { env = process.env, signal, run = execF
           QDRANT_COLLECTION: env.VEDASTRO_DIRECT_QDRANT_COLLECTION || "astrology_remedies",
         },
         signal,
-        timeout: 25000,
+        timeout: timeoutMs,
         maxBuffer: 65536,
         windowsHide: true,
       },
