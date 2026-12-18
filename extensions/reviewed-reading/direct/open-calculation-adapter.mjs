@@ -9,6 +9,7 @@ import { ignoresMemory } from "./context.mjs";
 import { projectedTiming } from "./event-window-evidence.mjs";
 import { matchingFormText } from "./matching-text.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
+import { omitRedundantOutlookDisclaimers } from "./location-outlook.mjs";
 import { personaInstruction } from "./persona.mjs";
 import {
   COMPANION_MODEL,
@@ -95,6 +96,7 @@ function explicitFavorabilityPrefix(paragraph, query) {
 }
 
 export function formatOpenCalculationBubbles(reply, tools = [], query = "", { companion = false } = {}) {
+  if (tools.length) reply = omitRedundantOutlookDisclaimers(reply);
   // Ordinary companion replies can contain a complete natural sentence longer
   // than the astrology bubble limit. Keep it intact rather than breaking at a
   // comma into a dangling second chat bubble; the requested word count is
