@@ -3,6 +3,9 @@ import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createProactiveHandler } from "../extensions/reviewed-reading/proactive-route.mjs";
+import { createAuxiliaryRoutes } from "../extensions/reviewed-reading/auxiliary-route.mjs";
+import { createProfileExtractionHandler } from "../extensions/reviewed-reading/profile-extraction.mjs";
+import { directReleaseEnabled } from "../extensions/reviewed-reading/direct/release.mjs";
 import {
   createDirectHandler,
   directEnabled,
@@ -20,7 +23,7 @@ function admissionSetting(env, name, defaultValue, min, max) {
   return value;
 }
 
-export function createStandaloneReplyServer({ env = process.env, calculate, generateFollowup } = {}) {
+export function createStandaloneReplyServer({ env = process.env, calculate, generateFollowup, fetchAuxiliary } = {}) {
   const token = env.ASTROFRIEND_STANDALONE_REPLY_TOKEN?.trim();
   const production = env.ASTROFRIEND_DIRECT_ENVIRONMENT === "production" ||
     env.VEDASTRO_DIRECT_ENVIRONMENT === "production";
@@ -38,14 +41,19 @@ export function createStandaloneReplyServer({ env = process.env, calculate, gene
     env, maxActive, maxQueued, queueTimeoutMs, retryAfterSeconds: 2,
   });
   const proactive = createProactiveHandler({ env, generate: generateFollowup });
+  const routes = new Map(Object.entries({
+    "/astrofriend/direct-answer": direct,
+    "/astrofriend/proactive-followup": proactive,
+    "/astrofriend/profile-extract": createProfileExtractionHandler({ env, allowUser: user => directReleaseEnabled(env, user) }),
+    ...createAuxiliaryRoutes({ env, fetchImpl: fetchAuxiliary }),
+  }));
   return createServer((req, res) => {
     if (req.url === "/health" && req.method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify({ ok: true, transport: "standalone" }));
       return;
     }
-    const route = req.url === "/astrofriend/direct-answer" ? direct
-      : req.url === "/astrofriend/proactive-followup" ? proactive : null;
+    const route = routes.get(req.url);
     if (!route) {
       res.writeHead(404).end();
       return;

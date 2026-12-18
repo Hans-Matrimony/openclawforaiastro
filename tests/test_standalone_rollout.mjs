@@ -55,3 +55,46 @@ test("staging serves new users and authenticated follow-up generation without Op
   assert.deepEqual(calls, ["fictional-app", "fictional-web", "fictional-whatsapp", "follow-up"]);
 });
 
+test("auxiliary routes keep per-request input and reject model or tool escalation", async (t) => {
+  const token = "fictional-auxiliary-token";
+  const calls = [];
+  const server = createStandaloneReplyServer({
+    env: { ASTROFRIEND_DIRECT_MODE: "staging", ASTROFRIEND_DIRECT_ENVIRONMENT: "staging",
+      ASTROFRIEND_STANDALONE_REPLY_TOKEN: token, OPENROUTER_API_KEY: "fixture-key",
+      ASTROFRIEND_CONVERSATION_MODEL: "default-model", ASTROFRIEND_AUXILIARY_CLASSIFICATION_MODEL: "classifier" },
+    fetchAuxiliary: async (url, request) => {
+      assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+      const payload = JSON.parse(request.body);
+      calls.push(payload);
+      const content = payload.messages.at(-1).content;
+      return Response.json({ choices: [{ finish_reason: content === "incomplete" ? "length" : "stop", message: { content } }] });
+    },
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const route = `http://127.0.0.1:${server.address().port}/astrofriend/completion/`;
+  const post = (task, body, auth = token) => fetch(route + task, {
+    method: "POST", headers: { Authorization: "Bearer " + auth }, body: JSON.stringify(body),
+  });
+  const input = text => ({ model: "ignored-caller-model", messages: [{ role: "user", content: text }], max_tokens: 10, temperature: 0 });
+  assert.equal((await post("classification", input("fictional-a"), "wrong")).status, 401);
+  assert.equal((await post("missing", input("fictional-a"))).status, 404);
+  assert.equal((await post("classification", { ...input("fictional-a"), tools: [] })).status, 400);
+  assert.equal((await post("classification", { ...input("fictional-a"), max_tokens: 65 })).status, 400);
+  assert.equal(calls.length, 0);
+  const tasks = ["classification", "extraction", "enforcement", "support", "preview", "nudge"];
+  for (const group of [tasks.slice(0, 3), tasks.slice(3)]) {
+    const results = await Promise.all(group.map(task => post(task, input(task))));
+    for (const [index, result] of results.entries()) {
+      assert.equal(result.status, 200);
+      assert.equal((await result.json()).choices[0].message.content, group[index]);
+    }
+  }
+  assert.equal(calls.find(body => body.messages[0].content === "classification").model, "classifier");
+  assert.equal(calls.find(body => body.messages[0].content === "support").model, "default-model");
+  const error = await post("support", input("incomplete"));
+  assert.equal(error.status, 503);
+  assert.deepEqual(await error.json(), { error: "auxiliary_completion_unavailable" });
+});
+

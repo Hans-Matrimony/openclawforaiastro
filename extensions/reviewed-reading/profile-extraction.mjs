@@ -228,12 +228,16 @@ export async function extractProfile(value, { env = process.env, fetchImpl = fet
   };
 }
 
-export function createProfileExtractionHandler({ env = process.env, ...options } = {}) {
+export function createProfileExtractionHandler({ env = process.env, allowUser, ...options } = {}) {
   return createReadingHandler(
     (value, { signal }) => extractProfile(value, { ...options, env, signal }),
     {
       maxBody: 65536,
-      validate: (value) => validateProfileInput(value, env),
+      validate: (value) => {
+        const input = validateProfileInput(value, env);
+        if (allowUser && !allowUser(input.user_id)) throw Error("Invalid profile extraction request");
+        return input;
+      },
       failureStatus: 503,
       failureCode: "profile_extraction_unavailable",
       failureCategory: directFailureCategory,
