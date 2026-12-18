@@ -88,12 +88,27 @@ test("an English timing question stays English even with a stale Hinglish hint",
       assert.match(messages[0].content, /Response language for this turn: "english"/u);
       if (++drafts === 1) return "Aapki kundli mein rishton ke sanket hain.";
       assert.match(messages.at(-1).content, /entirely in natural English/u);
-      return "Your chart suggests that emotional security matters to you in relationships.";
+      return "Your chart suggests that emotional security matters to you in relationships. Venus in Cancer is linked with that tendency.";
     },
   });
   assert.equal(drafts, 2);
   assert.equal(answer.answer_outcome, "answered");
   assert.match(answer.reply, /^Your chart suggests/u);
+});
+
+test("a timing-only draft uses the available date-only evidence on the same turn", async () => {
+  let drafts = 0;
+  const { answer } = await reading({
+    history: [], query: "Meri shaadi kab hogi? Mera janm samay nahi pata.",
+    draft(messages) {
+      if (++drafts === 1) return "Shaadi ka samay batana mumkin nahi.";
+      assert.match(messages.at(-1).content, /Lead with one named planet/u);
+      return "Shukra Kark rashi mein hai, jo rishton mein apnapan ka sanket deta hai.";
+    },
+  });
+  assert.equal(drafts, 2);
+  assert.equal(answer.answer_outcome, "answered");
+  assert.match(answer.reply, /Shukra Kark/u);
 });
 
 test("a silent user, unrelated answer or another person's unknown time never authorizes midnight for self", async () => {

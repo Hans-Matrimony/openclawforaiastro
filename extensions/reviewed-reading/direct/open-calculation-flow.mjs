@@ -508,12 +508,17 @@ export async function openCalculationFlow(
   const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn && usableSelfBirth &&
     selfEventTimingRequest(value.query, previousUser?.text);
   const [timingQuestion, clockStatement, ...extraSentences] = value.query.trim().split(/(?<=[.!?।])\s+/u);
-  const partialDateOnlyTiming = !nonReadingTurn && !previousUser && !savedContext.length &&
-    !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
-    !value.birth?.time && Boolean(value.birth?.date) !== Boolean(value.birth?.location_name) &&
-    !extraSentences.length && clockStatement && !/\p{N}/u.test(clockStatement) &&
-    selfBirthTimeUnknown([{ role: "user", text: clockStatement }]) &&
-    selfEventTimingRequest(timingQuestion);
+  const bareUnknownClock = !extraSentences.length && clockStatement && !/\p{N}/u.test(clockStatement) &&
+    selfBirthTimeUnknown([{ role: "user", text: clockStatement }]);
+  const completeDateOnly = Boolean(value.birth?.date && value.birth?.location_name);
+  const dateOnlyTiming = !nonReadingTurn && !value.profile_owner_conflict &&
+    value.profile_update_status !== "needs_confirmation" && !value.birth?.time &&
+    (completeDateOnly || (!previousUser && !savedContext.length &&
+      Boolean(value.birth?.date) !== Boolean(value.birth?.location_name))) &&
+    (bareUnknownClock ? selfEventTimingRequest(timingQuestion) :
+      completeDateOnly && /^(?:nahin? pata|nhi pata|i don['’]t know|unknown)[.!?।]*$/iu.test(value.query.trim()) &&
+        selfBirthTimeUnknown([...(value.history ?? []), { role: "user", text: value.query }]) &&
+        selfEventTimingRequest(previousUser?.text ?? ""));
   const vehicleTiming = knownSelfTiming?.topic === "vehicle";
   const matchesSelfTiming = (args) => knownSelfTiming && args.subject === "self" && args.topic === knownSelfTiming.topic &&
     (args.topic === "marriage" || args.event === knownSelfTiming.event);
@@ -563,7 +568,7 @@ export async function openCalculationFlow(
     repeatedBirthplaceFailure = false,
     selfTimingAttempted = false,
     vehicleRepair = false,
-    englishRepair = false,
+    wordingRepair = false,
     requireCalculation = false;
   const call = async (body) => {
     signal?.throwIfAborted();
@@ -578,11 +583,17 @@ export async function openCalculationFlow(
       }
     }
   };
-  if (partialDateOnlyTiming) {
-    const result = await execute("calculate_event_timing", partialDateOnlyTiming);
-    if (result?.status === "needs_birth_details") {
+  if (dateOnlyTiming) {
+    let result;
+    try {
+      result = await execute("calculate_event_timing", dateOnlyTiming);
+    } catch {
+      signal?.throwIfAborted();
+      // Let the usual tool loop handle unresolved or corrected birthplaces.
+    }
+    if (result?.status === "needs_birth_details" || result?.date_only_planet_signs?.length) {
       const tool = { id: "birth-date-intake", type: "function",
-        function: { name: "calculate_event_timing", arguments: JSON.stringify(partialDateOnlyTiming) } };
+        function: { name: "calculate_event_timing", arguments: JSON.stringify(dateOnlyTiming) } };
       evidence.push({ name: tool.function.name, result });
       messages.push({ role: "assistant", content: null, tool_calls: [tool] },
         { role: "tool", tool_call_id: tool.id, content: redact(JSON.stringify(result)) });
@@ -604,7 +615,7 @@ export async function openCalculationFlow(
       tools: nonReadingTurn ? undefined : openCalculationTools,
       tool_choice: nonReadingTurn
         ? undefined
-        : closingAcknowledgement || genericAdEntry || englishRepair || (partialDateOnlyTiming && evidence.length > 0)
+        : closingAcknowledgement || genericAdEntry || wordingRepair || (dateOnlyTiming && evidence.length > 0)
           ? "none"
           : requiredTool
             ? { type: "function", function: { name: requiredTool } }
@@ -720,10 +731,17 @@ export async function openCalculationFlow(
           hinglish: "Aapka janm kis shehar ya gaon mein hua tha?" }[language] ?? reply;
       }
     }
-    if (currentLanguage === "english" && !englishRepair && modelCalls < 6 && englishReplyMismatch(reply)) {
-      englishRepair = true;
+    const wrongEnglish = currentLanguage === "english" && englishReplyMismatch(reply);
+    const missingDateOnlyOutlook = dateOnlyTiming && latestEvidence?.date_only_planet_signs?.length &&
+      !/\b(?:sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu|shukra|budh|guru|mangal|shani|surya|chandra)\b|सूर्य|चंद्र|मंगल|बुध|गुरु|शुक्र|शनि|राहु|केतु/iu.test(reply);
+    if (!wordingRepair && modelCalls < 6 && (wrongEnglish || missingDateOnlyOutlook)) {
+      wordingRepair = true;
       messages.push({ role: "assistant", content: reply },
-        { role: "user", content: "Rewrite the reply entirely in natural English, including any question. Preserve the supplied facts and calculated evidence, and do not request details already known." });
+        { role: "user", content: [
+          wrongEnglish ? "Rewrite the reply entirely in natural English, including any question." : "",
+          missingDateOnlyOutlook ? "Lead with one named planet and its sign from the returned date-only evidence, and explain what it suggests about the user's actual topic. Avoid a timing-only refusal or a new date." : "",
+          "Preserve the supplied facts and calculated evidence, and do not request details already known.",
+        ].filter(Boolean).join(" ") });
       continue;
     }
     if (knownSelfTiming) {
