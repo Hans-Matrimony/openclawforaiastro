@@ -101,14 +101,16 @@ export function profileExtractionEnabled(userId, env) {
   );
 }
 
-export function validateProfileInput(value, env) {
+export function validateProfileInput(value, env, allowUser = profileExtractionEnabled) {
   if (
     !value ||
     Array.isArray(value) ||
     Object.keys(value).some(
       (k) => !["user_id", "message", "history", "awaiting_birth_details"].includes(k),
     ) ||
-    !profileExtractionEnabled(value.user_id, env) ||
+    typeof value.user_id !== "string" ||
+    !/^\+?[1-9]\d{9,14}$/u.test(value.user_id) ||
+    !allowUser(value.user_id, env) ||
     typeof value.message !== "string" ||
     !value.message.trim() ||
     value.message.length > 4000 ||
@@ -130,9 +132,9 @@ export function validateProfileInput(value, env) {
   return value;
 }
 
-export async function extractProfile(value, { env = process.env, fetchImpl = fetch, signal } = {}) {
+export async function extractProfile(value, { env = process.env, fetchImpl = fetch, signal, allowUser } = {}) {
   signal?.throwIfAborted();
-  validateProfileInput(value, env);
+  validateProfileInput(value, env, allowUser);
   const model = env.ASTROFRIEND_CONVERSATION_MODEL?.trim();
   const effort = env.ASTROFRIEND_CONVERSATION_REASONING_EFFORT;
   if (effort && !["none", "minimal", "low", "medium", "high"].includes(effort)) {
@@ -230,14 +232,10 @@ export async function extractProfile(value, { env = process.env, fetchImpl = fet
 
 export function createProfileExtractionHandler({ env = process.env, allowUser, ...options } = {}) {
   return createReadingHandler(
-    (value, { signal }) => extractProfile(value, { ...options, env, signal }),
+    (value, { signal }) => extractProfile(value, { ...options, env, signal, allowUser }),
     {
       maxBody: 65536,
-      validate: (value) => {
-        const input = validateProfileInput(value, env);
-        if (allowUser && !allowUser(input.user_id)) throw Error("Invalid profile extraction request");
-        return input;
-      },
+      validate: (value) => validateProfileInput(value, env, allowUser),
       failureStatus: 503,
       failureCode: "profile_extraction_unavailable",
       failureCategory: directFailureCategory,

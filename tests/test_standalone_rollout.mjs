@@ -98,3 +98,36 @@ test("auxiliary routes keep per-request input and reject model or tool escalatio
   assert.deepEqual(await error.json(), { error: "auxiliary_completion_unavailable" });
 });
 
+test("standalone profile extraction uses its own phone-scoped enrollment without sending identity upstream", async (t) => {
+  const token = "fixture-only-profile-token";
+  const user = "+12025550123";
+  const message = "I was born in Pune.";
+  let calls = 0;
+  const server = createStandaloneReplyServer({
+    env: { ASTROFRIEND_DIRECT_MODE: "pilot", ASTROFRIEND_DIRECT_ENVIRONMENT: "staging",
+      ASTROFRIEND_DIRECT_TEST_USERS: user, ASTROFRIEND_STANDALONE_REPLY_TOKEN: token,
+      OPENROUTER_API_KEY: "fixture-key", ASTROFRIEND_CONVERSATION_MODEL: "default-model" },
+    fetchProfile: async (_url, options) => {
+      calls++;
+      const data = JSON.parse(JSON.parse(options.body).messages.at(-1).content);
+      assert.equal(data.message, message);
+      assert.equal(data.user_id, undefined);
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content: '{"profiles":[]}' } }] });
+    },
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const endpoint = `http://127.0.0.1:${server.address().port}/astrofriend/profile-extract`;
+  const post = (user_id, auth = token) => fetch(endpoint, { method: "POST", headers: { Authorization: `Bearer ${auth}` },
+    body: JSON.stringify({ user_id, message, history: [], awaiting_birth_details: true }) });
+  assert.equal((await post(user, "invalid")).status, 401);
+  assert.equal((await post("+12025550124")).status, 400);
+  assert.equal((await post("fictional-user")).status, 400);
+  assert.equal(calls, 0);
+  const accepted = await post(user);
+  assert.equal(accepted.status, 200);
+  assert.equal((await accepted.json()).schema, "profile-extraction-v1");
+  assert.equal(calls, 1);
+});
+

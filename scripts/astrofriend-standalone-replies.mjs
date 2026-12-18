@@ -23,7 +23,7 @@ function admissionSetting(env, name, defaultValue, min, max) {
   return value;
 }
 
-export function createStandaloneReplyServer({ env = process.env, calculate, generateFollowup, fetchAuxiliary } = {}) {
+export function createStandaloneReplyServer({ env = process.env, calculate, generateFollowup, fetchAuxiliary, fetchProfile } = {}) {
   const token = env.ASTROFRIEND_STANDALONE_REPLY_TOKEN?.trim();
   const production = env.ASTROFRIEND_DIRECT_ENVIRONMENT === "production" ||
     env.VEDASTRO_DIRECT_ENVIRONMENT === "production";
@@ -44,7 +44,9 @@ export function createStandaloneReplyServer({ env = process.env, calculate, gene
   const routes = new Map(Object.entries({
     "/astrofriend/direct-answer": direct,
     "/astrofriend/proactive-followup": proactive,
-    "/astrofriend/profile-extract": createProfileExtractionHandler({ env, allowUser: user => directReleaseEnabled(env, user) }),
+    "/astrofriend/profile-extract": createProfileExtractionHandler({
+      env, fetchImpl: fetchProfile, allowUser: user => directReleaseEnabled(env, user.startsWith("+") ? user : `+${user}`),
+    }),
     ...createAuxiliaryRoutes({ env, fetchImpl: fetchAuxiliary }),
   }));
   return createServer((req, res) => {
