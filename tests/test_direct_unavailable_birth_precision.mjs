@@ -70,7 +70,7 @@ async function run({ availability, place = "Amritsar", role = "user", text = "No
   return { result, evidence, calls };
 }
 
-void test("an explicitly unavailable time does not reopen collection or become a calculated reading", async () => {
+void test("an explicitly unavailable time gives date-only evidence without reopening time collection", async () => {
   for (const text of ["No sure", "not sure", "Time maloom nahi"]) {
     const { result, evidence, calls } = await run({ availability: "unavailable", text });
     assert.equal(calls, 2);
@@ -78,7 +78,9 @@ void test("an explicitly unavailable time does not reopen collection or become a
     assert.deepEqual(evidence[0].unavailable_fields, ["time"]);
     assert.equal(result.answer_outcome, "calculation_unavailable");
     assert.deepEqual(result.answer_reading_tools, []);
-    assert.match(evidence[0].reason, /Do not ask.*return/);
+    assert.match(evidence[0].reason, /Do not ask for the birth time again/);
+    assert.match(evidence[0].reference_time, /^00:00 local/);
+    assert.ok(evidence[0].date_only_planet_signs.length > 0);
   }
 });
 
@@ -106,8 +108,8 @@ void test("a missing birthplace is collected without reopening an explicitly una
   assert.deepEqual(evidence[0].fields, ["place"]);
   assert.deepEqual(evidence[0].unavailable_fields, ["time"]);
   assert.equal(result.answer_outcome, "needs_details");
-  assert.match(evidence[0].reason, /does not restore this missing precision/);
-  assert.match(evidence[0].reason, /Do not promise a partial chart or event timing/);
+  assert.match(evidence[0].reason, /general date-only reading can continue/);
+  assert.match(evidence[0].reason, /Do not promise exact event timing/);
 });
 
 void test("unknown-time and ambiguous-place follow-ups keep the calculator's capability boundary in the initial draft", async () => {
@@ -138,13 +140,13 @@ void test("unknown-time and ambiguous-place follow-ups keep the calculator's cap
           assert.equal(context.latest_message, query);
           assert.match(
             body.messages[0].content,
-            /Collecting a missing birthplace does not restore an unknown clock/,
+            /Collecting a missing birthplace supports a general reading/,
           );
           assert.match(
             body.messages[0].content,
-            /Do not promise a partial chart, a timing calculation or an event window/,
+            /Only a new user-supplied clock can support precise timing, a house reading or an event window/,
           );
-          assert.match(body.messages[0].content, /if already acknowledged.*without repeating it/);
+          assert.match(body.messages[0].content, /already been acknowledged.*without repeating it/);
           assert.match(body.messages[0].content, /End the reply immediately after the missing-field question or form/);
           assert.match(body.messages[0].content, /place names, abbreviations/);
           assert.match(

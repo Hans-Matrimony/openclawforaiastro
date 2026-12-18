@@ -6,6 +6,7 @@ import { matchingFormText } from "./matching-text.mjs";
 import { createModelRequest } from "./model-request.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
 import { omitRedundantLocationDisclaimer } from "./location-outlook.mjs";
+import { dateOnlyBirthOutlook, selectedBirthTimeUnknown, selfBirthTimeUnknown } from "./unknown-birth-time.mjs";
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { profileOwnershipConflict } from "./profile-ownership.mjs";
@@ -168,6 +169,7 @@ export async function openCalculationAnswer(
   const selfBirth = { ...value.birth };
   const birthFields = {};
   const birthTurns = [...(value.history ?? []).slice(-20), {role:"user",text:value.query}];
+  const unknownSelfTime = selfBirthTimeUnknown(birthTurns);
   const canExportBirth = !ownerConflict && ["web", "app"].includes(value.reply_surface);
   const model =
     env.ASTROFRIEND_READING_WRITER_MODEL ||
@@ -336,6 +338,9 @@ export async function openCalculationAnswer(
         // An explicit user statement can close an unavailable time without
         // supplying a clock or reopening the form. It never replaces a value.
         if (field === "time" && selected.availability === "unavailable") {
+          if (!selectedBirthTimeUnknown(selected.text)) {
+            return { status: "retry_arguments", field, reason: "Use unavailable only when the user explicitly says the time is unknown. Preserve any time or range they supplied." };
+          }
           unavailableFields.add(field);
           continue;
         }
@@ -517,22 +522,13 @@ export async function openCalculationAnswer(
       // The drafter can omit a time argument even when the user already
       // said their own birth time is unknown. Keep that user evidence scoped
       // to self and never override a usable clock or another person's chart.
-      if (subject === "self" && fields.includes("time") &&
-          [...(value.history ?? []).slice(-20), {role:"user",text:value.query}].some(({role,text}) =>
-            role === "user" && /^\s*(?:(?:mujhe\s+)?mer[ai]\s+(?:jan(?:am|m)\s+)?(?:birth\s+)?(?:time|samay)\s+(?:nahi+n?|nhi)\s+pata\b|i\s+(?:do\s+not|don['’]t)\s+know\s+my\s+birth\s+time\b|मुझे\s+(?:अपना|मेरा)\s+जन्म\s*समय\s+नहीं\s+पता)/iu.test(String(text ?? "")))) {
+      if (subject === "self" && fields.includes("time") && unknownSelfTime) {
         unavailableFields.add("time");
       }
       const unavailable = fields.filter((field) => unavailableFields.has(field));
       const needed = fields.filter((field) => !unavailableFields.has(field));
       if (unavailable.length && !needed.length) {
-        return {
-          status: "precision_unavailable",
-          unavailable_fields: unavailable,
-          reason:
-            "The user already said these birth fields are unavailable: " +
-            unavailable.join(", ") +
-            ". Do not ask for them again or suggest returning with them later. No exact chart or timing was calculated. If timing is the only question, give one short sentence about the unavailable precision and end there. Otherwise answer the supported or practical part, or ask one relevant question about the person's current situation if their request was broad. An unavailable birth time is a limit of the reading, not a service error. Do not add a generic calculation failure, restate stored details, or switch the language or script in the final sentence. Omit refusal-to-guess sentences, verification language and certainty disclaimers. Do not reopen birth collection or invent a clock/date.",
-        };
+        return dateOnlyBirthOutlook(subject, sourceDate(supplied.date), supplied.location_name);
       }
       return {
         status: "needs_birth_details",
@@ -544,7 +540,7 @@ export async function openCalculationAnswer(
           (unavailable.length
             ? ". Already declared unavailable; do not request again: " +
               unavailable.join(", ") +
-              ". Collecting the remaining fields does not restore this missing precision. Do not promise a partial chart or event timing after those fields are supplied"
+              ". A general date-only reading can continue after the remaining fields are supplied. Do not promise exact event timing"
             : "") +
           ". First inspect ordered user replies and use birth_fields for each listed field with exact user-written text and source index. If a listed time is explicitly unknown or declined, select that user statement with birth_fields.time.availability unavailable instead of asking for it. Raw birth_date/birth_time/location_name arguments do not fill self fields. Source-checked fields are retained for this turn. Ask only for a genuinely absent or ambiguous field; keep the pending question. Never guess a two-digit year's century or restart the form.",
       };

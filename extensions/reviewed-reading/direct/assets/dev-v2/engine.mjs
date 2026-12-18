@@ -330,6 +330,15 @@ function parseBirth(dateStr, timeStr, locationName) {
   return localBirthTime(Date.UTC(yyyy, mm - 1, dd, hh, mi), loc);
 }
 
+export function dateOnlyPlanetSigns(date, location) {
+  const midnight = parseBirth(date, "00:00", location);
+  const endOfDay = parseBirth(date, "23:59", location);
+  const start = planetPositions(julianDay(midnight.utc));
+  const endSigns = new Map(planetPositions(julianDay(endOfDay.utc)).map(({ name, longitude }) => [name, signIndex(longitude)]));
+  return start.filter(({ name, longitude }) => signIndex(longitude) === endSigns.get(name))
+    .map(({ name, longitude }) => ({ planet: name, sign: SIGNS[signIndex(longitude)] }));
+}
+
 function fmtChart(r, label) {
   return {
     label,
