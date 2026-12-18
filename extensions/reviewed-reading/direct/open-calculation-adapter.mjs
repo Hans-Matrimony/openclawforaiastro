@@ -864,7 +864,7 @@ export async function openCalculationAnswer(
       answer_outcome: result.outcome,
       answer_usage: usage,
       answer_validation: [
-        reviewEnabled ? "open_calculation_evidence_reviewed" : "open_calculation_direct_writer",
+        result.reviewed ? "open_calculation_evidence_reviewed" : "open_calculation_source_checked",
       ],
       answer_response_flow: "open_calculation",
       ...(Object.keys(birthFields).length ? {answer_self_birth_fields:birthFields} : {}),

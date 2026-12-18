@@ -387,13 +387,14 @@ export async function openCalculationFlow(
     }
     const successful = evidence.filter(e => !["unavailable","needs_birth_details","precision_unavailable","confirmation_required","retry_arguments"].includes(e.result?.status));
     const needsDetails = latest && (["needs_birth_details","confirmation_required"].includes(latest.status) || latest.reason_code === "birthplace_unresolved");
-    const result = () => ({
+    const result = (reviewed) => ({
       reply, modelCalls, evidence,
       tools: [...new Set(successful.map(e => bare(e.name)))],
       outcome: needsDetails ? "needs_details" : evidence.length && !successful.length ? "calculation_unavailable" : "answered",
+      reviewed,
     });
     if (!reviewEnabled) {
-      return result();
+      return result(false);
     }
     const reviewed = await call({
       messages: [
@@ -424,7 +425,7 @@ export async function openCalculationFlow(
       review.issues.push(scriptIssue);
     }
     if (review.ok === true && Array.isArray(review.issues) && review.issues.length === 0) {
-      return result();
+      return result(true);
     }
     if (repairs++ >= 1 || !Array.isArray(review.issues)) {
       throw Error("Open calculation factual review failed");
