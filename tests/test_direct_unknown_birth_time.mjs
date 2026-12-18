@@ -35,6 +35,7 @@ test("unknown birth time uses midnight for date-only planet signs without export
   assert.deepEqual(evidence.unavailable_fields, ["time"]);
   assert.ok(evidence.date_only_planet_signs.some(({ planet }) => planet === "Sun"));
   assert.ok(evidence.date_only_planet_signs.every(row => Object.keys(row).sort().join(",") === "planet,sign"));
+  assert.equal(answer.answer_outcome, "answered");
   assert.deepEqual(answer.answer_reading_tools, []);
   assert.equal(answer.answer_fresh_self_birth, undefined);
   assert.equal(answer.answer_self_birth_fields?.time, undefined);
