@@ -122,6 +122,10 @@ export function explicitEnglishReplyMismatch(value, reply) {
   ) {
     return false;
   }
+  return englishReplyMismatch(reply);
+}
+
+export function englishReplyMismatch(reply) {
   const prose = reply.replace(/```[^]*?```|[“"][^”"]*[”"]/gu, "");
   return (
     /[\u0900-\u097f]/u.test(prose) ||

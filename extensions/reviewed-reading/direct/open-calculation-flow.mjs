@@ -4,9 +4,9 @@ import { conversationRepairInstruction } from "./companion-style.mjs";
 import { eventWindowReplyIssue } from "./event-window-evidence.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { outlookWording } from "./location-outlook.mjs";
-import { unknownTimeWording } from "./unknown-birth-time.mjs";
+import { selfBirthTimeUnknown, unknownTimeWording } from "./unknown-birth-time.mjs";
 import { acceptsPracticalOffer, isBusinessDiagnosis } from "./practical-followup.mjs";
-import { automaticLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
+import { automaticLanguageInstruction, currentResponseLanguage, englishReplyMismatch, responseLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
 
 const chartNames = new Set([
@@ -398,6 +398,10 @@ export async function openCalculationFlow(
     redact = (text) => text,
   } = {},
 ) {
+  const explicitLanguage = currentResponseLanguage({ ...value, language: undefined });
+  const englishUnknownTimeQuestion =
+    /^(?:when (?:will|might) i (?:get married|marry)\??)\s+(?:i (?:don['’]t|do not) know my birth time|my birth time is unknown)[.!?]*$/iu.test(value.query.trim());
+  const currentLanguage = explicitLanguage ?? (englishUnknownTimeQuestion ? "english" : undefined);
   const envelope = JSON.parse(
     redact(
       JSON.stringify({
@@ -418,7 +422,7 @@ export async function openCalculationFlow(
         user_context: {
           name: value.user_name ?? null,
           gender: value.user_gender ?? null,
-          neutral_fragment_language_hint: value.language ?? null,
+          neutral_fragment_language_hint: currentLanguage ?? value.language ?? null,
         },
         // Keep the speaker separate from the user whose chart is being read.
         assistant_identity:
@@ -454,10 +458,11 @@ export async function openCalculationFlow(
         "\nIf a stored self birth field is invalid but the same user already supplied its complete correction in user-authored history, use birth_fields for ONLY that field, copying the exact source substring and index. Never infer a two-digit year's century. All three birth_fields are required for another person. An invalid self field does not make the other saved fields missing. Never mix people or change a valid self profile from a relative's details.\n" +
         "\nContinue the pending reply once its required fields are available. Name, gender and religion are optional for a chart reading. Use the user's supplied town or city when it resolves without needing a house number, hospital, street, landmark, postal code, or more local precision. Preserve meaningful district and state qualifiers and never guess a nearby town. A missing detail only blocks the part of the answer that needs it; answer other supported parts directly and offer practical context if appropriate. An unknown or declined time is already resolved as unavailable, not a field to request again. When genuinely missing fields are needed, use the existing fillable format with one line per required field: Date of Birth:, Time:, Place of Birth:. Translate the labels into the conversation's language. Accept ordinary sentences and split replies, and do not ask for optional profile details, extra location precision, repeated AM/PM confirmation or known information.\n" +
         "\nA simple acknowledgment or thanks such as 'Ok', 'Ok Thanks', or 'No thanks' acknowledges the preceding answer; it does not request more advice or resume an earlier reading. Reply briefly in the latest meaningful user's language: after an English exchange, 'Ok' stays English, not 'Theek hai' because of the user's name. Do not repeat already-given warnings, privacy advice, predictions, payment invitations or birth-detail requests. Do not add a calculation or close the conversation unless the user is leaving. Only a new or explicit reading request calls for its relevant calculation. Answer a real payment question as a payment question.\n" +
-        "\nWhen you need an intake clarification, give any supported answer first. End the reply immediately after the missing-field question or form. When a user asks whether a child's or relative's birthday can describe the user, keep those people distinct. If the user has already said their own birth time is unavailable, do not offer a birth-date-only kundli, personality reading or forecast from either person's date. Offer to discuss the user's actual concern in the established language and script. If the user confirms a date already shared after an earlier unsupported offer, move forward with that practical conversation. Do not repeat the date, reopen intake, or report a generic calculation outage.\n" +
+        "\nWhen you need an intake clarification, give any supported answer first. End the reply immediately after the missing-field question or form. Keep a child's or relative's birth details separate from the user's own. Use the user's own date-only evidence when the tool returns it. Do not offer a full kundli or a precise forecast from it. Do not repeat a known date, reopen completed intake, or report a generic calculation outage.\n" +
         personaInstruction(value) +
         conversationRepairInstruction +
         automaticLanguageInstruction +
+        (currentLanguage ? "\nThe language for this turn is resolved. Follow it for every part of the reply.\n" + responseLanguageInstruction({ language: currentLanguage }) : "") +
         "\nUse assistant_identity for your own first-person grammar; user_context.gender describes the user, not the speaker. Keep that distinction after calculation results too. Respectful address is mandatory in Hinglish, including affectionate exchanges: use aap, aapka, aapki, aapke and matching polite verbs, never tum, tumhara, tumhari, tu, tera or tujhe. Do not mirror informal address from the user. For a regional language use its respectful equivalent. A warm tone does not require changing pronouns. If a useful follow-up is appropriate after a no-window answer, include one context-specific question about the real decision, not another birth-details request. Do not force a question when the user declined it.\n",
     },
     { role: "user", content: JSON.stringify(envelope) },
@@ -502,6 +507,13 @@ export async function openCalculationFlow(
     Boolean(birthKey(value.birth));
   const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn && usableSelfBirth &&
     selfEventTimingRequest(value.query, previousUser?.text);
+  const [timingQuestion, clockStatement, ...extraSentences] = value.query.trim().split(/(?<=[.!?।])\s+/u);
+  const partialDateOnlyTiming = !nonReadingTurn && !previousUser && !savedContext.length &&
+    !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
+    !value.birth?.time && Boolean(value.birth?.date) !== Boolean(value.birth?.location_name) &&
+    !extraSentences.length && clockStatement && !/\p{N}/u.test(clockStatement) &&
+    selfBirthTimeUnknown([{ role: "user", text: clockStatement }]) &&
+    selfEventTimingRequest(timingQuestion);
   const vehicleTiming = knownSelfTiming?.topic === "vehicle";
   const matchesSelfTiming = (args) => knownSelfTiming && args.subject === "self" && args.topic === knownSelfTiming.topic &&
     (args.topic === "marriage" || args.event === knownSelfTiming.event);
@@ -551,6 +563,7 @@ export async function openCalculationFlow(
     repeatedBirthplaceFailure = false,
     selfTimingAttempted = false,
     vehicleRepair = false,
+    englishRepair = false,
     requireCalculation = false;
   const call = async (body) => {
     signal?.throwIfAborted();
@@ -565,6 +578,16 @@ export async function openCalculationFlow(
       }
     }
   };
+  if (partialDateOnlyTiming) {
+    const result = await execute("calculate_event_timing", partialDateOnlyTiming);
+    if (result?.status === "needs_birth_details") {
+      const tool = { id: "birth-date-intake", type: "function",
+        function: { name: "calculate_event_timing", arguments: JSON.stringify(partialDateOnlyTiming) } };
+      evidence.push({ name: tool.function.name, result });
+      messages.push({ role: "assistant", content: null, tool_calls: [tool] },
+        { role: "tool", tool_call_id: tool.id, content: redact(JSON.stringify(result)) });
+    }
+  }
   while (modelCalls < 7) {
     // Reserve five calls: draft, review, a missing calculation if requested by
     // review, corrected draft, final review. Four reserved calls stranded a
@@ -581,7 +604,7 @@ export async function openCalculationFlow(
       tools: nonReadingTurn ? undefined : openCalculationTools,
       tool_choice: nonReadingTurn
         ? undefined
-        : closingAcknowledgement || genericAdEntry
+        : closingAcknowledgement || genericAdEntry || englishRepair || (partialDateOnlyTiming && evidence.length > 0)
           ? "none"
           : requiredTool
             ? { type: "function", function: { name: requiredTool } }
@@ -683,6 +706,25 @@ export async function openCalculationFlow(
     );
     if (!reply) {
       throw Error("Empty open calculation answer");
+    }
+    const latestEvidence = evidence.at(-1)?.result;
+    if (latestEvidence?.status === "needs_birth_details" && latestEvidence.fields?.length === 1 &&
+        latestEvidence.unavailable_fields?.includes("time")) {
+      const language = currentLanguage ?? value.language;
+      const [field] = latestEvidence.fields;
+      if (field === "date" && !/(?:jan(?:am|m)[\s-]*(?:ki\s+)?(?:tithi|tareekh|tarikh)|date of birth|birth date|जन्म\s*(?:की\s*)?(?:तिथि|तारीख))[^.!?।]{0,25}(?:\?|बताइए|बताएं|\b(?:bataiye|batao|dijiye)\b)|(?:share|provide) (?:your )?(?:date of birth|birth date)/iu.test(reply)) {
+        reply = { english: "What is your date of birth?", hindi: "आपकी जन्म तारीख क्या है?",
+          hinglish: "Aapki janm ki tareekh kya hai?" }[language] ?? reply;
+      } else if (field === "place" && !/(?:stha+n|sthal|gaon|shehar|shahar|city|village|place|born|स्थान|शहर|गाँव)[^.!?।]{0,45}(?:\?|बताइए|बताएं|\b(?:bataiye|batao|dijiye)\b)|(?:share|provide) (?:your )?birthplace/iu.test(reply)) {
+        reply = { english: "Which city or village were you born in?", hindi: "आपका जन्म किस शहर या गाँव में हुआ था?",
+          hinglish: "Aapka janm kis shehar ya gaon mein hua tha?" }[language] ?? reply;
+      }
+    }
+    if (currentLanguage === "english" && !englishRepair && modelCalls < 6 && englishReplyMismatch(reply)) {
+      englishRepair = true;
+      messages.push({ role: "assistant", content: reply },
+        { role: "user", content: "Rewrite the reply entirely in natural English, including any question. Preserve the supplied facts and calculated evidence, and do not request details already known." });
+      continue;
     }
     if (knownSelfTiming) {
       const timing = evidence.findLast(({ name, result }) => name === "calculate_event_timing" &&
