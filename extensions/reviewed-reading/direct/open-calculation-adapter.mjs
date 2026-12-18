@@ -540,7 +540,7 @@ export async function openCalculationAnswer(
           (unavailable.length
             ? ". Already declared unavailable; do not request again: " +
               unavailable.join(", ") +
-              ". A general date-only reading can continue after the remaining fields are supplied. Do not promise exact event timing"
+              ". A general date-only reading can continue after the user supplies the listed fields. Ask directly for those fields. If only place is missing, ask for the birth city or village. Do not promise exact event timing"
             : "") +
           ". First inspect ordered user replies and use birth_fields for each listed field with exact user-written text and source index. If a listed time is explicitly unknown or declined, select that user statement with birth_fields.time.availability unavailable instead of asking for it. Raw birth_date/birth_time/location_name arguments do not fill self fields. Source-checked fields are retained for this turn. Ask only for a genuinely absent or ambiguous field; keep the pending question. Never guess a two-digit year's century or restart the form.",
       };

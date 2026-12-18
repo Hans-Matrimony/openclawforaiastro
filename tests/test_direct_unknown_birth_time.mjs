@@ -27,7 +27,10 @@ async function reading({ history = [unknown], birth = { date, location_name: "De
           arguments: JSON.stringify({ subject: "self", topic: "marriage", event: "marriage" }) },
       }] } }] });
       evidence = JSON.parse(latestTool.content);
-      return Response.json({ choices: [{ finish_reason: "stop", message: { content: "Shaadi ke baare mein ek aam reading de sakti hoon." } }] });
+      const content = evidence.status === "needs_birth_details"
+        ? "Aapka janm kis shehar ya gaon mein hua tha?"
+        : "Rishton mein khulkar baat karna aapke liye khaas ahmiyat rakh sakta hai.";
+      return Response.json({ choices: [{ finish_reason: "stop", message: { content } }] });
     },
   });
   return { evidence, answer };
@@ -47,10 +50,12 @@ test("unknown birth time uses midnight for date-only planet signs without export
 });
 
 test("explicitly unknown time stays closed when birthplace is still missing", async () => {
-  const { evidence } = await reading({ birth: { date } });
+  const { evidence, answer } = await reading({ birth: { date } });
   assert.deepEqual(evidence.fields, ["place"]);
   assert.deepEqual(evidence.unavailable_fields, ["time"]);
   assert.equal(evidence.reference_time, undefined);
+  assert.equal(answer.answer_outcome, "needs_details");
+  assert.match(answer.reply, /kis shehar ya gaon/u);
 });
 
 test("optional review does not classify usable date-only evidence as a failed calculation", async () => {
