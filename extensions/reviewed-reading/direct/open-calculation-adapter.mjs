@@ -10,6 +10,7 @@ import { projectedTiming } from "./event-window-evidence.mjs";
 import { matchingFormText } from "./matching-text.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
 import { omitRedundantOutlookDisclaimers } from "./location-outlook.mjs";
+import { dateOnlyBirthOutlook, selectedBirthTimeUnknown, selfBirthTimeUnknown } from "./unknown-birth-time.mjs";
 import { personaInstruction } from "./persona.mjs";
 import {
   COMPANION_MODEL,
@@ -233,6 +234,7 @@ export async function openCalculationAnswer(
   let freshSelfBirth;
   const birthFields = {};
   const birthTurns = [...(value.history ?? []).slice(-20), {role:"user",text:value.query}];
+  const unknownSelfTime = selfBirthTimeUnknown(birthTurns);
   const canExportBirth = ["web", "app"].includes(value.reply_surface);
   function rememberFreshSelf(subject, birth, row) {
     if (!canExportBirth || value.birth || subject !== "self" || !chartFactorEvidence([row])) return;
@@ -397,6 +399,9 @@ export async function openCalculationAnswer(
         // An explicit user statement can close an unavailable time without
         // supplying a clock or reopening the form. It never replaces a value.
         if (field === "time" && selected.availability === "unavailable") {
+          if (!selectedBirthTimeUnknown(selected.text)) {
+            return { status: "retry_arguments", field, reason: "Use unavailable only when the user explicitly says the time is unknown. Preserve any time or range they supplied." };
+          }
           unavailableFields.add(field);
           continue;
         }
@@ -557,17 +562,11 @@ export async function openCalculationAnswer(
       if (!supplied?.location_name?.trim() || supplied.location_name.toLowerCase() === "unknown") {
         fields.push("place");
       }
+      if (subject === "self" && fields.includes("time") && unknownSelfTime) unavailableFields.add("time");
       const unavailable = fields.filter((field) => unavailableFields.has(field));
       const needed = fields.filter((field) => !unavailableFields.has(field));
       if (unavailable.length && !needed.length) {
-        return {
-          status: "precision_unavailable",
-          unavailable_fields: unavailable,
-          reason:
-            "The user already said these birth fields are unavailable: " +
-            unavailable.join(", ") +
-            ". Do not ask for them again or suggest returning with them later. No exact chart or timing was calculated. If timing is the only question, give one short sentence about the unavailable precision and end there. Otherwise answer the supported or practical part. Omit refusal-to-guess sentences, verification language and certainty disclaimers. Do not reopen birth collection or invent a clock/date.",
-        };
+        return dateOnlyBirthOutlook(subject, sourceDate(supplied.date), supplied.location_name);
       }
       return {
         status: "needs_birth_details",
@@ -579,7 +578,7 @@ export async function openCalculationAnswer(
           (unavailable.length
             ? ". Already declared unavailable; do not request again: " +
               unavailable.join(", ") +
-              ". Collecting the remaining fields does not restore this missing precision. Do not promise a partial chart or event timing after those fields are supplied"
+              ". A general date-only reading can continue after the remaining fields are supplied. Do not promise exact event timing"
             : "") +
           ". First inspect ordered user replies and use birth_fields for each listed field with exact user-written text and source index. If a listed time is explicitly unknown or declined, select that user statement with birth_fields.time.availability unavailable instead of asking for it. Raw birth_date/birth_time/location_name arguments do not fill self fields. Source-checked fields are retained for this turn. Ask only for a genuinely absent or ambiguous field; keep the pending question. Never guess a two-digit year's century or restart the form.",
       };
