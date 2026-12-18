@@ -21,6 +21,7 @@ import {
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { currentResponseLanguage, explicitEnglishReplyMismatch, responseScriptIssue } from "./response-language.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
+import { asksForRemedy, declinesRemedies, normalizeRemedies, remedySearchQuery, retrieveRemedies } from "./remedies.mjs";
 import { createTools } from "./tools.mjs";
 import {
   interpretationFeatures,
@@ -197,6 +198,7 @@ export async function openCalculationAnswer(
     env,
     fetchImpl = fetch,
     makeTools = createTools,
+    remedyLookup = retrieveRemedies,
     memory,
     savedContext = [],
     memoryUpdateStatus,
@@ -221,6 +223,19 @@ export async function openCalculationAnswer(
     toolRunners = new Map(),
     knowledgeCache = new Map();
   const reviewEnabled = env.ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED !== "0";
+  const remedyEnabled = env.VEDASTRO_DIRECT_ENVIRONMENT === "development" &&
+    (!env.ASTROFRIEND_DIRECT_ENVIRONMENT || env.ASTROFRIEND_DIRECT_ENVIRONMENT === "staging") &&
+    !declinesRemedies(value.query);
+  const remedyRequested = remedyEnabled && asksForRemedy(value.query, value.history);
+  let remedyEvidence;
+  const loadRemedies = async (query) => {
+    try {
+      return normalizeRemedies(await remedyLookup(query, { env, signal, timeoutMs: 6500 }));
+    } catch {
+      return { status: "unavailable", sources: [] };
+    }
+  };
+  const requestedRemedies = remedyRequested ? await loadRemedies(remedySearchQuery(value)) : null;
   // Only editorial examples are reused, within this answer. Calculations and
   // each area's applicability remain separate from the retrieval cache.
   const knowledgeFor = (row) => {
@@ -698,7 +713,19 @@ export async function openCalculationAnswer(
           : ""),
     };
   };
-  const decision = decisionRoutingEnabled(env)
+  const runWithRemedies = async (name, args) => {
+    const result = await run(name, args);
+    if (!remedyEnabled || remedyRequested || !(result?.chart_factors || result?.event_timing || result?.date_only_planet_signs)) {
+      return result;
+    }
+    const query = remedySearchQuery(value, { currentTopicOnly: true }) ??
+      remedySearchQuery({ query: args.topic ?? "" }, { currentTopicOnly: true });
+    if (!query) return result;
+    remedyEvidence ??= loadRemedies(query);
+    const references = await remedyEvidence;
+    return references.status === "available" ? { ...result, remedy_references: references } : result;
+  };
+  const decision = !remedyRequested && decisionRoutingEnabled(env)
     ? await decideCompanion(value, { env, fetchImpl, signal, redact })
     : null;
   // A low-confidence decision language must not erase an established native
@@ -721,11 +748,13 @@ export async function openCalculationAnswer(
     openCalculationFlow(value, {
       reviewEnabled,
       savedContext,
+      requestedRemedies,
+      allowRemedies: remedyEnabled,
       memoryUpdateStatus,
       signal,
       now,
       redact,
-      execute: run,
+      execute: runWithRemedies,
       generate: async ({ review, ...body }) => {
         const selected = review ? env.ASTROFRIEND_REVIEW_MODEL || model : selectedWriter;
         const response = await fetchImpl("https://openrouter.ai/api/v1/chat/completions", {
@@ -856,8 +885,10 @@ export async function openCalculationAnswer(
         }
       }
     }
+    const remedies = requestedRemedies ?? (remedyEvidence ? await remedyEvidence : null);
     return {
       schema: "vedastro-direct-reply-v1",
+      ...(remedies ? { answer_remedy_status: remedies.status, answer_remedy_sources: remedies.sources.length } : {}),
       reply: formatOpenCalculationBubbles(result.reply, result.tools, value.query, { companion: decision?.companion === true }),
       answer_model_calls: decision ? usage.length : result.modelCalls,
       answer_cache_hits: 0,
