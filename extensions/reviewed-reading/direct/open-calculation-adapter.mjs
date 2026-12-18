@@ -17,6 +17,28 @@ import { userSourceText } from "./user-source-text.mjs";
 // Keep a generated opening range/reason together when it fits the normal
 // first-bubble budget; subsequent verdict and follow-up paragraphs stay intact.
 // Presentation never adds, reverses or infers a chart conclusion.
+const otherPerson = /\b(?:partner|wife|husband|girlfriend|boyfriend|friend|mother|father|sister|brother|daughter|son|pati|patni|dost|bete|beti|bhai|behen|uski|uska|unki|unka|his|her|their)\b|बेट[ाीे]|पत्नी|पति|बहन|भाई|उसक[ाीे]|उनक[ाीे]/iu;
+const ownershipTopic = /\b(?:birth|dob|born|janm|janam|kundli|chart|shaadi|shadi|marriage|career|job|naukri|naam|name)\b|जन्म|कुंडली|शादी|नाम/iu;
+const ownDeclaration = /\b(?:my|meri|mera|mere|apni)\s+(?:birth|janm|janam|kundli|chart|shaadi|shadi|marriage|career|job|naukri)\b|मेर[ाीे]\s+(?:जन्म|कुंडली|शादी)|अपनी\s+(?:जन्म|कुंडली)/iu;
+
+function mayPersistSelfEvidence(turns, sourceIndex) {
+  const source = turns[sourceIndex]?.text ?? "";
+  if (otherPerson.test(source)) return false;
+  for (let index = sourceIndex; index >= 0; index--) {
+    const turn = turns[index];
+    if (!turn) continue;
+    const text = turn.text.trim();
+    if (turn.role === "assistant") {
+      if (otherPerson.test(text) && ownershipTopic.test(text) &&
+          /(?:share|provide|send|give|details|bataye|batao|bhej|बताइए|बताएं)/iu.test(text)) return false;
+      continue;
+    }
+    if (otherPerson.test(text) && (ownershipTopic.test(text) || text.split(/\s+/u).length <= 3)) return false;
+    if (ownDeclaration.test(text)) return true;
+  }
+  return true;
+}
+
 export function formatOpenCalculationBubbles(reply, tools = []) {
   const paragraphs = reply.split(/\n\s*\n/u);
   if (!tools.includes("calculate_event_timing") || paragraphs.length < 2 || /```|https?:\/\/|(?:^|\n)\s*\||^\s*[\[{]/u.test(reply)) {
@@ -142,6 +164,9 @@ export async function openCalculationAnswer(
   // Retain source-checked fragments only for this request. Completing the time
   // in a later tool call must not discard an already checked date.
   const selfBirth = { ...value.birth };
+  const birthFields = {};
+  const birthTurns = [...(value.history ?? []).slice(-20), {role:"user",text:value.query}];
+  const canExportBirth = !ownerConflict && ["web", "app"].includes(value.reply_surface);
   const model =
     env.ASTROFRIEND_READING_WRITER_MODEL ||
     env.ASTROFRIEND_CONVERSATION_MODEL ||
@@ -446,6 +471,27 @@ export async function openCalculationAnswer(
     }
     if (subject === "self") {
       Object.assign(selfBirth, copiedFields);
+      if (canExportBirth) {
+        for (const [field, key] of [["date", "date"], ["time", "time"], ["place", "location_name"]]) {
+          const selected = args.birth_fields?.[field];
+          if (unavailableFields.has(field)) delete birthFields[key];
+          if (!selected || !Object.hasOwn(copiedFields, key)) continue;
+          delete birthFields[key];
+          if (key === "time" && !selected.period_source && /^(0?[1-9]|1[0-2])(?:[:.]([0-5]\d))?$/.test(selected.text.trim())) continue;
+          const sources = [selected, selected.year_source, selected.period_source, ...(selected.qualifier_sources ?? [])].filter(Boolean);
+          if (!sources.every(({message_index}) => mayPersistSelfEvidence(birthTurns, message_index === -1 ? birthTurns.length - 1 : message_index))) continue;
+          try {
+            if (key === "date") birthFields.date = sourceDate(copiedFields.date);
+            if (key === "time") birthFields.time = sourceTime(copiedFields.time);
+            if (key === "location_name") {
+              const { geocode } = await import("./assets/dev-v2/engine.mjs");
+              if (geocode(copiedFields.location_name)) birthFields.location_name = copiedFields.location_name;
+            }
+          } catch {
+            // Keep the other independently validated fields when this one is incomplete.
+          }
+        }
+      }
     }
     const birth = subject === "other" ? confirmedFormBirth(proof) : { ...selfBirth };
     if (subject && !birthKey(birth)) {
@@ -683,6 +729,7 @@ export async function openCalculationAnswer(
       answer_usage: usage,
       answer_validation: [result.reviewed === false ? "open_calculation_source_checked" : "open_calculation_evidence_reviewed"],
       answer_response_flow: "open_calculation",
+      ...(Object.keys(birthFields).length ? {answer_self_birth_fields:birthFields} : {}),
       answer_outcome: result.outcome,
     };
   } catch (error) {
