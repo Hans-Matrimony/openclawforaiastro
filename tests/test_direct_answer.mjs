@@ -82,6 +82,7 @@ void test("asset provenance records the matching adaptation and preserves the na
     .readFileSync(new URL("engine.mjs", assets), "utf8")
     .replace(/\r\n?/g, "\n")
     .split("export function get_match_report")[0]
+    .replace(/export function dateOnlyPlanetSigns\(date, location\) \{\n[^]*?\n}\n\n/, "")
     .replace("  return localBirthTime(Date.UTC(yyyy, mm - 1, dd, hh, mi), loc);", "  const tz = loc.tzOffset || \"+05:30\";\n  const [tzH, tzM] = tz.split(\":\").map(Number);\n  const sign = tz.startsWith(\"-\") ? -1 : 1;\n  const utc = new Date(Date.UTC(yyyy, mm - 1, dd, hh - sign * tzH, mi - sign * tzM));\n  return { utc, loc };")
     .replace('import { gunaMilan } from "./guna-milan.mjs";\n', "")
     .replace('import { matchingBirth, localBirthTime } from "./matching-birth.mjs";\n', "")

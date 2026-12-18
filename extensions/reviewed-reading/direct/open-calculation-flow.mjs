@@ -394,11 +394,12 @@ export async function openCalculationFlow(
       continue;
     }
     const successful = evidence.filter(e => !["unavailable","needs_birth_details","precision_unavailable","confirmation_required","retry_arguments"].includes(e.result?.status));
+    const hasDateOnlyReading = evidence.some(({ result }) => result?.date_only_planet_signs?.length > 0);
     const needsDetails = latest && (["needs_birth_details","confirmation_required"].includes(latest.status) || latest.reason_code === "birthplace_unresolved");
     const result = (reviewed) => ({
       reply, modelCalls, evidence,
       tools: [...new Set(successful.map(e => bare(e.name)))],
-      outcome: needsDetails ? "needs_details" : evidence.length && !successful.length ? "calculation_unavailable" : "answered",
+      outcome: needsDetails ? "needs_details" : evidence.length && !successful.length && !hasDateOnlyReading ? "calculation_unavailable" : "answered",
       reviewed,
     });
     if (!reviewEnabled) {
