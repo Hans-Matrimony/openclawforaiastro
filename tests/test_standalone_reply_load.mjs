@@ -7,8 +7,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { createStandaloneReplyServer } from "../scripts/astrofriend-standalone-replies.mjs";
 
 const env = {
-  VEDASTRO_DIRECT_DEV_ENABLED: "1",
-  VEDASTRO_DIRECT_ENVIRONMENT: "development",
+  ASTROFRIEND_DIRECT_MODE: "staging",
+  ASTROFRIEND_DIRECT_ENVIRONMENT: "staging",
   ASTROFRIEND_STANDALONE_REPLY_TOKEN: "load-test-fixture",
 };
 

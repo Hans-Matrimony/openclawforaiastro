@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { createProactiveHandler } from "../extensions/reviewed-reading/proactive-route.mjs";
 import {
   createDirectHandler,
   directEnabled,
@@ -19,15 +20,14 @@ function admissionSetting(env, name, defaultValue, min, max) {
   return value;
 }
 
-export function createStandaloneReplyServer({ env = process.env, calculate } = {}) {
-  const token = env.ASTROFRIEND_STANDALONE_REPLY_TOKEN;
-  if (
-    !token?.trim() ||
-    !directEnabled(env) ||
-    env.ASTROFRIEND_DIRECT_ENVIRONMENT === "production" ||
-    env.VEDASTRO_DIRECT_ENVIRONMENT === "production"
-  ) {
-    throw new Error("Standalone replies require an enabled dev route and an access token");
+export function createStandaloneReplyServer({ env = process.env, calculate, generateFollowup } = {}) {
+  const token = env.ASTROFRIEND_STANDALONE_REPLY_TOKEN?.trim();
+  const production = env.ASTROFRIEND_DIRECT_ENVIRONMENT === "production" ||
+    env.VEDASTRO_DIRECT_ENVIRONMENT === "production";
+  if (!token || !directEnabled(env) ||
+      (production && (env.ASTROFRIEND_DIRECT_ENVIRONMENT !== "production" ||
+        !/^[A-Za-z0-9_-]{32,256}$/.test(token)))) {
+    throw new Error("Standalone replies require an enabled route and a service access token");
   }
 
   const expectedAuthorization = digest(`Bearer ${token}`);
@@ -37,13 +37,16 @@ export function createStandaloneReplyServer({ env = process.env, calculate } = {
   const direct = createDirectHandler(calculate, {
     env, maxActive, maxQueued, queueTimeoutMs, retryAfterSeconds: 2,
   });
+  const proactive = createProactiveHandler({ env, generate: generateFollowup });
   return createServer((req, res) => {
     if (req.url === "/health" && req.method === "GET") {
       res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       res.end(JSON.stringify({ ok: true, transport: "standalone" }));
       return;
     }
-    if (req.url !== "/astrofriend/direct-answer") {
+    const route = req.url === "/astrofriend/direct-answer" ? direct
+      : req.url === "/astrofriend/proactive-followup" ? proactive : null;
+    if (!route) {
       res.writeHead(404).end();
       return;
     }
@@ -52,7 +55,7 @@ export function createStandaloneReplyServer({ env = process.env, calculate } = {
       res.end(JSON.stringify({ error: "unauthorized" }));
       return;
     }
-    return direct(req, res);
+    return route(req, res);
   });
 }
 
