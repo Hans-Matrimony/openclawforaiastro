@@ -40,20 +40,25 @@ void test("mixed access and reading requests keep useful intake but never promis
   assert.equal(publicAccessReply(unsupported, "hindi", "एक कहानी लिखो"), unsupported);
 });
 
-void test("standalone introductions reuse app persona facts without a generated identity aside", async () => {
+void test("standalone introductions give the writer the app persona without using chart tools", async () => {
   for (const [user_gender, language, query] of [
     ["male", "hinglish", "Tum kaun ho?"],
     ["female", "english", "Introduce yourself."],
     ["female", "hindi", "आप कौन हैं?"],
   ]) {
     const value = { user_gender, language, query, history: [] };
+    const introduction = selfIntroduction(value);
     const result = await openCalculationFlow(value, {
-      generate: () => assert.fail("Known app facts need no generation"),
+      reviewEnabled: false,
+      generate: async ({ messages }) => {
+        assert.match(messages[0].content, /identity question.*assigned persona/su);
+        return { finish_reason: "stop", message: { content: introduction } };
+      },
       execute: () => assert.fail("Introductions need no chart"),
     });
-    assert.equal(result.reply, selfIntroduction(value));
+    assert.equal(result.reply, introduction);
     assert.doesNotMatch(result.reply, /\bAI\b|real human|insaan hoon/);
-    assert.equal(result.modelCalls, 0);
+    assert.equal(result.modelCalls, 1);
     assert.deepEqual(result.tools, []);
   }
 });
@@ -298,7 +303,7 @@ void test("WhatsApp partner marriage requests and contextual verdict follow-ups 
 void test("WhatsApp self marriage timing recovers a skipped calculator without asking for saved birth details", async () => {
   const birth = { date: "1992-05-12", time: "09:20 AM", location_name: "Lucknow, India" };
   const selected = { topic: "marriage", from: "2027-03", to: "2027-06" };
-  for (const query of ["Meri shaadi kab hogi?", "Meti shadi kb hogi", "When will I get married?", "मेरी शादी कब होगी?"]) {
+  for (const query of ["Meri shaadi kab hogi?", "Meti shadi kb hogi", "Shaadi kb hogi", "Shadi kab tak hogi?", "When will I get married?", "मेरी शादी कब होगी?", "शादी कब होगी?"]) {
     const calls = [];
     const result = await openCalculationFlow({ ...value, query, birth, reply_surface: "whatsapp" }, {
       reviewEnabled: false,
@@ -312,6 +317,8 @@ void test("WhatsApp self marriage timing recovers a skipped calculator without a
     assert.deepEqual(calls, ["calculate_event_timing"]);
     assert.match(result.reply, /(?:March|मार्च) 2027.+(?:June|जून) 2027/u);
     assert.doesNotMatch(result.reply, /nahi ho pa rahi|birth details/u);
+    if (/^(?:shaadi|shadi)/iu.test(query)) assert.match(result.reply, /^Aapki kundli/u);
+    if (/^शादी/u.test(query)) assert.match(result.reply, /^आपकी कुंडली/u);
   }
 });
 
@@ -327,6 +334,17 @@ void test("marriage timing recovery preserves genuine missing details, other sub
   assert.doesNotMatch(result.reply, /20\d{2}/u);
   for (const overrides of [
     { query: "Meri behen ki shaadi kab hogi?" }, { query: "Meri shaadi usse kab hogi?" },
+    {
+      query: "Shaadi kb hogi",
+      history: [
+        { role: "user", text: "Meri beti ki shaadi ke baare mein batao" },
+        { role: "assistant", text: "Kya baat jaanna chahte hain?" },
+        { role: "user", text: "Haan" },
+      ],
+    },
+    { query: "Shaadi kb hogi", reply_to: { text: "Aapki beti ki shaadi ki baat kar rahe hain." } },
+    { query: "Shaadi kb hogi", history: [{role: "user", text: "Riya ki shaadi ke baare mein batao"}] },
+    { query: "Shaadi kb hogi", profile_owner_conflict: true },
     { birth: null }, { profile_owner_conflict: true }, { profile_update_status: "needs_confirmation" },
   ]) {
     const guarded = await openCalculationFlow({ ...value, query, birth, reply_surface: "whatsapp", ...overrides }, {

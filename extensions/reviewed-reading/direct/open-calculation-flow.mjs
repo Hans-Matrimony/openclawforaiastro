@@ -42,10 +42,14 @@ function asksAboutMarryingCurrentPartner(value) {
 
 const partnerMarriageInstruction = "Answer whether marriage with their current partner is possible directly in the opening sentence. When the confirmed self birth details are available, use get_horoscope_predictions for subject=self to check the user's marriage and relationship outlook, then explain one relevant chart indication in everyday language. Keep this distinct from the partner's intentions, using only what both people actually expressed. If their plans are unknown, say plainly that marriage is possible if both want it and are ready for it. If no chart evidence is available, answer the real situation without making up chart indications. Do not stop at a kundli disclaimer, infer consent, promise a wedding, assign the couple a date, ask for the partner's birth details, or repeat a question they already answered. Answer any other requested parts too.";
 
-function selfEventTimingRequest(query, previousUserText) {
+function selfEventTimingRequest(query, previousUserText, allowImplicitMarriage = false) {
   if (vehiclePurchaseTimingRequest(query, previousUserText)) return { topic: "vehicle", event: "purchase", subject: "self" };
   const text = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
-  if (/^(?:(?:meri|meti) (?:shaa?di|vivah) (?:kab|kb)(?: tak)? hogi|when (?:will|might) i (?:get married|marry)|मेरी (?:शादी|विवाह) कब(?: तक)? (?:होगी|होगा))[.!?।]*$/iu.test(text)) {
+  if (
+    /^(?:(?:meri|meti) (?:shaa?di|vivah) (?:kab|kb)(?: tak)? hogi|when (?:will|might) i (?:get married|marry)|मेरी (?:शादी|विवाह) कब(?: तक)? (?:होगी|होगा))[.!?।]*$/iu.test(text) ||
+    (allowImplicitMarriage &&
+      /^(?:(?:shaa?di|vivah) (?:kab|kb|kub)(?: (?:tak|tk))? (?:hogi|hoga|hgi)|(?:शादी|विवाह) कब(?: तक)? (?:होगी|होगा))[.!?।]*$/iu.test(text))
+  ) {
     return { topic: "marriage", event: "marriage", subject: "self" };
   }
   return null;
@@ -505,8 +509,13 @@ export async function openCalculationFlow(
   const usableSelfBirth =
     !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
     Boolean(birthKey(value.birth));
+  // A short question may continue a reading for somebody else.
+  const otherMarriageSubject = /\b(?:partner|girlfriend|boyfriend|wife|husband|crush|daughter|son|sister|brother|friend|cousin|beti|beta|bete|beh[ae]n|bhai|dost|pati|patni|uski|unki|inki|his|her|their)\b|\bki\s+(?:shaa?di|vivah)\b|['’]s\s+(?:marriage|wedding)\b|बेट[ाीे]|बहन|भाई|दोस्त|पति|पत्नी|उसकी|उनकी|इनकी|की\s+(?:शादी|विवाह)/iu;
+  const allowImplicitMarriage = value.reply_surface === "whatsapp" &&
+    !(value.history ?? []).slice(-8).some(({ text }) => otherMarriageSubject.test(text ?? "")) &&
+    !otherMarriageSubject.test(value.reply_to?.text ?? "");
   const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn && usableSelfBirth &&
-    selfEventTimingRequest(value.query, previousUser?.text);
+    selfEventTimingRequest(value.query, previousUser?.text, allowImplicitMarriage);
   const [timingQuestion, clockStatement, ...extraSentences] = value.query.trim().split(/(?<=[.!?।])\s+/u);
   const bareUnknownClock = !extraSentences.length && clockStatement && !/\p{N}/u.test(clockStatement) &&
     selfBirthTimeUnknown([{ role: "user", text: clockStatement }]);
@@ -515,10 +524,10 @@ export async function openCalculationFlow(
     value.profile_update_status !== "needs_confirmation" && !value.birth?.time &&
     (completeDateOnly || (!previousUser && !savedContext.length &&
       Boolean(value.birth?.date) !== Boolean(value.birth?.location_name))) &&
-    (bareUnknownClock ? selfEventTimingRequest(timingQuestion) :
+    (bareUnknownClock ? selfEventTimingRequest(timingQuestion, undefined, allowImplicitMarriage) :
       completeDateOnly && /^(?:nahin? pata|nhi pata|i don['’]t know|unknown)[.!?।]*$/iu.test(value.query.trim()) &&
         selfBirthTimeUnknown([...(value.history ?? []), { role: "user", text: value.query }]) &&
-        selfEventTimingRequest(previousUser?.text ?? ""));
+        selfEventTimingRequest(previousUser?.text ?? "", undefined, allowImplicitMarriage));
   const vehicleTiming = knownSelfTiming?.topic === "vehicle";
   const matchesSelfTiming = (args) => knownSelfTiming && args.subject === "self" && args.topic === knownSelfTiming.topic &&
     (args.topic === "marriage" || args.event === knownSelfTiming.event);
@@ -763,13 +772,14 @@ export async function openCalculationFlow(
         }
       } else if (timing?.selected?.topic === knownSelfTiming.topic && eventWindowReplyIssue(reply, timing)) {
         const query = value.query.trim();
-        const hindi = /^मेरी/u.test(query);
+        const hindi = /\p{Script=Devanagari}/u.test(query);
+        const hinglish = /\b(?:shaa?di|vivah)\b/iu.test(query);
         const month = (value) => new Intl.DateTimeFormat(hindi ? "hi-IN" : "en-IN", {
           month: "long", year: "numeric", timeZone: "UTC",
         }).format(new Date(`${value}-01T00:00:00Z`));
         const from = month(timing.selected.from), to = month(timing.selected.to);
         reply = hindi ? `आपकी कुंडली में शादी के लिए ${from} से ${to} के बीच अनुकूल संकेत दिखते हैं।`
-          : /^(?:meri|meti)\b/iu.test(query) ? `Aapki kundli mein shaadi ke liye ${from} se ${to} ke beech anukool sanket dikhte hain.`
+          : hinglish ? `Aapki kundli mein shaadi ke liye ${from} se ${to} ke beech anukool sanket dikhte hain.`
           : `Your chart suggests a favorable period for marriage from ${from} to ${to}.`;
       }
     }
