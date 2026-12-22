@@ -55,6 +55,25 @@ function selfEventTimingRequest(query, previousUserText, allowImplicitMarriage =
   return null;
 }
 
+function hasUsableSelfBirth(value) {
+  return !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
+    Boolean(birthKey(value.birth));
+}
+
+function hasOtherMarriageSubject(value) {
+  const otherMarriageSubject = /\b(?:partner|girlfriend|boyfriend|wife|husband|crush|daughter|son|sister|brother|friend|cousin|beti|beta|bete|beh[ae]n|bhai|dost|pati|patni|uski|unki|inki|his|her|their)\b|\bki\s+(?:shaa?di|vivah)\b|['’]s\s+(?:marriage|wedding)\b|बेट[ाीे]|बहन|भाई|दोस्त|पति|पत्नी|उसकी|उनकी|इनकी|की\s+(?:शादी|विवाह)/iu;
+  return (value.history ?? []).slice(-8).some(({ text }) => otherMarriageSubject.test(text ?? "")) ||
+    otherMarriageSubject.test(value.reply_to?.text ?? "");
+}
+
+export function voiceMarriageTimingRequest(value) {
+  if (value.reply_surface !== "voice" || !hasUsableSelfBirth(value) || hasOtherMarriageSubject(value)) {
+    return null;
+  }
+  const timing = selfEventTimingRequest(value.query, undefined, true);
+  return timing?.topic === "marriage" ? timing : null;
+}
+
 const internalCalculationWording = /\b(?:kundali|kundli|astrology|chart|calculation)\s+tool\b|\b(?:retry_arguments|confirmation_required|birth_fields|location[-_ ]correction confirmation|date[-_]source)\b|\bprofile (?:mein|me)\b[^.!?\n।]{0,90}\bconfirm(?:ation)?\s+(?:nahi|nahin|pending)\b|(?:कुंडली|कुण्डली|गणना)\s*(?:टूल|सॉफ़्टवेयर)/iu;
 
 export function publicCalculationReply(reply, language) {
@@ -506,16 +525,12 @@ export async function openCalculationFlow(
   const nonReadingTurn = businessDiagnosis || practicalOfferAccepted || callbackRequest;
   const partnerMarriageTurn = value.reply_surface === "whatsapp" && !nonReadingTurn &&
     asksAboutMarryingCurrentPartner(value);
-  const usableSelfBirth =
-    !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
-    Boolean(birthKey(value.birth));
-  // A short question may continue a reading for somebody else.
-  const otherMarriageSubject = /\b(?:partner|girlfriend|boyfriend|wife|husband|crush|daughter|son|sister|brother|friend|cousin|beti|beta|bete|beh[ae]n|bhai|dost|pati|patni|uski|unki|inki|his|her|their)\b|\bki\s+(?:shaa?di|vivah)\b|['’]s\s+(?:marriage|wedding)\b|बेट[ाीे]|बहन|भाई|दोस्त|पति|पत्नी|उसकी|उनकी|इनकी|की\s+(?:शादी|विवाह)/iu;
-  const allowImplicitMarriage = value.reply_surface === "whatsapp" &&
-    !(value.history ?? []).slice(-8).some(({ text }) => otherMarriageSubject.test(text ?? "")) &&
-    !otherMarriageSubject.test(value.reply_to?.text ?? "");
-  const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn && usableSelfBirth &&
-    selfEventTimingRequest(value.query, previousUser?.text, allowImplicitMarriage);
+  const usableSelfBirth = hasUsableSelfBirth(value);
+  const allowImplicitMarriage = value.reply_surface === "whatsapp" && !hasOtherMarriageSubject(value);
+  const voiceMarriageTiming = voiceMarriageTimingRequest(value);
+  const knownSelfTiming = !nonReadingTurn && (voiceMarriageTiming ||
+    (value.reply_surface === "whatsapp" && usableSelfBirth &&
+      selfEventTimingRequest(value.query, previousUser?.text, allowImplicitMarriage)));
   const [timingQuestion, clockStatement, ...extraSentences] = value.query.trim().split(/(?<=[.!?।])\s+/u);
   const bareUnknownClock = !extraSentences.length && clockStatement && !/\p{N}/u.test(clockStatement) &&
     selfBirthTimeUnknown([{ role: "user", text: clockStatement }]);
@@ -529,6 +544,12 @@ export async function openCalculationFlow(
         selfBirthTimeUnknown([...(value.history ?? []), { role: "user", text: value.query }]) &&
         selfEventTimingRequest(previousUser?.text ?? "", undefined, allowImplicitMarriage));
   const vehicleTiming = knownSelfTiming?.topic === "vehicle";
+  if (voiceMarriageTiming) {
+    messages.push({
+      role: "user",
+      content: "Write this reply to be spoken aloud. Start with the estimated month and year range if the calculation supports one, then briefly explain a relevant chart indication in everyday language. Use the caller's language and keep it to two or three short sentences.",
+    });
+  }
   const matchesSelfTiming = (args) => knownSelfTiming && args.subject === "self" && args.topic === knownSelfTiming.topic &&
     (args.topic === "marriage" || args.event === knownSelfTiming.event);
   const alreadyClarifiedPlace = repeatedBirthplaceClarification(value) && !canClarifyPostOffice(value);
@@ -608,6 +629,11 @@ export async function openCalculationFlow(
         { role: "tool", tool_call_id: tool.id, content: redact(JSON.stringify(result)) });
     }
   }
+  const selfTimingToolCall = knownSelfTiming && {
+    id: "self-event-timing",
+    type: "function",
+    function: { name: "calculate_event_timing", arguments: JSON.stringify(knownSelfTiming) },
+  };
   while (modelCalls < 7) {
     // Reserve five calls: draft, review, a missing calculation if requested by
     // review, corrected draft, final review. Four reserved calls stranded a
@@ -619,21 +645,24 @@ export async function openCalculationFlow(
       : partnerMarriageTurn && usableSelfBirth && modelCalls === 0
         ? "mcp__VedAstro__get_horoscope_predictions"
         : null;
-    const response = await call({
-      messages,
-      tools: nonReadingTurn ? undefined : openCalculationTools,
-      tool_choice: nonReadingTurn
-        ? undefined
-        : closingAcknowledgement || genericAdEntry || wordingRepair || (dateOnlyTiming && evidence.length > 0)
-          ? "none"
-          : requiredTool
-            ? { type: "function", function: { name: requiredTool } }
-            : requireCalculation
-            ? "required"
-            : finishFromEvidence
+    signal?.throwIfAborted();
+    const response = voiceMarriageTiming && knownSelfTiming && toolCalls === 0 && modelCalls === 0
+      ? { finish_reason: "tool_calls", message: { tool_calls: [selfTimingToolCall] } }
+      : await call({
+          messages,
+          tools: nonReadingTurn ? undefined : openCalculationTools,
+          tool_choice: nonReadingTurn
+            ? undefined
+            : closingAcknowledgement || genericAdEntry || wordingRepair || (dateOnlyTiming && evidence.length > 0)
               ? "none"
-              : "auto",
-    });
+              : requiredTool
+                ? { type: "function", function: { name: requiredTool } }
+                : requireCalculation
+                  ? "required"
+                  : finishFromEvidence
+                    ? "none"
+                    : "auto",
+        });
     requireCalculation = false;
     if (response.finish_reason !== "stop" && response.finish_reason !== "tool_calls") {
       throw Error("Incomplete open calculation response");
@@ -644,11 +673,7 @@ export async function openCalculationFlow(
     const alreadyReadMarriageChart = knownSelfTiming?.topic === "marriage" && evidence.some(({ name, result }) =>
       bare(name) === "get_horoscope_predictions" && result?.chart_factors);
     if (knownSelfTiming?.topic === "marriage" && !message?.tool_calls?.length && !selfTimingAttempted && !alreadyReadMarriageChart) {
-      message = { tool_calls: [{
-        id: "self-event-timing",
-        type: "function",
-        function: { name: "calculate_event_timing", arguments: JSON.stringify(knownSelfTiming) },
-      }] };
+      message = { tool_calls: [selfTimingToolCall] };
     }
     if (message?.tool_calls?.length && nonReadingTurn) {
       throw Error("Calculation requested for a non-reading turn");

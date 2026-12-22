@@ -69,6 +69,40 @@ const selected = (subject, extra = {}) => ({
 });
 const response = (c) => new Response(JSON.stringify({ choices: [c], usage: { cost: 0 } }));
 
+void test("a short voice marriage question uses the real checked calculator before requesting a draft", async () => {
+  let modelCalls = 0;
+  const result = await directAnswer({ ...value, query: "Shaadi kab hogi?", language: "hinglish", reply_surface: "voice" }, {
+    env: {
+      ...env,
+      ASTROFRIEND_CONVERSATION_MEMORY_ENABLED: "0",
+      ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0",
+    },
+    now: () => new Date("2026-12-22T00:00:00Z"),
+    fetchImpl: async (_url, { body }) => {
+      modelCalls++;
+      const { messages } = JSON.parse(body);
+      const calculation = messages.find(({ role, tool_call_id }) =>
+        role === "tool" && tool_call_id === "self-event-timing");
+      assert.ok(calculation, "The first draft receives timing evidence");
+      const { subject, calculation_scope, event_timing } = JSON.parse(calculation.content);
+      assert.equal(subject, "self");
+      assert.equal(calculation_scope, "marriage");
+      const selected = event_timing.selected;
+      assert.ok(selected || event_timing.status === "no_qualifying_window");
+      const month = (iso) => new Intl.DateTimeFormat("en-IN", {
+        month: "long", year: "numeric", timeZone: "UTC",
+      }).format(new Date(iso + "-01T00:00:00Z"));
+      return response(choice(selected
+        ? `${month(selected.from)} se ${month(selected.to)} ke beech shaadi ke sanket hain.`
+        : "Abhi shaadi ke samay ka saaf sanket nahi dikh raha."));
+    },
+  });
+  assert.equal(modelCalls, 1);
+  assert.equal(result.answer_response_flow, "open_calculation");
+  assert.deepEqual(result.answer_reading_tools, ["calculate_event_timing"]);
+  assert.match(result.reply, /shaadi/i);
+});
+
 void test("a Roman Telugu request for clarification gets the previous answer as context", async () => {
   const priorReply = "Mee chart prakaram ee vishayamlo meeku pattudala undavachu.";
   let checkedPrompt = false;

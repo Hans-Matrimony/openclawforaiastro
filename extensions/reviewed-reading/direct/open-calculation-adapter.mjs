@@ -15,6 +15,7 @@ import { confirmedSavedPlace, confirmedUserPlace, samePlaceReference, selfPlaceS
 import { splitTimeEvidence } from "./split-time-evidence.mjs";
 import { createTools } from "./tools.mjs";
 import { userSourceText } from "./user-source-text.mjs";
+import { spokenReply } from "./voice-presentation.mjs";
 
 // Keep a generated opening range/reason together when it fits the normal
 // first-bubble budget; subsequent verdict and follow-up paragraphs stay intact.
@@ -720,7 +721,9 @@ export async function openCalculationAnswer(
     });
     return {
       schema: "vedastro-direct-reply-v1",
-      reply: formatOpenCalculationBubbles(result.reply, result.tools),
+      reply: value.reply_surface === "voice"
+        ? spokenReply(result.reply, value)
+        : formatOpenCalculationBubbles(result.reply, result.tools),
       answer_model_calls: result.modelCalls,
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,

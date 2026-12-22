@@ -322,6 +322,35 @@ void test("WhatsApp self marriage timing recovers a skipped calculator without a
   }
 });
 
+void test("voice marriage timing runs the calculator before the first draft", async () => {
+  const birth = { date: "1992-05-12", time: "09:20 AM", location_name: "Lucknow, India" };
+  for (const query of ["Shaadi kb hogi?", "Meri shaadi kab hogi?", "शादी कब होगी?", "When will I get married?"]) {
+    for (const selected of [undefined, { topic: "marriage", from: "2027-03", to: "2027-06" }]) {
+      const calls = [];
+      const result = await openCalculationFlow({ ...value, query, birth, reply_surface: "voice" }, {
+        reviewEnabled: false,
+        execute: async (name, args) => {
+          calls.push(name);
+          assert.deepEqual(args, { topic: "marriage", event: "marriage", subject: "self" });
+          return {
+            subject: "self", calculation_scope: "marriage", requested_event: "marriage",
+            event_timing: selected ? { selected } : { status: "no_qualifying_window" },
+          };
+        },
+        generate: async ({ messages }) => {
+          calls.push("draft");
+          assert.ok(messages.some(({ role, tool_call_id }) => role === "tool" && tool_call_id === "self-event-timing"));
+          return reply(selected ? "March 2027 se June 2027 ke beech shaadi ke sanket hain." :
+            "Abhi shaadi ke samay ka saaf sanket nahi dikh raha.");
+        },
+      });
+      assert.deepEqual(calls, ["calculate_event_timing", "draft"]);
+      if (selected) assert.match(result.reply, /2027.+2027/u);
+      else assert.doesNotMatch(result.reply, /20\d{2}/u);
+    }
+  }
+});
+
 void test("marriage timing recovery preserves genuine missing details, other subjects and no-window outcomes", async () => {
   const birth = { date: "1992-05-12", time: "09:20 AM", location_name: "Lucknow, India" };
   const query = "Meri shaadi kab hogi?";
@@ -347,12 +376,14 @@ void test("marriage timing recovery preserves genuine missing details, other sub
     { query: "Shaadi kb hogi", profile_owner_conflict: true },
     { birth: null }, { profile_owner_conflict: true }, { profile_update_status: "needs_confirmation" },
   ]) {
-    const guarded = await openCalculationFlow({ ...value, query, birth, reply_surface: "whatsapp", ...overrides }, {
-      reviewEnabled: false,
-      execute: () => assert.fail("The normal subject or intake checks must remain in control"),
-      generate: async () => reply("Let's look at what you need first."),
-    });
-    assert.deepEqual(guarded.tools, []);
+    for (const reply_surface of ["whatsapp", "voice"]) {
+      const guarded = await openCalculationFlow({ ...value, query, birth, reply_surface, ...overrides }, {
+        reviewEnabled: false,
+        execute: () => assert.fail("The normal subject or intake checks must remain in control"),
+        generate: async () => reply("Let's look at what you need first."),
+      });
+      assert.deepEqual(guarded.tools, []);
+    }
   }
 });
 
