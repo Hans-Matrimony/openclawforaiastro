@@ -126,6 +126,48 @@ function unknownBirthTimeIntake({ history, language }) {
   }
 }
 
+function pendingServiceHelp({ history, language }) {
+  const inboundIndex = history.findLastIndex(turn => turn.role === "user");
+  const inbound = history[inboundIndex];
+  const reply = history.at(-1);
+  if (inbound?.role !== "user" || reply?.role !== "assistant") return null;
+  const lang = language.trim().toLowerCase();
+  const customerText = inbound.text.trim();
+  const replyText = reply.text.trim();
+  if (!customerText || /\b(?:stop|bye|goodbye|good night|no thanks|no need|nahi chahiye|nahin chahiye|message mat karo)\b|नहीं चाहिए|मैसेज मत/iu.test(customerText)) return null;
+  const acknowledgment = /^(?:yes|haan|ha|ok(?:ay|ey)?|theek hai|हाँ|ठीक है)[.!।\s]*$/iu;
+  const payment = /^payment link\s*:\s*monthly plan\b/iu.test(replyText) && !acknowledgment.test(customerText);
+  const backToBack = inboundIndex === history.length - 2;
+  const clarification = backToBack && /^(?:yes|haan|ha|हाँ)[.!।\s]*$/iu.test(customerText) &&
+    /(?:haan|हाँ|yes).{0,30}(?:kis baat|किस बात|which|what did you mean)/iu.test(replyText) && /[?？]$/u.test(replyText);
+  const readingAcknowledgment = backToBack && acknowledgment.test(customerText) &&
+    /^(?:okay|theek hai|ठीक है)[.!।\s]*$/iu.test(replyText) &&
+    !/\b(?:pin\s*code|post\s*code|postal code|post office)\b|पिन\s*कोड|डाकघर/iu.test(history.at(-3)?.text ?? "") &&
+    history.slice(-5, -2).some(turn => turn.role === "user" &&
+      /\b(?:birth details|birth time|birthplace|date of birth|janam tithi|janam samay|janam sthaan?|kundli|kundali|reading|astrological|astrology)\b|जन्म|कुंडली/iu.test(turn.text));
+  const copy = {
+    english: [
+      "Did you run into any trouble with the payment, or have a question about your reading?",
+      "Do you still need help with what we were clarifying? Feel free to tell me in your own words.",
+      "Do you have any other questions about your reading, or is there anything else I can help with?",
+    ],
+    hinglish: [
+      "Payment karte waqt koi dikkat hui, ya reading ko lekar koi sawaal hai jisme main madad kar sakun?",
+      "Jo baat hum clear kar rahe the, usmein abhi bhi madad chahiye? Aap apne shabdon mein bata sakte hain.",
+      "Reading ko lekar koi aur sawaal hai, ya kisi aur cheez mein madad chahiye?",
+    ],
+    hindi: [
+      "भुगतान करते समय कोई दिक्कत हुई, या रीडिंग को लेकर आपका कोई सवाल है?",
+      "जिस बात को हम समझ रहे थे, क्या उसमें अब भी मदद चाहिए? आप अपने शब्दों में बता सकते हैं।",
+      "क्या रीडिंग को लेकर आपका कोई और सवाल है, या किसी और चीज़ में मदद चाहिए?",
+    ],
+  }[lang];
+  if (!copy) return null;
+  if (payment) return copy[0];
+  if (clarification) return copy[1];
+  return readingAcknowledgment ? copy[2] : null;
+}
+
 export function validateProactiveInput(value) {
   if (!value || Array.isArray(value) || Object.keys(value).some(k => !["history", "memory", "language", "gender", "purpose", "saved_skip_recheck"].includes(k)) ||
       (Object.hasOwn(value, "purpose") && value.purpose !== "customer_service") ||
@@ -147,7 +189,7 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   }
   if (value.purpose === "customer_service") {
     const continuation = firstReadingIntake(value) ?? photoServiceClarification(value) ??
-      openHelpClarification(value) ?? unknownBirthTimeIntake(value);
+      openHelpClarification(value) ?? unknownBirthTimeIntake(value) ?? pendingServiceHelp(value);
     if (continuation) return { reply: continuation, cost_usd: 0 };
   }
   if (value.saved_skip_recheck) {

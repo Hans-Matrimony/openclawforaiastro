@@ -140,3 +140,22 @@ test("an unfinished intake continues after the user says they do not know their 
   value.history[0].text = "Kripya apni details share karein:\nJanam Tithi:\nSamay:";
   assert.equal((await generateProactive(value, opts)).reply, "SKIP");
 });
+
+test("saved-skip replay offers localized help for payment, clarification, and reading acknowledgment", async () => {
+  const context = { language: "hinglish", gender: "unknown", purpose: "customer_service", memory: [], saved_skip_recheck: true };
+  const opts = { env: {}, fetchImpl: () => assert.fail("These follow-ups need no model call") };
+  for (const [history, expected] of [
+    [[{role:"user",text:"Reading kab hogi"}, {role:"assistant",text:"I understand your question."}, {role:"assistant",text:"Payment link: Monthly Plan - Rs.499"}], /Payment karte waqt koi dikkat/u],
+    [[{role:"user",text:"Yes"}, {role:"assistant",text:"Aapka “haan” kis baat par hai, form ya delivery?"}], /Jo baat hum clear kar rahe the/u],
+    [[{role:"user",text:"A reading using my birth details"}, {role:"assistant",text:"Here is the reading."}, {role:"user",text:"Ok"}, {role:"assistant",text:"Theek hai."}], /Reading ko lekar koi aur sawaal/u],
+  ]) {
+    const result = await generateProactive({ ...context, history }, opts);
+    assert.match(result.reply, expected);
+    assert.equal(result.cost_usd, 0);
+  }
+  const skipped = await generateProactive({
+    ...context,
+    history: [{ role: "user", text: "No thanks" }, { role: "assistant", text: "Payment link: Monthly Plan" }],
+  }, opts);
+  assert.equal(skipped.reply, "SKIP");
+});
