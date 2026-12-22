@@ -107,6 +107,25 @@ function openHelpClarification({ history, language }) {
   }
 }
 
+function unknownBirthTimeIntake({ history, language }) {
+  const [form, earlierAnswer, question, inbound, acknowledgment] = history.slice(-5);
+  if (form?.role !== "assistant" || earlierAnswer?.role !== "user" || question?.role !== "assistant" ||
+      inbound?.role !== "user" || acknowledgment?.role !== "assistant") return null;
+  const birthClock = /\b(?:jan(?:am|m)[- ](?:ka )?samay|birth time|time of birth)\b|जन्म[\s-]*समय/iu;
+  if (!/(?:^|\n)[^\S\n]*(?:samay|birth time|time of birth|जन्म समय)\s*:[^\S\n]*(?:\n|$)/iu.test(form.text) ||
+      /(?:^|\n)[^\S\n]*(?:date of birth|dob|janam tithi|birthplace|place of birth|janam sthaan?|जन्म तिथि|जन्म स्थान)\s*:/iu.test(form.text) ||
+      !birthClock.test(question.text) ||
+      !/^(?:m[aa]?loom|malum|pata|yaad)?\s*(?:nahi|nahin|nhi)\b[.!\s]*$|^(?:i (?:do not|don['’]t) (?:know|remember)|नहीं पता|पता नहीं)[.!।\s]*$/iu.test(inbound.text.trim()) ||
+      !birthClock.test(acknowledgment.text) ||
+      !/\b(?:dobara.{0,30}(?:zaroorat nahi|zarurat nahi)|no need to (?:repeat|provide)|you (?:do not|don['’]t) need to (?:repeat|provide))\b|दोबारा.{0,30}(?:ज़रूरत नहीं|जरूरत नहीं)/iu.test(acknowledgment.text)) return null;
+  switch (language.trim().toLowerCase()) {
+    case "hinglish": return "Aap chahein toh jo janam ki details aapne di hain, unse aage badh sakte hain. Kis sawaal se shuru karein?";
+    case "hindi": return "आप चाहें तो आपने जो जन्म की जानकारी दी है, उससे आगे बढ़ सकते हैं। किस सवाल से शुरू करें?";
+    case "english": return "If you’d like, we can continue with the details you shared. What would you like to ask first?";
+    default: return null;
+  }
+}
+
 export function validateProactiveInput(value) {
   if (!value || Array.isArray(value) || Object.keys(value).some(k => !["history", "memory", "language", "gender", "purpose", "saved_skip_recheck"].includes(k)) ||
       (Object.hasOwn(value, "purpose") && value.purpose !== "customer_service") ||
@@ -127,7 +146,8 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
     return { reply: "SKIP", cost_usd: 0 };
   }
   if (value.purpose === "customer_service") {
-    const continuation = firstReadingIntake(value) ?? photoServiceClarification(value) ?? openHelpClarification(value);
+    const continuation = firstReadingIntake(value) ?? photoServiceClarification(value) ??
+      openHelpClarification(value) ?? unknownBirthTimeIntake(value);
     if (continuation) return { reply: continuation, cost_usd: 0 };
   }
   if (value.saved_skip_recheck) {

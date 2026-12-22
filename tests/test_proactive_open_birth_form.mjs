@@ -120,3 +120,23 @@ test("a saved skip recheck never falls through to the model", async () => {
   assert.deepEqual(await generateProactive(value, opts), { reply: "What would you like help with?", cost_usd: 0 });
   await assert.rejects(generateProactive({ ...value, purpose: undefined }, opts));
 });
+
+test("an unfinished intake continues after the user says they do not know their birth time", async () => {
+  const value = {
+    language: "hinglish", gender: "unknown", purpose: "customer_service", memory: [], saved_skip_recheck: true,
+    history: [
+      { role: "assistant", text: "Kripya apni details share karein:\nSamay:" },
+      { role: "user", text: "Time?" },
+      { role: "assistant", text: "Aapka janam samay kya tha? Agar yaad nahi hai toh bata dijiye." },
+      { role: "user", text: "Malum nhi" },
+      { role: "assistant", text: "Koi baat nahi, janam ka samay yaad nahi hai. Use dobara batane ki zaroorat nahi." },
+    ],
+  };
+  const opts = { env: {}, fetchImpl: () => assert.fail("Continuing this intake needs no model call") };
+  const result = await generateProactive(value, opts);
+  assert.match(result.reply, /jo janam ki details aapne di hain/);
+  assert.doesNotMatch(result.reply, /samay|time|DOB|post office/i);
+  assert.equal(result.cost_usd, 0);
+  value.history[0].text = "Kripya apni details share karein:\nJanam Tithi:\nSamay:";
+  assert.equal((await generateProactive(value, opts)).reply, "SKIP");
+});
