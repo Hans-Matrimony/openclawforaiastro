@@ -50,6 +50,63 @@ function pendingHinglishBirthplace(history) {
     !history.some(turn => /\b(?:post office|daak ghar|dak ghar)\b|डाकघर|डाक घर/iu.test(turn.text));
 }
 
+function openBirthDetailsForm(text) {
+  return /(?:^|\n)\s*(?:janam tithi|date of birth|dob|जन्म तिथि)\s*:[^\S\n]*(?:\n|$)/iu.test(text) &&
+    /(?:^|\n)\s*(?:janam sthaan?|place of birth|birthplace|जन्म स्थान)\s*:[^\S\n]*(?:\n|$)/iu.test(text);
+}
+
+function firstReadingIntake({ history, language, memory }) {
+  if (history.length !== 2) return null;
+  const [request, form] = history;
+  if (request.role !== "user" || form.role !== "assistant" || !openBirthDetailsForm(form.text)) return null;
+  if (/\b(?:don['’]t|do not|mat|nahi|nahin|nhi|no need)\b|नहीं|मत/iu.test(request.text) ||
+      /\d/u.test(request.text) ||
+      memory.some(fact => /\b(?:birth|born|dob|janam|janm)\b|जन्म/iu.test(fact))) return null;
+  const requestedReading = /\b(?:mere|mer[ei])\s+baar[ea]\s+(?:m[ae]in?)\b.{0,50}\b(?:batao|bataiye|bataye)\b|\b(?:kundli|kundali)\b.{0,40}\b(?:batao|bataiye|dekho|dekhiye|reading)\b|\b(?:kab|kb)\s+(?:hogi|hoga|hog[iy]|milegi|milega|ayegi|aayegi)\b|\b(?:tell me about myself|read my (?:birth chart|kundli)|when will i (?:get married|find a job))\b|मेरे बारे में.{0,30}बताइए|कुंडली.{0,20}(?:बताइए|देखिए)|शादी.{0,20}कब/u;
+  if (!requestedReading.test(request.text.toLowerCase())) return null;
+  switch (language.trim().toLowerCase()) {
+    case "hinglish": return "Agar aap reading jaari rakhna chahen, jo janam ki details abhi baaki hain woh ek-ek karke bhej dijiye.";
+    case "hindi": return "अगर आप रीडिंग जारी रखना चाहें, तो जन्म की जो जानकारी बाकी है, वह एक-एक करके भेज दीजिए।";
+    case "english": return "If you’d like to continue your reading, send any birth details still missing one at a time.";
+    default: return null;
+  }
+}
+
+function photoServiceClarification({ history, language }) {
+  const [inbound, acknowledgment] = history.slice(-2);
+  if (inbound?.role !== "user" || acknowledgment?.role !== "assistant" ||
+      !/^\[Image:\s+https?:\/\/[^\s\]]+\]\s*$/iu.test(inbound.text)) return null;
+  // Offer help only when the last reply acknowledged the attachment and left
+  // its purpose open. An answer or a direct question about the photo stays put.
+  const text = acknowledgment.text;
+  if (/[?？]/u.test(text) ||
+      !/\b(?:you(?:'ve|’ve| have)? (?:shared|sent)|aapne .{0,20}(?:bheji|bheja|share ki))\b.{0,24}\b(?:photo(?:s)?|image(?:s)?)\b|आपने.{0,20}(?:तस्वीर|फ़ोटो).{0,16}भेजी/iu.test(text) ||
+      !/\b(?:whenever you(?:'d|’d| would) like|here (?:for you|to help)|jab bhi aap chahein)\b|जब भी आप चाहें/iu.test(text)) return null;
+  switch (language.trim().toLowerCase()) {
+    case "hinglish": return "Aapne jo photo bheji thi, uske baare mein kis cheez mein madad chahiye?";
+    case "hindi": return "आपने जो तस्वीर भेजी थी, उसके बारे में आपको किस चीज़ में मदद चाहिए?";
+    case "english": return "What would you like help with regarding the photo you shared?";
+    default: return null;
+  }
+}
+
+function openHelpClarification({ history, language }) {
+  const [request, acknowledgment] = history.slice(-2);
+  if (request?.role !== "user" || acknowledgment?.role !== "assistant") return null;
+  const text = request.text.trim();
+  const answer = acknowledgment.text.trim();
+  // A general request can be left open without an astrology topic. A plain
+  // greeting or a reply that already asked how to help does not qualify.
+  if (!/^(?:can (?:you|u) help(?: me)?|i need (?:some )?help|mujhe (?:thodi )?(?:madad|help) chahiye|meri madad karoge|मुझे (?:थोड़ी )?मदद चाहिए)[.!?।]*$/iu.test(text) ||
+      !/^(?:sure|of course|okay|i(?:['’]m| am) here (?:for you|to help)|haan(?: ji)?|theek hai(?: ji)?|ज़रूर|ठीक है)[.!।]*$/iu.test(answer)) return null;
+  switch (language.trim().toLowerCase()) {
+    case "hinglish": return "Aap kis cheez mein madad chahte hain?";
+    case "hindi": return "आपको किस चीज़ में मदद चाहिए?";
+    case "english": return "What would you like help with?";
+    default: return null;
+  }
+}
+
 export function validateProactiveInput(value) {
   if (!value || Array.isArray(value) || Object.keys(value).some(k => !["history", "memory", "language", "gender", "purpose"].includes(k)) ||
       (Object.hasOwn(value, "purpose") && value.purpose !== "customer_service") ||
@@ -67,6 +124,10 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   // just closed. Enforce this even if the caller bypasses the worker gate.
   if (!latestUser || /\b(?:stop|unsubscribe|do not (?:message|contact)|don['’]t (?:message|contact)|goodbye|good night|bye|message mat karo)\b/iu.test(latestUser)) {
     return { reply: "SKIP", cost_usd: 0 };
+  }
+  if (value.purpose === "customer_service") {
+    const continuation = firstReadingIntake(value) ?? photoServiceClarification(value) ?? openHelpClarification(value);
+    if (continuation) return { reply: continuation, cost_usd: 0 };
   }
   const birthplaceLabel = /\b(?:birth\s*place|place of birth|janam[- ]sthaan?)\b|जन्म[\s-]*स्थान/iu;
   const recent = value.history.slice(-10);
@@ -120,9 +181,7 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   const appSetup = (text) => /\b(?:app|astro\s*friend)\b/iu.test(text) && /\b(?:install(?:ation|ed|ing)?|download(?:ed|ing)?|set ?up)\b/iu.test(text);
   const askedForAppSetup = appSetup(latestUser) && /\b(?:how|kaise|kais[ea]|help|problem|error|issue|unable|cannot|failed|nahi|nahin)\b/iu.test(latestUser);
   const lastTurn = value.history.at(-1);
-  const openBirthForm = lastTurn?.role === "assistant" &&
-    /(?:^|\n)\s*(?:janam tithi|date of birth|dob|जन्म तिथि)\s*:\s*(?:\n|$)/iu.test(lastTurn.text) &&
-    /(?:^|\n)\s*(?:janam sthaan?|place of birth|birthplace|जन्म स्थान)\s*:\s*(?:\n|$)/iu.test(lastTurn.text);
+  const openBirthForm = lastTurn?.role === "assistant" && openBirthDetailsForm(lastTurn.text);
   const preciseBirthplaceRequest = /\b(?:post office|postal code|post\s*code|pin\s*code|daak ghar|dak ghar|exact (?:naam|name|location|place|address))\b|डाकघर|डाक घर|पिन\s*कोड/iu;
   let skipReason = reply.toUpperCase() === "SKIP" ? "model_no_service_continuation" : null;
   if (!skipReason && value.purpose === "customer_service") {

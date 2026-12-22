@@ -8,7 +8,7 @@ test("an unanswered intake form does not lead to an exact location or postal req
     "Kripya apni details yahan share karein:\n\nNaam:\nJanam Tithi:\nSamay:\nJanam Sthaan:\nGender:",
   ]) {
     const result = await generateProactive({
-      language: "hinglish", gender: "unknown", purpose: "customer_service", memory: [],
+      language: "hinglish", gender: "unknown", purpose: "customer_service", memory: ["Birth place is Fictional City"],
       history: [
         { role: "user", text: "Mere baare mein kuch batao?" },
         { role: "assistant", text: form },
@@ -21,5 +21,88 @@ test("an unanswered intake form does not lead to an exact location or postal req
     });
     assert.equal(result.reply, "SKIP");
     assert.equal(result.skip_reason, "service_reply_repeated_question");
+  }
+});
+
+test("an explicit first-contact reading can resume an empty birth form without repeating it", async () => {
+  for (const [language, text, expected] of [
+    ["hinglish", "Meri shaadi kab hogi?", /ek-ek karke/u],
+    ["english", "When will I get married?", /one at a time/u],
+    ["hindi", "मेरी शादी कब होगी?", /एक-एक करके/u],
+  ]) {
+    const result = await generateProactive({
+      language, gender: "unknown", purpose: "customer_service", memory: [],
+      history: [
+        { role: "user", text },
+        { role: "assistant", text: "Please share your details.\nDate of birth:\nBirth time:\nPlace of birth:" },
+      ],
+    }, { fetchImpl: () => assert.fail("The open form needs no model request") });
+    assert.match(result.reply, expected);
+    assert.doesNotMatch(result.reply, /post office|postcode|date of birth|birth time/iu);
+    assert.equal(result.cost_usd, 0);
+  }
+});
+
+test("an assistant-generated form does not make a greeting eligible", async () => {
+  const result = await generateProactive({
+    language: "english", gender: "unknown", purpose: "customer_service", memory: [],
+    history: [
+      { role: "user", text: "Hi" },
+      { role: "assistant", text: "Date of birth:\nBirth time:\nPlace of birth:" },
+    ],
+  }, {
+    env: { OPENROUTER_API_KEY: "fixture", ASTROFRIEND_PROACTIVE_MODEL: "fixture" },
+    fetchImpl: async () => Response.json({
+      choices: [{ finish_reason: "stop", message: { content: "SKIP" } }],
+    }),
+  });
+  assert.equal(result.skip_reason, "model_no_service_continuation");
+});
+
+test("an acknowledged photo without a question can get one service clarification", async () => {
+  const request = { role: "user", text: "[Image: https://example.invalid/fixture.jpg]" };
+  const acknowledgment = {
+    role: "assistant", text: "I notice you've shared a few photos. I'm here whenever you'd like to talk.\n\nIf you'd like a reading, please share your birth details.",
+  };
+  const context = { language: "english", gender: "unknown", purpose: "customer_service", memory: [] };
+  const result = await generateProactive({ ...context, history: [request, acknowledgment] }, {
+    env: {}, fetchImpl: () => assert.fail("The clarification needs no model request"),
+  });
+  assert.deepEqual(result, {
+    reply: "What would you like help with regarding the photo you shared?",
+    cost_usd: 0,
+  });
+  for (const text of [
+    "I see you shared a photo. What would you like to know about it?",
+    "You shared a photo showing the payment confirmation. Your subscription is active.",
+  ]) {
+    const other = await generateProactive({ ...context, history: [request, { ...acknowledgment, text }] }, {
+      env: { OPENROUTER_API_KEY: "fixture", ASTROFRIEND_PROACTIVE_MODEL: "fixture" },
+      fetchImpl: async () => Response.json({
+        choices: [{ finish_reason: "stop", message: { content: "SKIP" } }],
+      }),
+    });
+    assert.equal(other.reply, "SKIP");
+  }
+});
+
+test("a topicless request for help can follow up after a plain acknowledgment", async () => {
+  const request = { role: "user", text: "I need help" };
+  const context = { language: "english", gender: "unknown", purpose: "customer_service", memory: [] };
+  const plainAcknowledgment = { role: "assistant", text: "Of course." };
+  assert.deepEqual(await generateProactive({ ...context, history: [request, plainAcknowledgment] }, {
+    env: {}, fetchImpl: () => assert.fail("A generic service clarification needs no model request"),
+  }), { reply: "What would you like help with?", cost_usd: 0 });
+  for (const history of [
+    [{ role: "user", text: "Hello" }, plainAcknowledgment],
+    [request, { role: "assistant", text: "What would you like help with?" }],
+  ]) {
+    const skipped = await generateProactive({ ...context, history }, {
+      env: { OPENROUTER_API_KEY: "fixture", ASTROFRIEND_PROACTIVE_MODEL: "fixture" },
+      fetchImpl: async () => Response.json({
+        choices: [{ finish_reason: "stop", message: { content: "SKIP" } }],
+      }),
+    });
+    assert.equal(skipped.reply, "SKIP");
   }
 });
