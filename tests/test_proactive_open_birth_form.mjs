@@ -106,3 +106,17 @@ test("a topicless request for help can follow up after a plain acknowledgment", 
     assert.equal(skipped.reply, "SKIP");
   }
 });
+
+test("a saved skip recheck never falls through to the model", async () => {
+  const value = {
+    language: "english", gender: "unknown", purpose: "customer_service", memory: [], saved_skip_recheck: true,
+    history: [{ role: "user", text: "Hello" }, { role: "assistant", text: "How can I help?" }],
+  };
+  const opts = { env: { OPENROUTER_API_KEY: "fixture" }, fetchImpl: () => assert.fail("No model use during recovery") };
+  assert.deepEqual(await generateProactive(value, opts), {
+    reply: "SKIP", cost_usd: 0, skip_reason: "model_no_service_continuation",
+  });
+  value.history = [{ role: "user", text: "Can you help?" }, { role: "assistant", text: "Sure." }];
+  assert.deepEqual(await generateProactive(value, opts), { reply: "What would you like help with?", cost_usd: 0 });
+  await assert.rejects(generateProactive({ ...value, purpose: undefined }, opts));
+});

@@ -108,8 +108,9 @@ function openHelpClarification({ history, language }) {
 }
 
 export function validateProactiveInput(value) {
-  if (!value || Array.isArray(value) || Object.keys(value).some(k => !["history", "memory", "language", "gender", "purpose"].includes(k)) ||
+  if (!value || Array.isArray(value) || Object.keys(value).some(k => !["history", "memory", "language", "gender", "purpose", "saved_skip_recheck"].includes(k)) ||
       (Object.hasOwn(value, "purpose") && value.purpose !== "customer_service") ||
+      (Object.hasOwn(value, "saved_skip_recheck") && (value.purpose !== "customer_service" || value.saved_skip_recheck !== true)) ||
       !Array.isArray(value.history) || !value.history.length || value.history.length > 20 ||
       value.history.some(t => !t || !["user", "assistant"].includes(t.role) || typeof t.text !== "string" || t.text.length > 700 || Object.keys(t).some(k => !["role", "text"].includes(k))) ||
       !Array.isArray(value.memory) || value.memory.length > 12 || value.memory.some(t => typeof t !== "string" || t.length > 300) ||
@@ -128,6 +129,9 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   if (value.purpose === "customer_service") {
     const continuation = firstReadingIntake(value) ?? photoServiceClarification(value) ?? openHelpClarification(value);
     if (continuation) return { reply: continuation, cost_usd: 0 };
+  }
+  if (value.saved_skip_recheck) {
+    return { reply: "SKIP", cost_usd: 0, skip_reason: "model_no_service_continuation" };
   }
   const birthplaceLabel = /\b(?:birth\s*place|place of birth|janam[- ]sthaan?)\b|जन्म[\s-]*स्थान/iu;
   const recent = value.history.slice(-10);
