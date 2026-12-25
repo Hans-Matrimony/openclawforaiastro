@@ -14,6 +14,24 @@ const value = {
   user_gender: "male",
 };
 
+void test("WhatsApp keeps the reading and verdict without generating a third bubble", async () => {
+  const whatsapp = { ...value, reply_surface: "whatsapp" };
+  let calls = 0;
+  const generate = async () => {
+    calls++;
+    return "Kya aap padhai ke saath job bhi kar rahe hain?";
+  };
+  for (const reply of [base, base + "\n\nKya aap padhai ke saath job bhi kar rahe hain?"]) {
+    assert.equal(await contextualClosing(reply, whatsapp, { generate }), base);
+  }
+  const withEvidence = base + "\n\nThe dasha ends in March 2028.";
+  assert.equal(await contextualClosing(withEvidence, whatsapp, { generate }), withEvidence);
+  assert.equal(calls, 0);
+  const web = await contextualClosing(base, { ...value, reply_surface: "web" }, { generate });
+  assert.equal(web.split("\n\n").length, 3);
+  assert.equal(calls, 1);
+});
+
 void test("a reading writer's misplaced question becomes a third bubble without inventing a verdict", async () => {
   const raw = "Existing chart explanation. Existing short answer.\n\nWould you like more detail?";
   const formatted = formatReadingReply(raw, true, { separateCompanion: true });
