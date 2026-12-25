@@ -168,6 +168,14 @@ function pendingServiceHelp({ history, language }) {
   return readingAcknowledgment ? copy[2] : null;
 }
 
+function neutralServiceCheckIn(latestUser, language) {
+  const hinglish = /[\u0900-\u097f]|\b(?:aap|mujhe|batao|bataiye|chahiye|mera|meri|hai|kaise|kab|nahi)\b/iu.test(latestUser) ||
+    /^(?:hi|hin|hindi|hinglish)$/iu.test(language.trim());
+  return hinglish
+    ? "Aap apni reading ya kisi sawaal mein madad chahein, toh bataiye."
+    : "If you still need help with your reading or have a question, I'm here to help.";
+}
+
 export function validateProactiveInput(value) {
   if (!value || Array.isArray(value) || Object.keys(value).some(k => !["history", "memory", "language", "gender", "purpose", "saved_skip_recheck"].includes(k)) ||
       (Object.hasOwn(value, "purpose") && value.purpose !== "customer_service") ||
@@ -188,12 +196,15 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
     return { reply: "SKIP", cost_usd: 0 };
   }
   if (value.purpose === "customer_service") {
+    if (/^\s*(?:no thanks|not interested|nahi chahiye|nahin chahiye|nhi chahiye|\u0928\u0939\u0940\u0902\s+\u091a\u093e\u0939\u093f\u090f)[.!\u0964\s]*$/iu.test(latestUser)) {
+      return { reply: "SKIP", cost_usd: 0 };
+    }
     const continuation = firstReadingIntake(value) ?? photoServiceClarification(value) ??
       openHelpClarification(value) ?? unknownBirthTimeIntake(value) ?? pendingServiceHelp(value);
     if (continuation) return { reply: continuation, cost_usd: 0 };
   }
   if (value.saved_skip_recheck) {
-    return { reply: "SKIP", cost_usd: 0, skip_reason: "model_no_service_continuation" };
+    return { reply: neutralServiceCheckIn(latestUser, value.language), cost_usd: 0 };
   }
   const birthplaceLabel = /\b(?:birth\s*place|place of birth|janam[- ]sthaan?)\b|जन्म[\s-]*स्थान/iu;
   const recent = value.history.slice(-10);
@@ -239,10 +250,8 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   const reply = choice.message.content.trim();
   if (!reply || reply.length > 400) throw Error("Generation unavailable");
   if (reply.toUpperCase() === "SKIP" && value.purpose === "customer_service") {
-    const fallback = missedHinglishServiceStep(value.history);
-    if (fallback) {
-      return { reply: fallback, ...(Number.isFinite(data.usage?.cost) && data.usage.cost >= 0 ? { cost_usd: data.usage.cost } : {}) };
-    }
+    const fallback = missedHinglishServiceStep(value.history) ?? neutralServiceCheckIn(latestUser, value.language);
+    return { reply: fallback, ...(Number.isFinite(data.usage?.cost) && data.usage.cost >= 0 ? { cost_usd: data.usage.cost } : {}) };
   }
   const appSetup = (text) => /\b(?:app|astro\s*friend)\b/iu.test(text) && /\b(?:install(?:ation|ed|ing)?|download(?:ed|ing)?|set ?up)\b/iu.test(text);
   const askedForAppSetup = appSetup(latestUser) && /\b(?:how|kaise|kais[ea]|help|problem|error|issue|unable|cannot|failed|nahi|nahin)\b/iu.test(latestUser);

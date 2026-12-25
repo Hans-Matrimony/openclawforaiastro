@@ -125,7 +125,7 @@ void test("a latest-user farewell or opt-out skips before generation despite a l
   }
 });
 
-void test("a model skip can recover only a clearly missed service step", async () => {
+void test("a model skip prefers a known service step before neutral help", async () => {
   const check = (history, purpose = "customer_service", text = "SKIP") => generateProactive(
     { ...fixture, purpose, history }, { env, fetchImpl: async () => response(text) }
   );
@@ -136,15 +136,15 @@ void test("a model skip can recover only a clearly missed service step", async (
     { role: "assistant", text: "Theek hai." }
   ];
   assert.match((await check(intake)).reply, /ek-ek karke/);
-  assert.equal((await check(intake.slice(1))).reply, "SKIP");
+  assert.match((await check(intake.slice(1))).reply, /apni reading ya kisi sawaal/iu);
   assert.equal((await check(intake, "customer_service", "https://example.invalid/")).reply, "SKIP");
   const callback = [
     { role: "user", text: "Call me\nCall me" },
     { role: "assistant", text: "Aapka naam Priya hai, main aapko Priya kehkar bulaunga." }
   ];
   assert.match((await check(callback)).reply, /yahin chat mein/);
-  assert.equal((await check([{ role: "user", text: "Call me Priya" }, callback[1]])).reply, "SKIP");
-  assert.equal((await check([callback[0], { role: "assistant", text: "We can help right here." }])).reply, "SKIP");
+  assert.match((await check([{ role: "user", text: "Call me Priya" }, callback[1]])).reply, /apni reading ya kisi sawaal/iu);
+  assert.match((await check([callback[0], { role: "assistant", text: "We can help right here." }])).reply, /apni reading ya kisi sawaal/iu);
 });
 
 void test("an acknowledged birthplace conflict can ask for the post office without repeating intake", async () => {
@@ -162,7 +162,7 @@ void test("an acknowledged birthplace conflict can ask for the post office witho
   assert.doesNotMatch(result.reply, /123456|date|time|PIN code/i);
   assert.equal(result.cost_usd, 0);
   const supplied = [{ role: "user", text: "The post office is Fictional Town" }, ...history];
-  assert.equal((await generateProactive({ ...context, history: supplied }, { env, fetchImpl: async () => response("SKIP") })).reply, "SKIP");
+  assert.equal((await generateProactive({ ...context, history: supplied }, { env, fetchImpl: async () => response("SKIP") })).reply, "Aap apni reading ya kisi sawaal mein madad chahein, toh bataiye.");
   const farewell = [...history.slice(0, -2), { role: "user", text: "Bye" }, history.at(-1)];
   assert.equal((await generateProactive({ ...context, history: farewell }, opts)).reply, "SKIP");
 });

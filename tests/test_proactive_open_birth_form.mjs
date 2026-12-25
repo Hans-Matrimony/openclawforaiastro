@@ -43,7 +43,7 @@ test("an explicit first-contact reading can resume an empty birth form without r
   }
 });
 
-test("an assistant-generated form does not make a greeting eligible", async () => {
+test("a greeting receives neutral help without repeating the assistant-generated form", async () => {
   const result = await generateProactive({
     language: "english", gender: "unknown", purpose: "customer_service", memory: [],
     history: [
@@ -56,7 +56,7 @@ test("an assistant-generated form does not make a greeting eligible", async () =
       choices: [{ finish_reason: "stop", message: { content: "SKIP" } }],
     }),
   });
-  assert.equal(result.skip_reason, "model_no_service_continuation");
+  assert.equal(result.reply, "If you still need help with your reading or have a question, I'm here to help.");
 });
 
 test("an acknowledged photo without a question can get one service clarification", async () => {
@@ -82,7 +82,7 @@ test("an acknowledged photo without a question can get one service clarification
         choices: [{ finish_reason: "stop", message: { content: "SKIP" } }],
       }),
     });
-    assert.equal(other.reply, "SKIP");
+    assert.match(other.reply, /If you still need help with your reading/iu);
   }
 });
 
@@ -103,7 +103,7 @@ test("a topicless request for help can follow up after a plain acknowledgment", 
         choices: [{ finish_reason: "stop", message: { content: "SKIP" } }],
       }),
     });
-    assert.equal(skipped.reply, "SKIP");
+    assert.match(skipped.reply, /If you still need help with your reading/iu);
   }
 });
 
@@ -114,7 +114,7 @@ test("a saved skip recheck never falls through to the model", async () => {
   };
   const opts = { env: { OPENROUTER_API_KEY: "fixture" }, fetchImpl: () => assert.fail("No model use during recovery") };
   assert.deepEqual(await generateProactive(value, opts), {
-    reply: "SKIP", cost_usd: 0, skip_reason: "model_no_service_continuation",
+    reply: "If you still need help with your reading or have a question, I'm here to help.", cost_usd: 0,
   });
   value.history = [{ role: "user", text: "Can you help?" }, { role: "assistant", text: "Sure." }];
   assert.deepEqual(await generateProactive(value, opts), { reply: "What would you like help with?", cost_usd: 0 });
@@ -138,7 +138,7 @@ test("an unfinished intake continues after the user says they do not know their 
   assert.doesNotMatch(result.reply, /samay|time|DOB|post office/i);
   assert.equal(result.cost_usd, 0);
   value.history[0].text = "Kripya apni details share karein:\nJanam Tithi:\nSamay:";
-  assert.equal((await generateProactive(value, opts)).reply, "SKIP");
+  assert.equal((await generateProactive(value, opts)).reply, "Aap apni reading ya kisi sawaal mein madad chahein, toh bataiye.");
 });
 
 test("saved-skip replay offers localized help for payment, clarification, and reading acknowledgment", async () => {
