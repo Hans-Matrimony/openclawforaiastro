@@ -5,6 +5,10 @@ import { SOURCE_PROMPT, SOURCE_FLOW_PROMPT } from "./source-contract.mjs";
 import { matchingForms } from './birth-evidence.mjs';
 import { matchingGroundingInstruction } from './matching-grounding.mjs';
 import { futureDateInstruction } from './past-prediction.mjs';
+import { isTextChat } from "./text-surface.mjs";
+
+const conciseChatDelivery =
+  "\n\n# Dev text reply style\nAnswer the user's exact question in the first sentence, including the checked time window or qualified verdict when relevant. Give one supporting reason or a relevant remedy if requested. Aim for 25–45 words in at most two short paragraphs. Keep essential dates, qualifications and safety guidance even if they need more space. Use the established language. Skip filler, recaps and generic closing questions. Ask a specific question only when essential information is missing.\n";
 
 const spokenDelivery = '\n\n# Spoken delivery\nThis answer will be spoken in a live call. Answer the current question naturally in two or three short sentences, aiming for 25 to 40 words. Give the direct answer first, then the one most relevant checked reason. Keep all supported dates, negation, uncertainty and necessary qualifications. Do not repeat the verdict, add a separate follow-up question, recap, greeting or service menu. Do not change calculations or invent a date to shorten the answer. This spoken format replaces the multi-paragraph chat layout only.\n';
 
@@ -124,6 +128,7 @@ export async function readingContext(
       "Do not display bindu, bindus, retrograde or combust; describe their supported meaning without leaving orphaned scores. " +
       "Chart symbolism does not establish an actual death date, medical diagnosis or guaranteed outcome; do not present those as facts.\n";
     if (value.reply_surface === 'voice') prompt += spokenDelivery;
+    if (isTextChat(value)) prompt += conciseChatDelivery;
     return { prompt, profile, memoryStatus: status, memoryFacts: facts };
   }
   prompt = prompt
@@ -179,5 +184,6 @@ export async function readingContext(
   prompt +=
     "\nInterpret current tool results independently before consulting prior assistant answers. A current antardasha end date is only a period boundary, not a marriage/job event or a permanent denial after that date. If tools provide only current-period signals, limit the verdict to that period; do not extend it to all later years. If correcting an earlier date or lifetime verdict, acknowledge the correction briefly.\n";
   prompt += matchingGroundingInstruction;
+  if (isTextChat(value)) prompt += conciseChatDelivery;
   return { prompt, profile, memoryStatus: status, memoryFacts: facts };
 }

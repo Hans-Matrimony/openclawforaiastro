@@ -111,6 +111,9 @@ export async function contextualClosing(
   } else if (!boundaries.length) {
     base = reply.replace(generic, "").trimEnd();
   }
+  if (isTextChat(value) && boundaries.length > 0) {
+    return base;
+  }
   const focus = companionFocus(value);
   // A complete question on a new, non-personal subject needs no companion
   // interview about an earlier reading. Keep genuine short follow-ups intact.
