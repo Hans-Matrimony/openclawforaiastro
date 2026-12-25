@@ -12,7 +12,7 @@ import {
 import { continuityFallback } from "./companion-continuity.mjs";
 import { naturalCompanionReply } from "./companion-style.mjs";
 import { readingContext, savedBirthContext, ignoresMemory } from "./context.mjs";
-import { contextualClosing } from "./contextual-closing.mjs";
+import { contextualClosing, stripRedundantWhatsAppVerdict } from "./contextual-closing.mjs";
 import {
   conversationGroundingInstruction,
   conversationGroundingIssue,
@@ -2765,18 +2765,16 @@ export async function directAnswer(
         validation.push("pilot_requested_guna_points");
       }
     }
+    const displayedReply = completenessPilot && !topicExperiment
+      ? pilotAnswerFirst(deliveredReply, {
+          timingRequested:
+            timingRequired && !isSpecificReturnQuestion(readingSubject || value.query),
+        })
+      : deliveredReply;
     signal.throwIfAborted();
     return {
       schema: "vedastro-direct-reply-v1",
-      reply: spokenReply(
-        completenessPilot && !topicExperiment
-          ? pilotAnswerFirst(deliveredReply, {
-              timingRequested:
-                timingRequired && !isSpecificReturnQuestion(readingSubject || value.query),
-            })
-          : deliveredReply,
-        value,
-      ),
+      reply: spokenReply(stripRedundantWhatsAppVerdict(displayedReply, value), value),
       answer_model_calls: upstreamCalls,
       answer_cache_hits: cacheHits,
       answer_reading_tools: [...readingTools],

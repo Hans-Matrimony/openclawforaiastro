@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { contextualClosing } from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
+import {
+  contextualClosing,
+  stripRedundantWhatsAppVerdict,
+} from "../extensions/reviewed-reading/direct/contextual-closing.mjs";
 import {
   formatDisplayReply,
   formatReadingReply,
@@ -14,22 +17,40 @@ const value = {
   user_gender: "male",
 };
 
-void test("WhatsApp keeps the reading and verdict without generating a third bubble", async () => {
-  const whatsapp = { ...value, reply_surface: "whatsapp" };
+void test("WhatsApp removes only the stock girlfriend marriage recap from the third slot", async () => {
+  const whatsapp = { ...value, query: "Kya meri girlfriend se shaadi hogi?", reply_surface: "whatsapp" };
+  const recap = "Haan, is daurna shaadi ke yog anookool dikh rahee hain par yeh taynahi hota ki shaadi apki gf se hi hogi";
+  const variant = "Haan, is dauraan shaadi ke yog anukul dikh rahe hain, lekin yeh tay nahi hota ki shaadi aapki girlfriend se hi hogi.";
+  assert.equal(stripRedundantWhatsAppVerdict(base + "\n\n" + variant, whatsapp), base);
+  assert.equal(stripRedundantWhatsAppVerdict(base + "\n\n" + variant, { reply_surface: "app" }), base + "\n\n" + variant);
   let calls = 0;
   const generate = async () => {
     calls++;
-    return "Kya aap padhai ke saath job bhi kar rahe hain?";
+    return variant;
   };
-  for (const reply of [base, base + "\n\nKya aap padhai ke saath job bhi kar rahe hain?"]) {
-    assert.equal(await contextualClosing(reply, whatsapp, { generate }), base);
-  }
-  const withEvidence = base + "\n\nThe dasha ends in March 2028.";
-  assert.equal(await contextualClosing(withEvidence, whatsapp, { generate }), withEvidence);
+  assert.equal(await contextualClosing(base + "\n\n" + recap, whatsapp, { generate }), base);
   assert.equal(calls, 0);
-  const web = await contextualClosing(base, { ...value, reply_surface: "web" }, { generate });
-  assert.equal(web.split("\n\n").length, 3);
+  assert.equal(await contextualClosing(base, whatsapp, { generate }), base);
   assert.equal(calls, 1);
+
+  const legitimateClosing = "Padhai mein abhi kis cheez par dhyaan dena chahte ho?";
+  assert.equal(await contextualClosing(base, { ...value, reply_surface: "whatsapp" }, {
+    generate: async () => legitimateClosing,
+  }), base + "\n\n" + legitimateClosing);
+  const secondBubble = "Existing chart explanation.\n\n" + recap;
+  assert.ok((await contextualClosing(secondBubble, whatsapp, { generate })).startsWith(secondBubble));
+  const web = await contextualClosing(base, { ...whatsapp, reply_surface: "web" }, { generate });
+  assert.equal(web.split("\n\n").length, 3);
+});
+
+void test("a bare third-bubble negative is removed only when an earlier answer already says no", () => {
+  const value = { reply_surface: "whatsapp" };
+  const negative = "Kundli ka vartamaan sanket kamzor hai.\n\nIs samay aisa nahi hoga.";
+  const recap = "\n\nNahi, yeh nahi hoga.";
+  assert.equal(stripRedundantWhatsAppVerdict(negative + recap, value), negative);
+  assert.equal(stripRedundantWhatsAppVerdict(base + recap, value), base + recap);
+  assert.equal(stripRedundantWhatsAppVerdict(negative + recap + " Agle mahine baat phir ho sakti hai.", value), negative + recap + " Agle mahine baat phir ho sakti hai.");
+  assert.equal(stripRedundantWhatsAppVerdict(negative + "\n\nKya aapne unse baat ki hai?", value), negative + "\n\nKya aapne unse baat ki hai?");
 });
 
 void test("a reading writer's misplaced question becomes a third bubble without inventing a verdict", async () => {

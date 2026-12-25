@@ -64,6 +64,27 @@ const timingDisclaimer =
 const closingPrediction =
   /\b(?:shaa?di|marriage|wedding|rishta|relationship|career|job|paisa|paise)\b[^.!?\n]{0,70}\b(?:aayega|aayegi|hoga|hogi|ho jayeg[aie]|will (?:come|happen|improve|work))\b/i;
 
+// Suppress only the stock girlfriend-marriage recap in the companion slot.
+const girlfriendMarriageRecap =
+  /^\s*(?:ha+n[,\s]+)?is\s+daur(?:aa?n|na)\s+shaa?di\s+ke\s+yog\s+an(?:u|oo)k(?:u|oo)l\s+dikh\s+rah[aei]+\s+hain?[,;\s]+(?:par|lekin)\s+(?:yeh|ye)\s+tay\s*(?:nahi[n]?|nhi)\s+hota\s+ki\s+shaa?di\s+aa?pki\s+(?:gf|girl\s*friend)\s+se\s+hi\s+hogi[.\s]*$/iu;
+const bareNegativeRecap = /^\s*nahi[n]?[,\s]+(?:yeh|ye)\s+nahi[n]?\s+hoga[.\s]*$/iu;
+const earlierNegativeVerdict =
+  /\b(?:nahi[n]?|nhi)\s+(?:hoga|hogi|dikh\w*|ban\s+rah\w*)\b/iu;
+
+export function stripRedundantWhatsAppVerdict(reply, value) {
+  if (value.reply_surface !== "whatsapp") return reply;
+  const boundaries = [...reply.matchAll(/\r?\n\s*\r?\n/g)];
+  if (boundaries.length !== 2) return reply;
+  const lastBoundary = boundaries[1];
+  const answer = reply.slice(0, lastBoundary.index);
+  const closing = reply.slice(lastBoundary.index + lastBoundary[0].length);
+  if (girlfriendMarriageRecap.test(closing) ||
+      (bareNegativeRecap.test(closing) && earlierNegativeVerdict.test(answer))) {
+    return answer;
+  }
+  return reply;
+}
+
 // An undated "opportunities are coming" claim is still a new forecast.
 // Keep questions about offers already received; the closing adds no evidence.
 const incomingOpportunity =
@@ -100,6 +121,8 @@ export async function contextualClosing(
   value,
   { facts = [], generate, redact = (text) => text, progressPilot = false, checkedReading = false } = {},
 ) {
+  const withoutRecap = stripRedundantWhatsAppVerdict(reply, value);
+  if (withoutRecap !== reply) return withoutRecap;
   // Only replace a separate third-paragraph closing. The explanation and short
   // verdict are owned by the reading stage and must remain byte-for-byte intact.
   let base = reply;
@@ -110,9 +133,6 @@ export async function contextualClosing(
     base = reply.slice(0, lastBoundary.index);
   } else if (!boundaries.length) {
     base = reply.replace(generic, "").trimEnd();
-  }
-  if (value.reply_surface === "whatsapp" && boundaries.length > 0) {
-    return base;
   }
   const focus = companionFocus(value);
   // A complete question on a new, non-personal subject needs no companion
@@ -280,6 +300,8 @@ export async function contextualClosing(
         )
       ).trim(),
     );
+    const proposedReply = base + "\n\n" + question;
+    if (stripRedundantWhatsAppVerdict(proposedReply, value) !== proposedReply) return base;
     // A one-paragraph checked assessment still owns the full verdict. Its
     // optional companion cannot turn it into a promise or another answer.
     if (checkedReading && (!/[?？]\s*$/u.test(question) || hasPredictionGuarantee(question) || categoricalOutcomeClaim(question) || question.split(/(?<=[.!।;])\s+/u).length > 1)) {return base;}
