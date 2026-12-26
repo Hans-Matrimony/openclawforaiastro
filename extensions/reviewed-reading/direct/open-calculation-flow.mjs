@@ -4,7 +4,7 @@ import { conversationRepairInstruction } from "./companion-style.mjs";
 import { eventWindowReplyIssue } from "./event-window-evidence.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { outlookWording } from "./location-outlook.mjs";
-import { selfBirthTimeUnknown, unknownTimeWording } from "./unknown-birth-time.mjs";
+import { selfBirthTimeRange, selfBirthTimeUnknown, unknownTimeWording } from "./unknown-birth-time.mjs";
 import { acceptsPracticalOffer, isBusinessDiagnosis } from "./practical-followup.mjs";
 import { automaticLanguageInstruction, currentResponseLanguage, englishReplyMismatch, responseLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
 import { SOURCE_TOOLS } from "./source-contract.mjs";
@@ -528,6 +528,15 @@ export async function openCalculationFlow(
       completeDateOnly && /^(?:nahin? pata|nhi pata|i don['’]t know|unknown)[.!?।]*$/iu.test(value.query.trim()) &&
         selfBirthTimeUnknown([...(value.history ?? []), { role: "user", text: value.query }]) &&
         selfEventTimingRequest(previousUser?.text ?? "", undefined, allowImplicitMarriage));
+  // The user's own date and place can support a broad reading after a stated
+  // birth-time range. This does not select a time or predict a partner's choice.
+  const rangedRelationshipReading = value.reply_surface === "whatsapp" && !nonReadingTurn &&
+    !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
+    !birthKey(value.birth) && completeDateOnly &&
+    /^(?:love(?: life)?|relationships?)[.!?]*$|\b(?:ex|partner|girlfriend|boyfriend)\b.{0,45}\b(?:wapas|waapas|laut\w*|return|come back)\b/iu.test(value.query.trim()) &&
+    selfBirthTimeRange([...(value.history ?? []).slice(-20), { role: "user", text: value.query }]);
+  const dateOnlyRequest = dateOnlyTiming ||
+    (rangedRelationshipReading ? { subject: "self", topic: "relationship" } : null);
   const vehicleTiming = knownSelfTiming?.topic === "vehicle";
   const matchesSelfTiming = (args) => knownSelfTiming && args.subject === "self" && args.topic === knownSelfTiming.topic &&
     (args.topic === "marriage" || args.event === knownSelfTiming.event);
@@ -592,20 +601,23 @@ export async function openCalculationFlow(
       }
     }
   };
-  if (dateOnlyTiming) {
+  if (dateOnlyRequest) {
     let result;
     try {
-      result = await execute("calculate_event_timing", dateOnlyTiming);
+      result = await execute("calculate_event_timing", dateOnlyRequest);
     } catch {
       signal?.throwIfAborted();
       // Let the usual tool loop handle unresolved or corrected birthplaces.
     }
     if (result?.status === "needs_birth_details" || result?.date_only_planet_signs?.length) {
       const tool = { id: "birth-date-intake", type: "function",
-        function: { name: "calculate_event_timing", arguments: JSON.stringify(dateOnlyTiming) } };
+        function: { name: "calculate_event_timing", arguments: JSON.stringify(dateOnlyRequest) } };
       evidence.push({ name: tool.function.name, result });
       messages.push({ role: "assistant", content: null, tool_calls: [tool] },
         { role: "tool", tool_call_id: tool.id, content: redact(JSON.stringify(result)) });
+      if (rangedRelationshipReading) {
+        messages.push({ role: "user", content: "The stated birth time is a range. Use the supplied date-only signs for one relevant relationship observation and answer the actual question. Do not ask for an exact time or predict whether or when another person will return." });
+      }
     }
   }
   while (modelCalls < 7) {

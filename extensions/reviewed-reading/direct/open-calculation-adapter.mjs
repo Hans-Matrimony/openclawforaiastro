@@ -6,7 +6,7 @@ import { matchingFormText } from "./matching-text.mjs";
 import { createModelRequest } from "./model-request.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
 import { omitRedundantLocationDisclaimer } from "./location-outlook.mjs";
-import { dateOnlyBirthOutlook, selectedBirthTimeUnknown, selfBirthTimeUnknown } from "./unknown-birth-time.mjs";
+import { dateOnlyBirthOutlook, selectedBirthTimeUnknown, selfBirthTimeRange, selfBirthTimeUnknown } from "./unknown-birth-time.mjs";
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
 import { profileOwnershipConflict } from "./profile-ownership.mjs";
@@ -41,7 +41,9 @@ function mayPersistSelfEvidence(turns, sourceIndex) {
   return true;
 }
 
-export function formatOpenCalculationBubbles(reply, tools = []) {
+const verdictOpening = /^(?:\*\*)?(?:(?:haan|nahin?|nhi|naa?|yes|no)\b|(?:हाँ|हां|नहीं)(?=[,\s।.!]))/iu;
+
+export function formatOpenCalculationBubbles(reply, tools = [], replySurface) {
   if (tools.length) reply = omitRedundantLocationDisclaimer(reply);
   const paragraphs = reply.split(/\n\s*\n/u);
   if (!tools.includes("calculate_event_timing") || paragraphs.length < 2 || /```|https?:\/\/|(?:^|\n)\s*\||^\s*[\[{]/u.test(reply)) {
@@ -60,7 +62,13 @@ export function formatOpenCalculationBubbles(reply, tools = []) {
   // Never manufacture No, a date or a conclusion from an absent window.
   const first = paragraphs[0];
   const existingVerdict = paragraphs.slice(1).some((part) => /^(?:\*\*)?(?:haan|nahi|yes|no)\b/iu.test(part));
-  if (paragraphs.length >= 3 && !existingVerdict && !/\b(?:nahi|nahin|not|mat|na)\b/iu.test(first) && /\?\s*$/u.test(paragraphs.at(-1)) &&
+  if (replySurface === "whatsapp") {
+    const third = paragraphs[2]?.trim() ?? "";
+    if (paragraphs.length === 4 && /(?:20\d{2}|२०[०-९]{2})/u.test(first) &&
+        verdictOpening.test(third) && !/[?？]/u.test(third) && /[?？]\s*$/u.test(paragraphs[3])) {
+      paragraphs.splice(2, 1);
+    }
+  } else if (paragraphs.length >= 3 && !existingVerdict && !/\b(?:nahi|nahin|not|mat|na)\b/iu.test(first) && /\?\s*$/u.test(paragraphs.at(-1)) &&
       /^Haan,\s+[^?\n]*20\d{2}[^?\n]*\b(?:samay behtar dikh raha hai|sambhavana behtar dikh rahi hai|sambhavana achhi dikh rahi hai)[.!]$/iu.test(first)) {
     paragraphs[0] = first.replace(/^Haan,\s+/iu, "").replace(/^\p{L}/u, (letter) => letter.toUpperCase());
     paragraphs.splice(-1, 0, "Haan, is dauran sambhavana behtar dikh rahi hai.");
@@ -170,6 +178,7 @@ export async function openCalculationAnswer(
   const birthFields = {};
   const birthTurns = [...(value.history ?? []).slice(-20), {role:"user",text:value.query}];
   const unknownSelfTime = selfBirthTimeUnknown(birthTurns);
+  const rangedSelfTime = value.reply_surface === "whatsapp" && selfBirthTimeRange(birthTurns);
   const canExportBirth = !ownerConflict && ["web", "app"].includes(value.reply_surface);
   const model =
     env.ASTROFRIEND_READING_WRITER_MODEL ||
@@ -522,7 +531,7 @@ export async function openCalculationAnswer(
       // The drafter can omit a time argument even when the user already
       // said their own birth time is unknown. Keep that user evidence scoped
       // to self and never override a usable clock or another person's chart.
-      if (subject === "self" && fields.includes("time") && unknownSelfTime) {
+      if (subject === "self" && fields.includes("time") && (unknownSelfTime || rangedSelfTime)) {
         unavailableFields.add("time");
       }
       const unavailable = fields.filter((field) => unavailableFields.has(field));
@@ -720,7 +729,7 @@ export async function openCalculationAnswer(
     });
     return {
       schema: "vedastro-direct-reply-v1",
-      reply: formatOpenCalculationBubbles(result.reply, result.tools),
+      reply: formatOpenCalculationBubbles(result.reply, result.tools, value.reply_surface),
       answer_model_calls: result.modelCalls,
       answer_cache_hits: 0,
       answer_reading_tools: result.tools,

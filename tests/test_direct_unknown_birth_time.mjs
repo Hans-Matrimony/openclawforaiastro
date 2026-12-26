@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { openCalculationAnswer } from "../extensions/reviewed-reading/direct/open-calculation-adapter.mjs";
-import { selectedBirthTimeUnknown, selfBirthTimeUnknown } from "../extensions/reviewed-reading/direct/unknown-birth-time.mjs";
+import { selectedBirthTimeUnknown, selfBirthTimeRange, selfBirthTimeUnknown } from "../extensions/reviewed-reading/direct/unknown-birth-time.mjs";
 
 const date = "10 July 1997";
 const unknown = { role: "user", text: "Mujhe mera janm samay nahi pata." };
@@ -9,9 +9,9 @@ const env = { OPENROUTER_API_KEY: "fixture", ASTROFRIEND_READING_WRITER_MODEL: "
   ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "0" };
 
 async function reading({ history = [unknown], birth = { date, location_name: "Delhi" }, review = false,
-  query = "Ab meri shaadi ke baare mein batao.", draft = null } = {}) {
+  query = "Ab meri shaadi ke baare mein batao.", draft = null, surface = "web" } = {}) {
   let evidence;
-  const answer = await openCalculationAnswer({ user_id: "fixture", reply_surface: "web", language: "hinglish",
+  const answer = await openCalculationAnswer({ user_id: "fixture", reply_surface: surface, language: "hinglish",
     birth, history, query }, {
     env: review ? { ...env, ASTROFRIEND_OPEN_CALCULATION_REVIEW_ENABLED: "1" } : env,
     makeTools: () => assert.fail("An unknown time must never reach the exact timing calculator"),
@@ -36,6 +36,42 @@ async function reading({ history = [unknown], birth = { date, location_name: "De
   });
   return { evidence, answer };
 }
+
+test("WhatsApp relationship reading uses the real date-only calculator after a birth-time range", async () => {
+  const history = [
+    { role: "assistant", text: "Aapki janm-tareekh mil gayi hai, lekin janm-samay nahi mila. You may check with your mother if needed." },
+    { role: "user", text: "6,7 banje ki bich huva he" },
+    { role: "assistant", text: "Subah ya shaam ka samay tha?" },
+    { role: "user", text: "shaam ka" },
+  ];
+  for (const query of ["Love", "Ex wapas aa skti he kya batai"]) {
+    const { evidence, answer } = await reading({
+      surface: "whatsapp", history, query,
+      draft(messages) {
+        assert.match(messages.at(-1).content, /Do not ask for an exact time or predict whether/);
+        const tool = JSON.parse(messages.findLast(row => row.role === "tool").content);
+        const venus = tool.date_only_planet_signs.find(row => row.planet === "Venus");
+        assert.ok(venus);
+        return `Shukra ${venus.sign} rashi mein hai, jo rishton mein aapki pasand ka ek pehlu dikhata hai. Agar dono baat karna chahein, toh ek seedhi baat se shuru kijiye.`;
+      },
+    });
+    assert.equal(evidence.status, "precision_unavailable");
+    assert.equal(answer.answer_outcome, "answered");
+    assert.equal(answer.answer_model_calls, 1);
+    assert.equal(answer.answer_calculation_failure, undefined);
+    assert.equal(answer.answer_self_birth_fields?.time, undefined);
+    assert.doesNotMatch(answer.reply, /4:30|00:00|\?/);
+  }
+});
+
+test("a range must be user-authored and tied to that user's birth time", () => {
+  const turn = (role, text) => ({ role, text });
+  assert.equal(selfBirthTimeRange([turn("user", "Mera birth time 4–5 PM hai")]), true);
+  assert.equal(selfBirthTimeRange([turn("user", "Mera janm ka samay शाम ४ से ५ बजे hai")]), true);
+  assert.equal(selfBirthTimeRange([turn("assistant", "What is her birth time?"), turn("user", "4–5 pm")]), false);
+  assert.equal(selfBirthTimeRange([turn("assistant", "What time is your appointment?"), turn("user", "4–5 pm")]), false);
+  assert.equal(selfBirthTimeRange([turn("assistant", "You said your birth time was 4–5 pm")]), false);
+});
 
 test("unknown birth time uses midnight for date-only planet signs without exporting a birth time or timing tool", async () => {
   const { evidence, answer } = await reading();

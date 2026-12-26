@@ -98,6 +98,31 @@ void test("actual merged verdict and question are separated without changing any
   assert.equal(formatOpenCalculationBubbles(draft, []), splitReadingBubbles(draft));
 });
 
+void test("WhatsApp timing removes only the standalone third verdict", () => {
+  const timing = ["March se June 2027 tak shaadi ke yog anukool dikh rahe hain.",
+    "Guru ki antardasha is samay rishte mein pragati ka sanket deti hai."];
+  const question = "Aap dono ne shaadi ke baare mein baat ki hai?";
+  const tools = ["calculate_event_timing"];
+  const expected = [...timing, question].join("\n\n");
+  for (const verdict of [
+    "Haan, is dauran shaadi ke yog anukool dikh rahe hain, par yeh tay nahi hota ki shaadi aapki girlfriend se hi hogi.",
+    "Nahi, yeh nahi hoga.",
+    "Haan, yeh cheez ho payegi.",
+  ]) {
+    const draft = [...timing, verdict, question].join("\n\n");
+    assert.equal(formatOpenCalculationBubbles(draft, tools, "whatsapp"), expected);
+    assert.equal(formatOpenCalculationBubbles(draft, tools, "app"), draft);
+    assert.equal(formatOpenCalculationBubbles(draft, tools, "web"), draft);
+    assert.equal(formatOpenCalculationBubbles(draft, [], "whatsapp"), draft);
+  }
+  const standalone = ["Nahi, yeh nahi hoga.", timing[1], question].join("\n\n");
+  assert.equal(formatOpenCalculationBubbles(standalone, tools, "whatsapp"), standalone);
+  assert.equal(formatOpenCalculationBubbles(expected, tools, "whatsapp"), expected);
+  const beginsWithHaan = "Haan, march se June 2027 tak ka samay behtar dikh raha hai.";
+  const alreadyThree = [beginsWithHaan, timing[1], question].join("\n\n");
+  assert.equal(formatOpenCalculationBubbles(alreadyThree, tools, "whatsapp"), alreadyThree);
+});
+
 void test("a favorable opening with Haan and no verdict is separated conservatively", () => {
   const first = "Haan, naukri ke liye January se June 2027 tak ka samay behtar dikh raha hai.";
   const reason = "Guru career se jude kshetra ko sahara deta hai; Rahu ki kathin sthiti rukavat la sakti hai.";
