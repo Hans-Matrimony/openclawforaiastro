@@ -59,6 +59,25 @@ test("explicitly unknown time stays closed when birthplace is still missing", as
   assert.match(answer.reply, /kis shehar ya gaon/u);
 });
 
+test("a conversational unknown time stays closed when the user supplies a birthplace later", async () => {
+  const history = [
+    { role: "user", text: "Samay to nahin pata mujhe. Mera ek chhote shehar mein janm hua tha." },
+    { role: "assistant", text: "Aapka janm kis shehar ya gaon mein hua tha?" },
+    { role: "user", text: "Ajmer" },
+  ];
+  const { evidence, answer } = await reading({ history, birth: { date, location_name: "Ajmer" }, surface: "whatsapp" });
+  assert.equal(evidence.status, "precision_unavailable");
+  assert.equal(answer.answer_outcome, "answered");
+  assert.equal(answer.answer_self_birth_fields?.time, undefined);
+  for (const text of [
+    "Samay to nahin pata mujhe. Agli train kab hai?",
+    "Samay to nahin pata mujhe. Meri beti ka janm Ajmer mein hua tha.",
+    "For example, samay to nahin pata mujhe. Mera janm Ajmer mein hua tha.",
+  ]) {
+    assert.equal(selfBirthTimeUnknown([{ role: "user", text }]), false);
+  }
+});
+
 test("optional review does not classify usable date-only evidence as a failed calculation", async () => {
   const { evidence, answer } = await reading({ review: true });
   assert.ok(evidence.date_only_planet_signs.length);

@@ -9,9 +9,16 @@ export function selectedBirthTimeUnknown(text) {
 
 export function selfBirthTimeUnknown(turns) {
   return turns.some(({ role, text }, index) => {
-    if (role !== "user" || otherPerson.test(text)) return false;
+    if (role !== "user" || otherPerson.test(text) ||
+        /\b(?:for example|suppose|hypothetical|imagine|sample profile)\b/iu.test(text)) return false;
     if (explicitUnknown.test(text)) return true;
     const previous = turns[index - 1];
+    const ownUnknownClause = /\b(?:samay|time|timing)\s+(?:toh?\s+)?(?:(?:nahin?|nhi)\s+(?:pata|yaad|maloom)|(?:pata|yaad|maloom)\s+(?:nahin?|nhi))\s+mujhe\b/iu;
+    if (ownUnknownClause.test(text) &&
+        (/\b(?:birth|born|janm|janam)\b/iu.test(text) ||
+          (previous?.role === "assistant" && timeQuestion.test(previous.text) && !otherPerson.test(previous.text)))) {
+      return true;
+    }
     return answerOnly.test(text) && previous?.role === "assistant" &&
       timeQuestion.test(previous.text) && !otherPerson.test(previous.text);
   });
