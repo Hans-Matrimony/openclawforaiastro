@@ -471,6 +471,103 @@ void test("an unsuccessful argument correction terminates with the supplied limi
   assert.match(result.reply, /retained/);
 });
 
+void test("a saved date and birthplace lead to one self timing check and a time-only question", async () => {
+  let calls = 0;
+  const attempted = [];
+  const result = await openCalculationFlow({
+    ...value, query: "When will I get married?", reply_surface: "whatsapp",
+    birth: { date: "14/08/1994", location_name: "Jaipur" },
+  }, {
+    reviewEnabled: false,
+    execute: async (name, args) => {
+      attempted.push([name, args]);
+      return { status: "needs_birth_details", subject: "self", fields: ["time"] };
+    },
+    generate: async () => {
+      calls++;
+      return reply("I cannot load your chart right now.");
+    },
+  });
+  assert.deepEqual(attempted, [["calculate_event_timing", { topic: "marriage", event: "marriage", subject: "self" }]]);
+  assert.equal(calls, 2);
+  assert.equal(result.outcome, "needs_details");
+  assert.match(result.reply, /share your exact birth time/i);
+  assert.doesNotMatch(result.reply, /birth date|birthplace|cannot load/i);
+});
+
+void test("a birthplace follow-up that leaves only time missing does not become a calculation outage", async () => {
+  const result = await openCalculationFlow({
+    ...value, query: "Jaipur, Rajasthan", reply_surface: "whatsapp",
+    birth: { date: "14/08/1994", location_name: "Jaipur, Rajasthan" },
+    history: [{ role: "user", text: "When is a good time to look for a relationship?" },
+      { role: "assistant", text: "Which city or village were you born in?" }],
+  }, {
+    reviewEnabled: false,
+    execute: async () => ({ status: "needs_birth_details", subject: "self", fields: ["time"] }),
+    generate: async ({ messages }) => messages.at(-1).role === "tool"
+      ? reply("The calculation is unavailable right now.")
+      : { finish_reason: "tool_calls", message: { tool_calls: [tool("relationship", "calculate_event_timing",
+        { topic: "relationship", subject: "self" })] } },
+  });
+  assert.equal(result.outcome, "needs_details");
+  assert.match(result.reply, /share your exact birth time/i);
+  assert.doesNotMatch(result.reply, /birth date|birthplace|unavailable/i);
+});
+
+void test("a fresh direct timing question uses date-only evidence when the user previously declined their clock", async () => {
+  let calls = 0;
+  const result = await openCalculationFlow({
+    ...value, query: "When will I get married?", reply_surface: "whatsapp",
+    birth: { date: "14/08/1994", location_name: "Jaipur" },
+    history: [{ role: "assistant", text: "What is your birth time?" },
+      { role: "user", text: "I don't know my birth time." }],
+  }, {
+    reviewEnabled: false,
+    execute: async (name, args) => {
+      assert.equal(name, "calculate_event_timing");
+      assert.equal(args.subject, "self");
+      return { status: "precision_unavailable", date_only_planet_signs: [{ planet: "Venus", sign: "Libra" }] };
+    },
+    generate: async ({ messages, tool_choice }) => {
+      calls++;
+      assert.equal(tool_choice, "none");
+      assert.match(messages.at(-1).content, /Venus/);
+      return reply("Venus in Libra is traditionally associated with seeking balance and mutual respect in relationships.");
+    },
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.outcome, "answered");
+  assert.doesNotMatch(result.reply, /share your.*time|20\d{2}/i);
+});
+
+void test("a newer birth-clock reply can supply timing after an earlier decline", async () => {
+  let drafted = false;
+  const birth_fields = { time: {text: "10:30 AM", message_index: 2} };
+  const result = await openCalculationFlow({
+    ...value, query: "When will I get married?", reply_surface: "whatsapp",
+    birth: { date: "14/08/1994", location_name: "Jaipur" },
+    history: [{ role: "assistant", text: "What is your birth time?" },
+      { role: "user", text: "I don't know my birth time." },
+      { role: "user", text: "I checked, it was 10:30 AM." }],
+  }, {
+    reviewEnabled: false,
+    execute: async (_, args) => {
+      assert.equal(drafted, true);
+      assert.deepEqual(args.birth_fields, birth_fields);
+      return { subject: "self", calculation_scope: "marriage", requested_event: "marriage",
+        event_timing: { status: "no_qualifying_window" } };
+    },
+    generate: async ({ messages }) => {
+      if (messages.at(-1).role === "tool") return reply("The calculation did not identify a clear marriage window.");
+      drafted = true;
+      return { finish_reason: "tool_calls", message: { tool_calls: [tool("marriage", "calculate_event_timing",
+        { topic: "marriage", event: "marriage", subject: "self", birth_fields })] } };
+    },
+  });
+  assert.equal(result.outcome, "answered");
+  assert.deepEqual(result.tools, ["calculate_event_timing"]);
+});
+
 void test("short answer to a companion question needs no repeated calculation", async () => {
   const answer = "Samajhla. Ajun samvad zala nahi, mhanun hi anishchitata kathin vatat asel.";
   const result = await openCalculationFlow(

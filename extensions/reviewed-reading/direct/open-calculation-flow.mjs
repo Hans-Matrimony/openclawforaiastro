@@ -4,6 +4,7 @@ import { conversationRepairInstruction } from "./companion-style.mjs";
 import { eventWindowReplyIssue } from "./event-window-evidence.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { outlookWording } from "./location-outlook.mjs";
+import { pilotBirthClarification } from "./pilot-response-boundaries.mjs";
 import { selfBirthTimeUnknown, unknownTimeWording } from "./unknown-birth-time.mjs";
 import { acceptsPracticalOffer, isBusinessDiagnosis } from "./practical-followup.mjs";
 import { automaticLanguageInstruction, currentResponseLanguage, englishReplyMismatch, responseLanguageInstruction, responseScriptIssue } from "./response-language.mjs";
@@ -16,6 +17,7 @@ const chartNames = new Set([
   "get_horary_prediction",
 ]);
 const bare = (name) => name.replace(/^mcp__VedAstro__/u, "");
+const calculationFailureWording = /\b(?:chart|kundli|calculation)\s+(?:(?:is|was|remains|has|temporarily)\s+){0,2}(?:unavailable|failed)\b|\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart|জন্মছক\s+হিসাব\s+করার\s+সুবিধা\s+নেই/iu;
 
 function vehiclePurchaseTimingRequest(query, previousUserText) {
   const text = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
@@ -514,17 +516,23 @@ export async function openCalculationFlow(
   const allowImplicitMarriage = value.reply_surface === "whatsapp" &&
     !(value.history ?? []).slice(-8).some(({ text }) => otherMarriageSubject.test(text ?? "")) &&
     !otherMarriageSubject.test(value.reply_to?.text ?? "");
-  const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn && usableSelfBirth &&
+  const completeDateOnly = Boolean(value.birth?.date && value.birth?.location_name);
+  const knownSelfTiming = value.reply_surface === "whatsapp" && !nonReadingTurn &&
+    !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
+    (usableSelfBirth || completeDateOnly) &&
     selfEventTimingRequest(value.query, previousUser?.text, allowImplicitMarriage);
   const [timingQuestion, clockStatement, ...extraSentences] = value.query.trim().split(/(?<=[.!?।])\s+/u);
   const bareUnknownClock = !extraSentences.length && clockStatement && !/\p{N}/u.test(clockStatement) &&
     selfBirthTimeUnknown([{ role: "user", text: clockStatement }]);
-  const completeDateOnly = Boolean(value.birth?.date && value.birth?.location_name);
+  const priorClockTurn = value.history?.lastIndexOf(previousUser) ?? -1;
+  const priorClockDeclined = priorClockTurn >= 0 &&
+    selfBirthTimeUnknown(value.history.slice(Math.max(0, priorClockTurn - 1), priorClockTurn + 1));
   const dateOnlyTiming = !nonReadingTurn && !value.profile_owner_conflict &&
     value.profile_update_status !== "needs_confirmation" && !value.birth?.time &&
     (completeDateOnly || (!previousUser && !savedContext.length &&
       Boolean(value.birth?.date) !== Boolean(value.birth?.location_name))) &&
     (bareUnknownClock ? selfEventTimingRequest(timingQuestion, undefined, allowImplicitMarriage) :
+      (completeDateOnly && knownSelfTiming && priorClockDeclined ? knownSelfTiming : null) ||
       completeDateOnly && /^(?:nahin? pata|nhi pata|i don['’]t know|unknown)[.!?।]*$/iu.test(value.query.trim()) &&
         selfBirthTimeUnknown([...(value.history ?? []), { role: "user", text: value.query }]) &&
         selfEventTimingRequest(previousUser?.text ?? "", undefined, allowImplicitMarriage));
@@ -601,6 +609,7 @@ export async function openCalculationFlow(
       // Let the usual tool loop handle unresolved or corrected birthplaces.
     }
     if (result?.status === "needs_birth_details" || result?.date_only_planet_signs?.length) {
+      if (matchesSelfTiming(dateOnlyTiming)) selfTimingAttempted = true;
       const tool = { id: "birth-date-intake", type: "function",
         function: { name: "calculate_event_timing", arguments: JSON.stringify(dateOnlyTiming) } };
       evidence.push({ name: tool.function.name, result });
@@ -728,6 +737,17 @@ export async function openCalculationFlow(
       throw Error("Empty open calculation answer");
     }
     const latestEvidence = evidence.at(-1)?.result;
+    if (value.reply_surface === "whatsapp" && latestEvidence?.status === "needs_birth_details" &&
+        latestEvidence.subject === "self" && latestEvidence.fields?.length === 1 &&
+        latestEvidence.fields[0] === "time" && !latestEvidence.midnight_date_boundary &&
+        calculationFailureWording.test(reply)) {
+      const language = currentLanguage ?? value.language;
+      if (["english", "hindi", "hinglish"].includes(language)) {
+        reply = pilotBirthClarification("Please share birth details", {
+          status: "PARTIAL", fields: { date: true, location_name: true },
+        }, language) ?? reply;
+      }
+    }
     if (latestEvidence?.status === "needs_birth_details" && latestEvidence.fields?.length === 1 &&
         latestEvidence.unavailable_fields?.includes("time")) {
       const language = currentLanguage ?? value.language;
@@ -784,11 +804,7 @@ export async function openCalculationFlow(
       }
     }
     const hasDateOnlyReading = evidence.some(({ result }) => result?.date_only_planet_signs?.length > 0);
-    const unattemptedFailure =
-      evidence.length === 0 &&
-      /\b(?:chart|kundli|calculation)\b[^.!?\n]{0,80}(?:\b(?:not\s+(?:loading|available)|could(?:n.t| not)\s+(?:load|calculate)|(?:load|calculate|retrieve)\s+nahi)|nahi\s+(?:mil|ho\s+pa))|\b(?:cannot|can.t)\s+(?:load|calculate)\s+(?:your\s+)?chart|জন্মছক\s+হিসাব\s+করার\s+সুবিধা\s+নেই/iu.test(
-        reply,
-      );
+      const unattemptedFailure = evidence.length === 0 && calculationFailureWording.test(reply);
     if (!reviewEnabled) {
       // Source/person validation still runs inside execute. Do not add a second
       // model judge that can turn a usable reply into a generic service error.
