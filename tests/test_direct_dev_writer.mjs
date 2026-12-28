@@ -142,7 +142,7 @@ for (const outage of [false, true]) {
     assert.equal(calls, 2);
     assert.ok(lookups > 0);
     assert.equal(result.answer_model_calls, 2);
-    assert.deepEqual(result.answer_validation, ["open_calculation_direct_writer"]);
+    assert.deepEqual(result.answer_validation, ["open_calculation_source_checked"]);
     assert.ok(result.answer_reading_tools.includes("calculate_event_timing"));
   });
 }

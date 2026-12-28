@@ -1,3 +1,4 @@
+import { isTextChat } from "./text-surface.mjs";
 import { userSourceText } from "./user-source-text.mjs";
 import { splitTimeEvidence } from "./split-time-evidence.mjs";
 import { selfPlaceSource } from "./self-place-source.mjs";
@@ -28,6 +29,28 @@ import {
   interpretationKnowledge,
   knowledgeConfig,
 } from "./interpretation-knowledge.mjs";
+
+const otherPerson = /\b(?:partner|wife|husband|girlfriend|boyfriend|friend|mother|father|sister|brother|daughter|son|pati|patni|dost|bete|beti|bhai|behen|uski|uska|unki|unka|his|her|their)\b|बेट[ाीे]|पत्नी|पति|बहन|भाई|उसक[ाीे]|उनक[ाीे]/iu;
+const ownershipTopic = /\b(?:birth|dob|born|janm|janam|kundli|chart|shaadi|shadi|marriage|career|job|naukri|naam|name)\b|जन्म|कुंडली|शादी|नाम/iu;
+const ownDeclaration = /\b(?:my|meri|mera|mere|apni)\s+(?:birth|janm|janam|kundli|chart|shaadi|shadi|marriage|career|job|naukri)\b|मेर[ाीे]\s+(?:जन्म|कुंडली|शादी)|अपनी\s+(?:जन्म|कुंडली)/iu;
+
+function mayPersistSelfEvidence(turns, sourceIndex) {
+  const source = turns[sourceIndex]?.text ?? "";
+  if (otherPerson.test(source)) return false;
+  for (let index = sourceIndex; index >= 0; index--) {
+    const turn = turns[index];
+    if (!turn) continue;
+    const text = turn.text.trim();
+    if (turn.role === "assistant") {
+      if (otherPerson.test(text) && ownershipTopic.test(text) &&
+          /(?:share|provide|send|give|details|bataye|batao|bhej|बताइए|बताएं)/iu.test(text)) return false;
+      continue;
+    }
+    if (otherPerson.test(text) && (ownershipTopic.test(text) || text.split(/\s+/u).length <= 3)) return false;
+    if (ownDeclaration.test(text)) return true;
+  }
+  return true;
+}
 
 // A generated timing explanation and verdict already have a paragraph boundary.
 // Allow the first paragraph a slightly larger display budget so the verdict
@@ -224,23 +247,20 @@ export async function openCalculationAnswer(
     return knowledgeCache.get(key);
   };
   const selfBirth = { ...value.birth };
-  const unknownSelfTime = selfBirthTimeUnknown([...(value.history ?? []).slice(-20), { role: "user", text: value.query }]);
   let freshSelfBirth;
-  // Only a new, explicitly self-owned web/app intake can be persisted by
-  // the authenticated caller. Never export a relative or replace a profile.
-  const userTurns = [...(value.history ?? []).slice(-20), {role:"user",text:value.query}]
-    .filter(row=>row.role==="user").map(row=>String(row.text??""));
-  const freshSelfIntake = ["web","app"].includes(value.reply_surface)
-    && !value.birth && userTurns.some(text=>/\b(?:my|meri|mera|mere|apni)\s+(?:birth|janm|janam|kundli|chart|shaadi|shadi|marriage|career|job|naukri)\b/i.test(text))
-    && !userTurns.some(text=>/\b(?:partner|wife|husband|girlfriend|boyfriend|friend|mother|father|sister|brother|daughter|son|pati|patni|dost|uski|uska|unki|unka|his|her|their|example|suppose|assume|imagine)\b/i.test(text));
-  function rememberFreshSelf(subject, birth, copied, row) {
-    if (!freshSelfIntake || subject !== "self" || !chartFactorEvidence([row])
-        || !["date","time","location_name"].every(key=>typeof copied[key]==="string" && copied[key])) return;
-    // Calendar and clock are checked by source-engine; the chart tool has
-    // successfully resolved the exact user-supplied location.
-    freshSelfBirth={date:sourceDate(birth.date),time:sourceTime(birth.time),location_name:birth.location_name};
+  const birthFields = {};
+  const birthTurns = [...(value.history ?? []).slice(-20), {role:"user",text:value.query}];
+  const unknownSelfTime = selfBirthTimeUnknown(birthTurns);
+  const canExportBirth = ["web", "app"].includes(value.reply_surface);
+  function rememberFreshSelf(subject, birth, row) {
+    if (!canExportBirth || value.birth || subject !== "self" || !chartFactorEvidence([row])) return;
+    const complete = {date:sourceDate(birth.date),time:sourceTime(birth.time),location_name:birth.location_name};
+    if (Object.entries(complete).every(([key, field]) => birthFields[key] === field)) freshSelfBirth = complete;
   }
-  const model =
+  const julyChat = env.ASTROFRIEND_DEV_CHAT_STYLE === "july" &&
+    env.VEDASTRO_DIRECT_ENVIRONMENT === "development" &&
+    env.ASTROFRIEND_DIRECT_ENVIRONMENT === "staging" && isTextChat(value);
+  const model = julyChat ? "deepseek/deepseek-v4-flash" :
     env.ASTROFRIEND_READING_WRITER_MODEL ||
     env.ASTROFRIEND_CONVERSATION_MODEL ||
     env.VEDASTRO_DIRECT_MODEL;
@@ -335,6 +355,7 @@ export async function openCalculationAnswer(
     }
     const copiedFields = {},
       unavailableFields = new Set();
+    let inferredPeriodOwned = true;
     // Self tools deliberately prefer the authenticated profile. If it contains
     // an unresolved place, a model's location_name alone would be discarded.
     // Request source-backed field arguments instead of reporting that the new
@@ -357,6 +378,7 @@ export async function openCalculationAnswer(
     }
     if (["self", "other"].includes(subject) && args.birth_fields !== undefined) {
       const fields = [];
+      let inferredPeriodSources = [];
       for (const field of ["date", "time", "place"]) {
         let selected = args.birth_fields?.[field];
         let autoTimePeriod = false;
@@ -441,13 +463,14 @@ export async function openCalculationAnswer(
             const history = (value.history ?? []).slice(-20);
             const periods = [...history, { role: "user", text: value.query }].flatMap((message, index) => {
               const combined = message.role === "user" && splitTimeEvidence({ ...selected, period_source: { message_index: index, text: message.text.trim() } }, history, value.query);
-              return combined ? [combined] : [];
+              return combined ? [{combined, message_index: index}] : [];
             });
-            if (new Set(periods).size === 1) {
+            if (new Set(periods.map(period => period.combined)).size === 1) {
               // The exact user clock and a unique explicit daypart already
               // establish the value. Do not spend another model/tool round
               // asking it to recopy provenance the application has checked.
-              copiedFields.time = periods[0];
+              copiedFields.time = periods[0].combined;
+              inferredPeriodSources = periods;
               autoTimePeriod = true;
             }
           }
@@ -479,6 +502,9 @@ export async function openCalculationAnswer(
           ? matchingFormText(`${fields[0]}\n${fields[1]}\nPlace: ${fields[2]}`)
           : "";
       }
+      inferredPeriodOwned = !inferredPeriodSources.length || inferredPeriodSources.some(
+        ({message_index}) => mayPersistSelfEvidence(birthTurns, message_index),
+      );
     }
     // This only repairs unusable saved values from source-backed dialogue; the
     // canonical app profile is never changed by the calculation endpoint.
@@ -514,6 +540,27 @@ export async function openCalculationAnswer(
     }
     if (subject === "self") {
       Object.assign(selfBirth, copiedFields);
+      if (canExportBirth) {
+        for (const [field, key] of [["date", "date"], ["time", "time"], ["place", "location_name"]]) {
+          const selected = args.birth_fields?.[field];
+          if (unavailableFields.has(field)) delete birthFields[key];
+          if (!selected || !Object.hasOwn(copiedFields, key)) continue;
+          delete birthFields[key];
+          if (key === "time" && !inferredPeriodOwned) continue;
+          const sources = [selected, selected.year_source, selected.period_source, ...(selected.qualifier_sources ?? [])].filter(Boolean);
+          if (!sources.every(({message_index}) => mayPersistSelfEvidence(birthTurns, message_index === -1 ? birthTurns.length - 1 : message_index))) continue;
+          try {
+            if (key === "date") birthFields.date = sourceDate(copiedFields.date);
+            if (key === "time") birthFields.time = sourceTime(copiedFields.time);
+            if (key === "location_name") {
+              const { geocode } = await import("./assets/dev-v2/engine.mjs");
+              if (geocode(copiedFields.location_name)) birthFields.location_name = copiedFields.location_name;
+            }
+          } catch {
+            // Keep the other independently validated fields when this one is incomplete.
+          }
+        }
+      }
     }
     const birth = subject === "other" ? confirmedFormBirth(proof) : { ...selfBirth };
     if (subject && !birthKey(birth)) {
@@ -583,7 +630,7 @@ export async function openCalculationAnswer(
       if (!factors) {
         throw Error("Missing calculated chart");
       }
-      rememberFreshSelf(subject, birth, copiedFields, row);
+      rememberFreshSelf(subject, birth, row);
       // Source instructions belonged to the old multi-stage writer and suppress
       // companion follow-ups. Only calculated data belongs in this tool result.
       const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
@@ -614,7 +661,7 @@ export async function openCalculationAnswer(
     if (row.content) {
       row = JSON.parse(row.content.find((c) => c.type === "text")?.text ?? "{}");
     }
-    rememberFreshSelf(subject, birth, copiedFields, row);
+    rememberFreshSelf(subject, birth, row);
     const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
     const timing = calculateEventTiming(row, {
       topic: args.topic,
@@ -646,6 +693,9 @@ export async function openCalculationAnswer(
     }
     return {
       event_timing: eventTiming,
+      ...(julyChat && eventTiming.selected ? {
+        reply_guidance: "Use only the single selected window. Give one short friendly line on the topic without assuming a name, partner or feeling. Use only the named major and minor lords as dasha and antardasha. Mention a Jupiter transit only if the returned transit explicitly supports it. Never add other planets or call a period a transit. State both bounds once. Never add a second period or extrapolate beyond it. Briefly relate one checked factor to the user's question, then stop or ask one relevant follow-up. No vague introduction or repeated prediction.",
+      } : {}),
       ...(noWindowFactors
         ? {
             chart_factors: noWindowFactors,
@@ -682,7 +732,7 @@ export async function openCalculationAnswer(
     const references = await remedyEvidence;
     return references.status === "available" ? { ...result, remedy_references: references } : result;
   };
-  const decision = !remedyRequested && decisionRoutingEnabled(env)
+  const decision = !julyChat && !remedyRequested && decisionRoutingEnabled(env)
     ? await decideCompanion(value, { env, fetchImpl, signal, redact })
     : null;
   // A low-confidence decision language must not erase an established native
@@ -704,6 +754,7 @@ export async function openCalculationAnswer(
   const attempt = async () =>
     openCalculationFlow(value, {
       reviewEnabled,
+      julyChat,
       savedContext,
       requestedRemedies,
       allowRemedies: remedyEnabled,
@@ -739,6 +790,7 @@ export async function openCalculationAnswer(
                 }
               : {}),
             model: selected,
+            ...(julyChat && !review ? { reasoning: { enabled: false }, temperature: 0.25 } : {}),
             // Review budgets include reasoning tokens as well as the JSON verdict.
             max_tokens: review ? 2000 : 1300,
             ...(selected === "qwen/qwen3-next-80b-a3b-instruct" ? { temperature: 0 } : {}),
@@ -853,9 +905,10 @@ export async function openCalculationAnswer(
       answer_outcome: result.outcome,
       answer_usage: usage,
       answer_validation: [
-        reviewEnabled ? "open_calculation_evidence_reviewed" : "open_calculation_direct_writer",
+        result.reviewed ? "open_calculation_evidence_reviewed" : "open_calculation_source_checked",
       ],
       answer_response_flow: "open_calculation",
+      ...(Object.keys(birthFields).length ? {answer_self_birth_fields:birthFields} : {}),
       ...(freshSelfBirth && result.tools.length ? {answer_fresh_self_birth:freshSelfBirth} : {}),
       ...(decision
         ? {

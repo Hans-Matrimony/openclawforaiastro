@@ -7,8 +7,10 @@ export function createReadingHandler(
     validate,
     maxBody = MAX_BODY,
     concurrency = { active: 0 },
+    maxActive = 2,
     maxQueued = 0,
     queueTimeoutMs = 20_000,
+    retryAfterSeconds,
     failureStatus = 422,
     failureCode = "birth_details_unresolved",
     failureCategory,
@@ -40,10 +42,14 @@ export function createReadingHandler(
     try {
       release = await acquireReadingSlot(concurrency, {
         signal: controller.signal,
+        maxActive,
         maxQueued,
         waitMs: queueTimeoutMs,
       });
       if (!release) {
+        if (retryAfterSeconds !== undefined && !res.destroyed && !res.writableEnded) {
+          res.setHeader("Retry-After", String(retryAfterSeconds));
+        }
         send(503, { error: "reading_busy" });
         return;
       }

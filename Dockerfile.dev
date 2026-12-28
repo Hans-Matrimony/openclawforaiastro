@@ -135,4 +135,5 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
 EXPOSE 8000
 
 ENTRYPOINT ["/app/start-openclaw-gateway.sh"]
+ENV ASTROFRIEND_DEV_CHAT_STYLE=july
 CMD ["pnpm", "exec", "openclaw", "gateway", "--port", "8000", "--bind", "lan"]

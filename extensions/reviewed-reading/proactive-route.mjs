@@ -37,10 +37,10 @@ export async function generateProactive(value, { env = process.env, fetchImpl = 
   return { reply: reply.toUpperCase() === "SKIP" ? "SKIP" : reply, ...(Number.isFinite(data.usage?.cost) && data.usage.cost >= 0 ? { cost_usd: data.usage.cost } : {}) };
 }
 
-export function createProactiveHandler() {
+export function createProactiveHandler({ env = process.env, generate = generateProactive } = {}) {
   // Independent single-slot admission: follow-up generation must not consume
   // interactive astrology's calculation slots. No tools, profiles or sessions.
-  return createReadingHandler((value, { signal }) => generateProactive(value, { signal }), {
+  return createReadingHandler((value, { signal }) => generate(value, { env, signal }), {
     validate: validateProactiveInput, maxBody: 32768, concurrency: { active: 0 }, failureStatus: 503, failureCode: "proactive_generation_unavailable",
   });
 }
