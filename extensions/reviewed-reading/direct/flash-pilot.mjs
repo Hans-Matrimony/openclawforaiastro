@@ -7,10 +7,11 @@ const model = "deepseek/deepseek-v4-flash";
 // Only the authenticated caller's account is eligible. Never match a suffix,
 // profile name, quoted message, or phone number in the customer's text.
 export function flashPilot(value, env) {
-  const account = env.ASTROFRIEND_FLASH_TEXT_ACCOUNT;
-  if (typeof account !== "string" || !/^\+91[6-9]\d{9}$/.test(account)) return false;
-  return isTextChat(value) && (!value.input_mode || value.input_mode === "text") &&
-    [account, account.slice(1), account.slice(3)].includes(value.user_id);
+  if (!isTextChat(value) || (value.input_mode && value.input_mode !== "text")) return false;
+  return [env.ASTROFRIEND_FLASH_TEXT_ACCOUNT, env.ASTROFRIEND_FLASH_TEXT_ACCOUNT_2].some(
+    account => typeof account === "string" && /^\+91[6-9]\d{9}$/.test(account) &&
+      [account, account.slice(1), account.slice(3)].includes(value.user_id),
+  );
 }
 
 function usable(choice, body, value, unknownTime) {

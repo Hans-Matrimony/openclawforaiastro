@@ -4,6 +4,7 @@ import { directAnswer } from "../extensions/reviewed-reading/direct/agent.mjs";
 import { flashPilot, withFlashPilot } from "../extensions/reviewed-reading/direct/flash-pilot.mjs";
 
 const pilot = "+919000000018";
+const second = "+919000000020";
 const normal = "+919000000019";
 const luna = "openai/gpt-6-luna";
 const flash = "deepseek/deepseek-v4-flash";
@@ -18,6 +19,7 @@ const env = Object.freeze({
   ASTROFRIEND_CONVERSATION_MODEL: luna,
   ASTROFRIEND_READING_WRITER_MODEL: luna,
   ASTROFRIEND_FLASH_TEXT_ACCOUNT: pilot,
+  ASTROFRIEND_FLASH_TEXT_ACCOUNT_2: second,
 });
 const value = {
   user_id: pilot, query: "Aaj din achha tha", history: [], language: "hinglish",
@@ -28,7 +30,13 @@ const say = content => ({finish_reason:"stop",message:{content}});
 const options = fetchImpl => ({env, fetchImpl, makeMemory:()=>({read:async()=>[],write:assert.fail})});
 const response = (choice,model) => Response.json({model,choices:[choice]});
 
-test("one exact account only, excluding audio and spoofed identifiers",()=>{
+test("exact pilot accounts only, excluding audio and spoofed identifiers",()=>{
+  for (const user_id of [second,second.slice(1),second.slice(3)]) {
+    assert.ok(flashPilot({...value,user_id},env));
+    assert.equal(flashPilot({...value,user_id,input_mode:"audio"},env),false);
+    assert.equal(flashPilot({...value,user_id},{...env,ASTROFRIEND_FLASH_TEXT_ACCOUNT_2:undefined}),false);
+  }
+  assert.equal(flashPilot({...value,user_id:normal,query:second},env),false);
   for (const user_id of [pilot,pilot.slice(1),pilot.slice(3)]) assert.ok(flashPilot({...value,user_id},env));
   for (const user_id of [normal,"0018","app:"+pilot,"1"+pilot.slice(1),null]) {
     assert.equal(flashPilot({...value,user_id,query:pilot},env),false);
@@ -42,7 +50,7 @@ test("one exact account only, excluding audio and spoofed identifiers",()=>{
 
 test("simultaneous requests never share writer settings, including across surfaces",async()=>{
   await Promise.all(Array.from({length:24},async(_,i)=>{
-    const user_id=i%2?pilot:normal;
+    const user_id=[pilot,second,normal][Math.floor(i/3)%3];
     const seen=[];
     const result=await directAnswer({...value,user_id,reply_surface:["web","app","whatsapp"][i%3]},
       options(async(url,opts)=>{
@@ -51,12 +59,12 @@ test("simultaneous requests never share writer settings, including across surfac
         await new Promise(resolve=>setTimeout(resolve,i%5));
         return response(say("Kya achha hua aaj? "+i),b.model);
       }));
-    assert.deepEqual(seen,[i%2?flash:luna]);
+    assert.deepEqual(seen,[user_id===normal?luna:flash]);
     assert.equal(result.reply,"Kya achha hua aaj? "+i);
   }));
 });
 
-for(const user_id of [pilot,normal])test("checked event timing using "+(user_id===pilot?"pilot":"normal")+" writer",async()=>{
+for(const [label,user_id] of Object.entries({pilot,second,normal}))test("checked event timing using "+label+" writer",async()=>{
   const seen=[];
   const result=await directAnswer({...value,user_id,query:"meri shaadi kb hogi"},options(async(url,opts)=>{
     const body=JSON.parse(opts.body);
@@ -68,7 +76,7 @@ for(const user_id of [pilot,normal])test("checked event timing using "+(user_id=
     assert.ok(data.event_timing.selected);
     return response(say("Shaadi ke liye samay achha dikh raha hai."),body.model);
   }));
-  const expected=user_id===pilot?flash:luna;
+  const expected=user_id===normal?luna:flash;
   assert.deepEqual(seen,[expected,expected]);
   assert.deepEqual(result.answer_reading_tools,["calculate_event_timing"]);
 });
