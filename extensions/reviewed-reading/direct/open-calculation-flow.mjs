@@ -1,4 +1,4 @@
-import { julyChatStyle, julyEnglishStyle } from "./july-chat-style.mjs";
+import { julyChatStyle, julyEnglishStyle, julyTimingDelivery } from "./july-chat-style.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { outlookWording } from "./location-outlook.mjs";
 import { unknownTimeWording } from "./unknown-birth-time.mjs";
@@ -334,7 +334,20 @@ export async function openCalculationFlow(
     return generate(body);
   };
   while (modelCalls < 7) {
-    const response = await call({ messages, tools: openCalculationTools, tool_choice: "auto" });
+    const timing = julyChat && messages.at(-1)?.role === "tool" &&
+      evidence.at(-1)?.result?.event_timing?.selected;
+    const timingFacts = timing && JSON.stringify({
+      from: timing.from, to: timing.to,
+      majorPeriod: timing.basis?.major?.lord, minorPeriod: timing.basis?.minor?.lord,
+    });
+    const response = await call({
+      messages: timing ? [
+        { ...messages[0], content: messages[0].content + julyTimingDelivery + timingFacts },
+        ...messages.slice(1),
+      ] : messages,
+      tools: openCalculationTools,
+      tool_choice: "auto",
+    });
     if (response.finish_reason !== "stop" && response.finish_reason !== "tool_calls") {
       throw Error("Incomplete open calculation response");
     }

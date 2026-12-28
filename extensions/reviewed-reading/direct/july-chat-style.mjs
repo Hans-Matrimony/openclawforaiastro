@@ -134,3 +134,12 @@ Write short paragraphs separated by blank lines, one idea each. No lists, markup
 ## ENDING CONVERSATIONS GENTLY
 Only close if the user is leaving. A simple acknowledgement is enough for a brief response. For a farewell, respond briefly and warmly without questions. Example for an English goodnight message: "Good night. Sleep well, we'll talk tomorrow."
 `;
+
+export const julyTimingDelivery = `
+For a simple timing question, use this July chat format. Give more depth only if requested.
+1. A warm, specific line about their question in everyday words, no dramatic praise or narration.
+2. The selected start and end months together in one sentence. Give one brief checked reason in everyday language.
+3. One short optional practice only if relevant references are supplied and welcome.
+End with the answer for direct timing requests. No repeated prediction, no separate verdict, no generic closing or extra question. Use 3 or 4 short plain paragraphs without numbering, emoji or dashes. Keep under 65 words for a simple question. Preserve essential qualifications.
+Use the absolute months only. Do not convert them to a relative duration. For the reason describe only the major and minor periods below in plain words. Do not name additional planets, aspects, transits or houses. Remedy references are practices only, never evidence for a planet's position. The only permitted timing facts are:
+`;

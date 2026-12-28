@@ -32,3 +32,28 @@ for (const [surface, stage, expected] of [
     assert.equal(result.reply, "Aaj kya hua?");
   });
 }
+
+test("July timing guidance only follows a successful selected window", async () => {
+  const {openCalculationFlow} = await import("../extensions/reviewed-reading/direct/open-calculation-flow.mjs");
+  let calls = 0;
+  await openCalculationFlow({
+    user_id: "fictional", query: "When will I get married?", history: [], language: "english",
+    reply_surface: "web", birth: {date:"1998-10-18",time:"06:35",location_name:"Jaipur"},
+  }, {
+    julyChat: true, reviewEnabled: false,
+    execute: async () => ({event_timing:{selected:{from:"2027-02",to:"2027-04"}}}),
+    generate: async ({messages}) => {
+      assert.match(messages[0].content, /English throughout/);
+      if (++calls === 1) {
+        assert.doesNotMatch(messages[0].content, /July chat format/);
+        return {finish_reason:"tool_calls",message:{tool_calls:[{
+          id:"one",type:"function",function:{name:"calculate_event_timing",arguments:'{"subject":"self","topic":"marriage"}'}
+        }]}};
+      }
+      assert.equal(messages.at(-1).role,"tool");
+      assert.match(messages[0].content,/July chat format/);
+      return {finish_reason:"stop",message:{content:"February to April 2027 looks promising."}};
+    }
+  });
+  assert.equal(calls,2);
+});
