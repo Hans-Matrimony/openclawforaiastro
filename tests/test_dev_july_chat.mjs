@@ -37,7 +37,7 @@ test("July timing guidance only follows a successful selected window", async () 
   const {openCalculationFlow} = await import("../extensions/reviewed-reading/direct/open-calculation-flow.mjs");
   let calls = 0;
   await openCalculationFlow({
-    user_id: "fictional", query: "When will I get married?", history: [], language: "english",
+    user_id: "fictional", query: "Please explain my marriage timing in detail.", history: [], language: "english",
     reply_surface: "web", birth: {date:"1998-10-18",time:"06:35",location_name:"Jaipur"},
   }, {
     julyChat: true, reviewEnabled: false,
@@ -57,3 +57,32 @@ test("July timing guidance only follows a successful selected window", async () 
   });
   assert.equal(calls,2);
 });
+
+for (const [query, history, expected] of [
+  ["Meri shaadi kab hogi?", [], "marriage"],
+  ["Shaadi kb hogi", [], "marriage"],
+  ["When will I get a job?", [], "career"],
+  ["Meri beti ki shaadi kab hogi?", [], null],
+  ["Shaadi kb hogi", [{ role:"user",text:"Meri beti ke baare mein batao" }], null],
+]) {
+  test("Checked self timing before July draft " + query + history.length, async () => {
+    const {openCalculationFlow} = await import("../extensions/reviewed-reading/direct/open-calculation-flow.mjs");
+    const tools = [];
+    const result = await openCalculationFlow({
+      user_id:"fictional", language:"hinglish", query, history, reply_surface:"whatsapp",
+      birth:{date:"1998-10-18",time:"06:35",location_name:"Jaipur"},
+    }, {
+      julyChat:true,reviewEnabled:false,
+      execute: async (name,args) => {
+        tools.push([name,args.subject,args.topic]);
+        return {event_timing:{selected:{from:"2027-03",to:"2027-05"}}};
+      },
+      generate: async ({messages}) => {
+        assert.deepEqual(tools,expected ? [["calculate_event_timing","self",expected]] : []);
+        if (expected) assert.equal(messages.at(-1).role,"tool");
+        return {finish_reason:"stop",message:{content:"Test reply."}};
+      },
+    });
+    assert.equal(result.modelCalls,1);
+  });
+}

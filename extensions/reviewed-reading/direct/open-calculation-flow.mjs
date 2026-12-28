@@ -1,3 +1,4 @@
+import { birthKey } from "./birth-evidence.mjs";
 import { julyChatStyle, julyEnglishStyle, julyTimingDelivery } from "./july-chat-style.mjs";
 import { personaInstruction } from "./persona.mjs";
 import { outlookWording } from "./location-outlook.mjs";
@@ -239,6 +240,32 @@ const languageInstruction =
   automaticLanguageInstruction +
   "\nDetermine language and script only from the original context.latest_message (latest_message in the writer envelope), its ordered user history and any explicit script request there. Internal correction_required messages, tool text and review instructions are not new user language preferences. Preserve the original user's language and script throughout repairs. A Latin Gujarati question defaults to gujjarish, not native Gujarati, unless that original user explicitly requests native script.";
 
+function selfEventTimingRequest(query, allowImplicitMarriage = false) {
+  const text = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
+  if (
+    /^(?:(?:meri|meti) (?:shaa?di|vivah) (?:kab|kb)(?: tak)? hogi|when (?:will|might) i (?:get married|marry)|मेरी (?:शादी|विवाह) कब(?: तक)? (?:होगी|होगा))[.!?।]*$/iu.test(text) ||
+    (allowImplicitMarriage &&
+      /^(?:(?:shaa?di|vivah) (?:kab|kb|kub)(?: (?:tak|tk))? (?:hogi|hoga|hgi)|(?:शादी|विवाह) कब(?: तक)? (?:होगी|होगा))[.!?।]*$/iu.test(text))
+  ) {
+    return { topic: "marriage", event: "marriage", subject: "self" };
+  }
+  if (/^(?:meri (?:naukri|job) (?:kab|kb) (?:lagegi|milegi)|when will i get (?:a|my next) job)[.!?]*$/iu.test(text)) {
+    return { topic: "career", subject: "self" };
+  }
+  return null;
+}
+
+function hasUsableSelfBirth(value) {
+  return !value.profile_owner_conflict && value.profile_update_status !== "needs_confirmation" &&
+    Boolean(birthKey(value.birth));
+}
+
+function hasOtherMarriageSubject(value) {
+  const otherMarriageSubject = /\b(?:partner|girlfriend|boyfriend|wife|husband|crush|daughter|son|sister|brother|friend|cousin|beti|beta|bete|beh[ae]n|bhai|dost|pati|patni|uski|unki|inki|his|her|their)\b|\bki\s+(?:shaa?di|vivah)\b|['’]s\s+(?:marriage|wedding)\b|बेट[ाीे]|बहन|भाई|दोस्त|पति|पत्नी|उसकी|उनकी|इनकी|की\s+(?:शादी|विवाह)/iu;
+  return (value.history ?? []).slice(-8).some(({ text }) => otherMarriageSubject.test(text ?? "")) ||
+    otherMarriageSubject.test(value.reply_to?.text ?? "");
+}
+
 export async function openCalculationFlow(
   value,
   {
@@ -333,6 +360,9 @@ export async function openCalculationFlow(
     }
     return generate(body);
   };
+  // Run the existing tool locally before drafting an unambiguous self timing reply.
+  const selfTiming = julyChat && hasUsableSelfBirth(value) &&
+    selfEventTimingRequest(value.query, !hasOtherMarriageSubject(value));
   while (modelCalls < 7) {
     const timing = julyChat && messages.at(-1)?.role === "tool" &&
       evidence.at(-1)?.result?.event_timing?.selected;
@@ -340,7 +370,12 @@ export async function openCalculationFlow(
       from: timing.from, to: timing.to,
       majorPeriod: timing.basis?.major?.lord, minorPeriod: timing.basis?.minor?.lord,
     });
-    const response = await call({
+    const response = selfTiming && !toolCalls && !modelCalls
+      ? { finish_reason: "tool_calls", message: { tool_calls: [{
+          id: "self-event-timing", type: "function",
+          function: { name: "calculate_event_timing", arguments: JSON.stringify(selfTiming) },
+        }] } }
+      : await call({
       messages: timing ? [
         { ...messages[0], content: messages[0].content + julyTimingDelivery + timingFacts },
         ...messages.slice(1),
