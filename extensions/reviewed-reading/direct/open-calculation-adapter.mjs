@@ -4,6 +4,7 @@ import { ignoresMemory } from "./context.mjs";
 import { projectedTiming } from "./event-window-evidence.mjs";
 import { matchingFormText } from "./matching-text.mjs";
 import { createModelRequest } from "./model-request.mjs";
+import { withFlashPilot } from "./flash-pilot.mjs";
 import { openCalculationFlow } from "./open-calculation-flow.mjs";
 import { omitRedundantLocationDisclaimer } from "./location-outlook.mjs";
 import { dateOnlyBirthOutlook, selectedBirthTimeUnknown, selfBirthTimeUnknown } from "./unknown-birth-time.mjs";
@@ -670,11 +671,13 @@ export async function openCalculationAnswer(
       now,
       redact,
       execute: run,
-      generate: async ({ review, ...body }) => {
-        const selected = review ? env.ASTROFRIEND_REVIEW_MODEL || model : model;
+      generate: withFlashPilot(value, env, signal, unknownSelfTime, async (
+        { review, ...body }, override, requestSignal = signal,
+      ) => {
+        const selected = override || (review ? env.ASTROFRIEND_REVIEW_MODEL || model : model);
         const response = await requestModel("https://openrouter.ai/api/v1/chat/completions", {
           method: "POST",
-          signal,
+          signal: requestSignal,
           headers: {
             Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
             "Content-Type": "application/json",
@@ -682,6 +685,7 @@ export async function openCalculationAnswer(
           body: JSON.stringify({
             ...body,
             model: selected,
+            ...(override ? { reasoning: { enabled: false }, temperature: 0.2 } : {}),
             // Luna counts reasoning against max_tokens. The old 700-token
             // review cap could produce only reasoning and no JSON verdict.
             max_tokens:
@@ -716,7 +720,7 @@ export async function openCalculationAnswer(
           throw Error("Open calculation model unavailable");
         }
         return data.choices?.[0] ?? {};
-      },
+      }),
     });
     return {
       schema: "vedastro-direct-reply-v1",
