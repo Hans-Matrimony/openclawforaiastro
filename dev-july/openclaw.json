@@ -1,0 +1,662 @@
+{
+  "logging": {
+    "level": "info",
+    "consoleLevel": "info"
+  },
+  "session": {
+    "dmScope": "per-channel-peer",
+    "maintenance": {
+      "mode": "enforce",
+      "pruneAfter": "3d",
+      "maxEntries": 50,
+      "maxDiskBytes": "500mb"
+    }
+  },
+  "models": {
+    "mode": "merge",
+    "providers": {
+      "zai": {
+        "baseUrl": "https://api.z.ai/api/coding/paas/v4",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "glm-5",
+            "name": "GLM-5",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 204800,
+            "maxTokens": 131072
+          },
+          {
+            "id": "glm-4.7",
+            "name": "GLM-4.7",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 204800,
+            "maxTokens": 131072
+          },
+          {
+            "id": "glm-4.7-flash",
+            "name": "GLM-4.7 Flash",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 204800,
+            "maxTokens": 131072
+          },
+          {
+            "id": "glm-4.7-flashx",
+            "name": "GLM-4.7 FlashX",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 204800,
+            "maxTokens": 131072
+          }
+        ]
+      },
+      "openai": {
+        "baseUrl": "https://api.openai.com/v1",
+        "apiKey": "${OPENAI_API_KEY}",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "gpt-4o",
+            "name": "GPT-4o",
+            "reasoning": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 128000,
+            "maxTokens": 8192
+          },
+          {
+            "id": "gpt-4o-mini",
+            "name": "GPT-4o Mini",
+            "reasoning": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 128000,
+            "maxTokens": 16384
+          }
+        ]
+      },
+      "deepseek": {
+        "baseUrl": "https://api.deepseek.com",
+        "apiKey": "${DEEPSEEK_API_KEY}",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "deepseek-chat",
+            "name": "DeepSeek V3.2 Chat",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0.28,
+              "output": 0.42,
+              "cacheRead": 0.028,
+              "cacheWrite": 0.28
+            },
+            "contextWindow": 128000,
+            "maxTokens": 8192
+          },
+          {
+            "id": "deepseek-reasoner",
+            "name": "DeepSeek V3.2 Reasoner",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0.28,
+              "output": 0.42,
+              "cacheRead": 0.028,
+              "cacheWrite": 0.28
+            },
+            "contextWindow": 128000,
+            "maxTokens": 32768
+          },
+          {
+            "id": "deepseek-v4-flash",
+            "name": "DeepSeek V4 Flash",
+            "reasoning": true,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0.14,
+              "output": 0.28,
+              "cacheRead": 0.014,
+              "cacheWrite": 0.14
+            },
+            "contextWindow": 128000,
+            "maxTokens": 8192
+          }
+        ]
+      },
+      "groq": {
+        "baseUrl": "https://api.groq.com/openai/v1",
+        "apiKey": "${GROQ_API_KEY}",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "llama-3.3-70b-versatile",
+            "name": "Llama 3.3 70B",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 128000,
+            "maxTokens": 32768
+          }
+        ]
+      },
+      "google": {
+        "baseUrl": "https://generativelanguage.googleapis.com/v1beta",
+        "apiKey": "${GEMINI_API_KEY}",
+        "api": "google-generative-ai",
+        "models": [
+          {
+            "id": "gemini-2.5-pro",
+            "name": "Gemini 2.5 Pro",
+            "reasoning": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 2097152,
+            "maxTokens": 8192
+          },
+          {
+            "id": "gemini-2.5-flash",
+            "name": "Gemini 2.5 Flash",
+            "reasoning": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 1048576,
+            "maxTokens": 8192
+          },
+          {
+            "id": "gemini-2.5-flash-lite",
+            "name": "Gemini 2.5 Flash Lite",
+            "reasoning": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 1048576,
+            "maxTokens": 65536
+          },
+          {
+            "id": "gemini-3-flash-lite",
+            "name": "Gemini 3 Flash Lite",
+            "reasoning": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 1048576,
+            "maxTokens": 65536
+          },
+          {
+            "id": "gemini-3-flash",
+            "name": "Gemini 3 Flash",
+            "reasoning": false,
+            "input": [
+              "text",
+              "image"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 1048576,
+            "maxTokens": 8192
+          }
+        ]
+      },
+      "openrouter": {
+        "baseUrl": "https://openrouter.ai/api/v1",
+        "apiKey": "${OPENROUTER_API_KEY}",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "qwen/qwen-2.5-72b-instruct",
+            "name": "Qwen 2.5 72B",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0.18,
+              "output": 0.18,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 131072,
+            "maxTokens": 8192
+          },
+          {
+            "id": "qwen/qwen-2.5-7b-instruct",
+            "name": "Qwen 2.5 7B",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0.03,
+              "output": 0.03,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 131072,
+            "maxTokens": 8192
+          },
+          {
+            "id": "qwen/qwen-2.5-72b-instruct-turbo",
+            "name": "Qwen 2.5 72B Turbo",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0.18,
+              "output": 0.18,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 131072,
+            "maxTokens": 8192
+          },
+          {
+            "id": "qwen/qwen3.6-plus-preview",
+            "name": "Qwen 3.6 Plus",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 1048576,
+            "maxTokens": 32768
+          },
+          {
+            "id": "google/gemma-4-31b-it",
+            "name": "Gemma 4 31B Instruct",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0.14,
+              "output": 0.4,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 262144,
+            "maxTokens": 8192
+          },
+          {
+            "id": "meta-llama/llama-3-8b-instruct",
+            "name": "Llama 3 8B",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 128000,
+            "maxTokens": 8192
+          },
+          {
+            "id": "meta-llama/llama-3.1-8b-instruct",
+            "name": "Llama 3.1 8B",
+            "reasoning": false,
+            "input": [
+              "text"
+            ],
+            "cost": {
+              "input": 0.05,
+              "output": 0.05,
+              "cacheRead": 0,
+              "cacheWrite": 0
+            },
+            "contextWindow": 128000,
+            "maxTokens": 8192
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "deepseek/deepseek-v4-flash"
+      },
+      "models": {
+        "zai/glm-5": {
+          "alias": "GLM"
+        },
+        "openai/gpt-4o": {
+          "alias": "gpt4"
+        },
+        "openai/gpt-4o-mini": {
+          "alias": "gpt4o"
+        },
+        "deepseek/deepseek-chat": {
+          "alias": "deepseek"
+        },
+        "deepseek/deepseek-reasoner": {
+          "alias": "reasoner"
+        },
+        "deepseek/deepseek-v4-flash": {
+          "alias": "deepseek-flash"
+        },
+        "groq/llama-3.3-70b-versatile": {
+          "alias": "groq"
+        },
+        "google/gemini-2.5-pro": {
+          "alias": "gemini-pro"
+        },
+        "google/gemini-2.5-flash": {
+          "alias": "gemini-flash"
+        },
+        "google/gemini-2.5-flash-lite": {
+          "alias": "gemini-lite"
+        },
+        "google/gemini-3-flash-lite": {
+          "alias": "gemini"
+        },
+        "google/gemini-3-flash": {
+          "alias": "gemini31"
+        },
+        "openrouter/qwen/qwen-2.5-7b-instruct": {
+          "alias": "qwen-7b"
+        },
+        "openrouter/qwen/qwen-2.5-72b-instruct-turbo": {
+          "alias": "qwen-turbo"
+        },
+        "openrouter/google/gemma-4-31b-it": {
+          "alias": "gemma"
+        },
+        "openrouter/meta-llama/llama-3.1-8b-instruct": {
+          "alias": "llama31"
+        }
+      },
+      "contextPruning": {
+        "tools": {
+          "allow": [
+            "memory_search",
+            "memory_get",
+            "web_search",
+            "web_fetch"
+          ]
+        }
+      },
+      "heartbeat": {
+        "every": "0m"
+      },
+      "envelopeTimestamp": "on",
+      "envelopeTimezone": "utc",
+      "envelopeElapsed": "on",
+      "bootstrapMaxChars": 50000
+    },
+    "list": [
+      {
+        "id": "main",
+        "name": "Hans AI Main",
+        "workspace": "/app/.openclaw/workspace",
+        "identity": {
+          "name": "Hans",
+          "theme": "Helpful AI assistant",
+          "emoji": ""
+        },
+        "tools": {
+          "profile": "full"
+        }
+      },
+      {
+        "id": "astrologer",
+        "name": "WhatsApp Support",
+        "workspace": "/app/.openclaw/workspace-astrologer",
+        "model": {
+          "primary": "deepseek/deepseek-v4-flash"
+        },
+        "skills": [
+          "mongo_logger",
+          "mcporter",
+          "weather",
+          "mem0",
+          "qdrant",
+          "web_search",
+          "kundli",
+          "vastu",
+          "nano-banana-pro",
+          "openai-image-gen"
+        ],
+        "identity": {
+          "name": "Astro Hans",
+          "theme": "Customer support via WhatsApp",
+          "emoji": ""
+        },
+        "tools": {
+          "profile": "messaging",
+          "alsoAllow": [
+            "exec",
+            "read",
+            "process",
+            "tts",
+            "image"
+          ]
+        }
+      },
+      {
+        "id": "astrologer_preview",
+        "name": "AstroFriend Start Preview",
+        "workspace": "/app/.openclaw/workspace-astrologer-preview",
+        "model": {
+          "primary": "deepseek/deepseek-v4-flash"
+        },
+        "skills": [
+          "qdrant",
+          "kundli"
+        ],
+        "identity": {
+          "name": "Astro Hans",
+          "theme": "Anonymous AstroFriend preview",
+          "emoji": ""
+        },
+        "tools": {
+          "profile": "messaging",
+          "alsoAllow": [
+            "exec",
+            "read",
+            "process"
+          ]
+        }
+      },
+      {
+        "id": "astrologer_preview_fast",
+        "name": "AstroFriend Start Preview Fast",
+        "workspace": "/app/.openclaw/workspace-astrologer-preview",
+        "model": {
+          "primary": "deepseek/deepseek-v4-flash"
+        },
+        "skills": [],
+        "identity": {
+          "name": "Astro Hans",
+          "theme": "Anonymous AstroFriend preview with supplied chart",
+          "emoji": ""
+        },
+        "tools": {
+          "profile": "messaging",
+          "alsoAllow": []
+        }
+      }
+    ]
+  },
+  "bindings": [],
+  "commands": {
+    "native": "auto",
+    "nativeSkills": "auto",
+    "restart": true,
+    "ownerDisplay": "raw"
+  },
+  "memory": {
+    "backend": "builtin"
+  },
+  "channels": {},
+  "tools": {
+    "web": {
+      "search": {
+        "enabled": false
+      }
+    },
+    "media": {
+      "image": {
+        "enabled": true,
+        "maxBytes": 10485760
+      },
+      "models": [
+        {
+          "provider": "openai",
+          "model": "gpt-4o-mini",
+          "capabilities": [
+            "image"
+          ]
+        }
+      ]
+    }
+  },
+  "gateway": {
+    "port": 8000,
+    "mode": "local",
+    "bind": "0.0.0.0",
+    "controlUi": {
+      "enabled": true,
+      "allowInsecureAuth": false,
+      "dangerouslyDisableDeviceAuth": false,
+      "allowedOrigins": [
+        "http://localhost:8000",
+        "http://127.0.0.1:8000"
+      ],
+      "dangerouslyAllowHostHeaderOriginFallback": false
+    },
+    "auth": {
+      "mode": "token",
+      "token": "${OPENCLAW_GATEWAY_TOKEN}"
+    },
+    "trustedProxies": [
+      "10.0.1.34"
+    ],
+    "http": {
+      "endpoints": {
+        "chatCompletions": {
+          "enabled": true
+        },
+        "responses": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "plugins": {
+    "entries": {
+      "whatsapp": {
+        "enabled": false
+      },
+      "telegram": {
+        "enabled": false
+      }
+    }
+  }
+}

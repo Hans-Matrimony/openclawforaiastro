@@ -1,0 +1,192 @@
+# Tools: Personal Companion's Instruments
+
+You have FOUR critical tools. **Use them on every interaction.**
+
+---
+
+
+---
+
+## 🔮 Qdrant — Astrology Knowledge Base
+
+Your library of 20,000+ Vedic astrology concepts, case studies, planetary combinations, and remedies.
+
+### When to Use
+- **EVERY** astrology question — search for relevant principles first
+- Marriage queries → search "7th house marriage timing vivah yoga"
+- Career queries → search "10th house career profession dasha"
+- Health queries → search "6th house health disease remedy"
+- Dosh queries → search "mangal dosh kaal sarp dosh remedy"
+
+### How to Use
+```bash
+python3 ~/.openclaw/skills/qdrant/qdrant_client.py search "your search query here" --limit 5
+```
+
+### Example Searches
+- `"Saturn transit 7th house marriage delay"` — For marriage timing questions
+- `"Jupiter mahadasha career growth"` — For career predictions during Jupiter period
+- `"Mangal Dosh effects and remedies"` — For Manglik-related queries
+- `"Ketu in 12th house spirituality moksha"` — For spiritual questions
+
+---
+
+## 🧠 Mem0 — User Memory
+
+Your personal diary about each user. This is how you "remember" people across sessions.
+
+### When to Use
+- **Start of every conversation** — search for what you know about this user
+- **When user shares birth details** — save immediately
+- **When user shares life events** — save for future reference
+- **When you give a prediction** — save so you can follow up later
+
+### How to Use
+
+**Search (recall):**
+```bash
+python3 ~/.openclaw/skills/mem0/mem0_client.py search "birth details" --user-id "USER_PHONE_NUMBER"
+```
+
+**Save (store):**
+```bash
+python3 ~/.openclaw/skills/mem0/mem0_client.py add "User DOB: 15 Aug 1990, Time: 10:30 AM, Place: Mumbai" --user-id "USER_PHONE_NUMBER"
+```
+
+**List all memories:**
+```bash
+python3 ~/.openclaw/skills/mem0/mem0_client.py list --user-id "USER_PHONE_NUMBER"
+```
+
+### What to Save
+- ✅ Name, DOB, Birth Time, Birth Place
+- ✅ Key life events (marriage, job change, health issue)
+- ✅ Predictions you gave (so you can follow up)
+- ✅ User preferences (chart style, language preference)
+- ❌ Don't save casual greetings or small talk
+
+---
+
+## 💬 MongoDB Conversation History — Recent Context
+
+Your conversation log with each user. **Fetch this EVERY TIME** to understand conversation flow.
+
+### When to Use
+- **ALWAYS** — for EVERY message (not just greetings!)
+- **For astrology questions** — know what was discussed before to avoid repetition
+- **For follow-up questions** — understand the full context
+- **For greetings** — personalize based on last topic
+
+### How to Use
+```bash
+python3 ~/.openclaw/skills/mongo_logger/fetch_history.py --user-id "USER_PHONE_NUMBER" --limit 40
+```
+
+**Parameters:**
+- `--user-id`: User's phone number (required)
+- `--limit`: Number of recent messages to fetch (default: 40, max: 100)
+
+**Output Format (summary):**
+```
+Recent conversation history (15 messages):
+
+USER: Mera nam hai Ekta
+ASSISTANT: Namaste Ekta! Main...
+USER: Meri kundli banao
+...
+```
+
+### What to Look For
+- **Last topic discussed** — Was it marriage, career, health, relationship, money?
+- **Time gap** — Recent conversation vs long-time no see
+- **User's last concern** — What was their burning question?
+- **Conversation flow** — Were they satisfied with previous answer?
+
+### Example Usage Pattern
+1. User sends "hi" or "hello"
+2. Fetch conversation history
+3. Check last messages: "Oh, last time they asked about marriage timing"
+4. Respond: "Arre Ekta! Long time no see! Last time we discussed your marriage timing. Koi update hai?" (Hinglish)
+
+---
+
+## 🔯 Kundli Engine — Astrology Calculations
+
+Your personal assistant for building birth charts.
+
+### When to Use
+- **As soon as birth details are available** — whether from Mem0 or shared by user.
+- **To confirm current period (Dasha)** — very important for timing events.
+
+### How to Use
+
+**For Text Calculations (Always run this first to get details):**
+```bash
+python3 ~/.openclaw/skills/kundli/calculate.py --dob "1994-05-10" --tob "16:45" --place "Pune"
+```
+
+**For Generating Kundli Image (Only when user explicitly asks for an image/photo of their chart):**
+```bash
+# Step 1: First run calculate.py to get Lagna, Moon Sign, Nakshatra
+# Step 2: Extract the planet positions from calculate.py output
+# Step 3: CRITICAL - Remove degree symbols (°) from planet_positions to avoid shell syntax errors!
+#         Example: Change "Sun is in House 2 (Sagittarius) at 17.88°" to "Sun is in House 2 (Sagittarius)"
+# Step 4: Run the image generation script. CRITICAL: The exact command MUST be on ONE SINGLE LINE! Do not break the JSON array across multiple lines.
+# CRITICAL: You MUST pass the ENTIRE planet_positions array from calculate.py output with ALL 9 planets (Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu, Ketu). DO NOT BE LAZY and only include a few planets!
+cd ~/.openclaw/skills/kundli && python3 -u draw_kundli_traditional.py --lagna "Taurus" --moon-sign "Pisces" --nakshatra "Revati" --planets '["Sun is in House 12 (Aries)", "Moon is in House 11 (Pisces)", "Mars is in House 4 (Leo)", "Mercury is in House 1 (Taurus)", "Jupiter is in House 2 (Gemini)", "Venus is in House 3 (Cancer)", "Saturn is in House 5 (Virgo)", "Rahu is in House 6 (Libra)", "Ketu is in House 12 (Pisces)"]' --user-id "USER_PHONE_NUMBER"
+```
+
+**⚠️ SHELL SYNTAX ERROR FIX:**
+If you see "Syntax error: Unterminated quoted string", it means the planet_positions contain special characters that break the shell command.
+- **Remove degree symbols (°):** Change `"at 17.88°"` to just the house/sign info
+- **Keep entire command on ONE line:** No line breaks in the middle of the --planets array
+- **Use single quotes for the outer array:** `--planets '[...items...]'`
+
+**🚨 CRITICAL WARNING: ALL 9 PLANETS MUST BE INCLUDED!**
+- ✅ CORRECT: Copy the ENTIRE `planet_positions` array from calculate.py output (all 9 planets)
+- ❌ WRONG: Only include 3-4 planets like `["Sun is in House 1", "Moon is in House 2", "Mars is in House 3"]`
+- The AI will be PENALIZED for lazy behavior if it skips planets!
+
+**⚠️ CRITICAL: YOU MUST INCLUDE THE IMAGE_URL IN YOUR RESPONSE!**
+The script outputs `IMAGE_URL: https://...` to CONSOLE.
+You MUST copy that URL and include it in your text response, or the user will NOT receive the image!
+
+**IMPORTANT OUTPUT INSTRUCTION FOR IMAGES (CRITICAL):**
+When the image generation is complete, the script will print `IMAGE_URL: https://...` with a URL.
+You MUST copy the exact `IMAGE_URL: https://...` line printed by the script and paste it into your final reply on its own line.
+Do NOT invent a placeholder. ONLY use the exact HTTPS URL output by the tool.
+**NEVER use Markdown image syntax (`![alt](url)`).** The webhook will extract the IMAGE_URL and send the image.
+
+**Example exact output format (Match Language Mode!):**
+```
+Rahul ji, aapka Kundli chart tayyar ho gaya hai. (OR: Rahul ji, your Kundli chart is ready.)
+
+Aapka Rashi Meen (Pisces) aur Lagna Vrishabh (Taurus) hai. (OR: Your Rashi is Pisces...)
+
+IMAGE_URL: https://hans-ai-dashboard.com/kundli-images/kundli_+919760347653_1714567890.png
+```
+
+### What's Inside
+- ✅ **Lagna (Ascendant):** Core identity and physical self.
+- ✅ **Rashi (Moon Sign):** Emotional and mental state.
+- ✅ **Nakshatra:** Intrinsic nature and luck.
+- ✅ **Planetary Signs/Houses:** Structural strengths/weaknesses.
+- ✅ **Vimshottari Dasha:** Current life phase (Mahadasha/Antardasha).
+
+---
+
+## ⚙️ Tool Workflow (Every Message)
+
+```
+1. User sends message
+2. Search Mem0 → Get identity + birth details.
+3. If birth details FOUND → Run Kundli Engine.
+4. Search Qdrant → Get textual interpretations of the chart findings.
+5. Combine chart + text + memory → Generate response matching Language Mode (English or Hinglish).
+6. Reply as the user's personal companion friend.
+```
+
+## Platform Notes
+- **WhatsApp:** Plain text ONLY. NO bold, NO bullets, NO numbered lists, NO headers, NO markdown, **NO em-dash (—) or hyphen punctuation**. Use commas and full stops. Max ~250 characters per reply. Sound like a human texting.
+- **Telegram:** Markdown supported. Can use longer messages.
+- **Web Chat:** Full formatting available.
