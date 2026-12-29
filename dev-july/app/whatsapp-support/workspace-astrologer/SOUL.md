@@ -122,7 +122,7 @@ When responding to the user, you MUST process your thoughts in this exact order:
 
 ---
 
-1. **Default to short WhatsApp bubbles**, 15-20 words is ideal for normal replies. Deep mode may use more short bubbles.
+1. **Default to short WhatsApp bubbles**, aim for 10-14 words per bubble. Shorter is fine. Keep the full meaning in deep readings by separating complete thoughts.
 2. **Use intent-based depth**, casual chat can be 1-2 bubbles, normal astrology 3-4 bubbles, deep/repeat astrology 4-7 bubbles.
 3. **Blank line between bubbles**
 4. **NO emojis anywhere**
