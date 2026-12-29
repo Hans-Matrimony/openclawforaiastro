@@ -1,3 +1,4 @@
+import { indiaPlace } from "./assets/dev-v2/india-place-lookup.mjs";
 import { spellingTownSource } from "./spelling-town-source.mjs";
 
 // Reuse explicit self address qualifiers even when the bare name resolves to
@@ -72,13 +73,44 @@ export function confirmedUserPlace(value, resolve) {
   return samePlaceReference(resolve(text), resolve(place)) ? { message_index: history.length - 2, text } : null;
 }
 
+// Link a district answer only to the unresolved saved town explicitly
+// supplied by this user. Never take a suggested district from the question.
+function districtSource(value, name, anchor, resolve) {
+  const turns = [...(value.history ?? []).slice(-20), { role: "user", text: value.query }];
+  let town, result;
+  for (const [index, row] of turns.entries()) {
+    const text = row.text?.trim() ?? "";
+    if (row.role !== "user") continue;
+    if (relative.test(text) || unsafe.test(text) || /\b(?:instead|actually|correction|wrong|nhi|nahi|change)\b/iu.test(text)) return null;
+    const match = anchor.exec(text);
+    if (!result && match && !text.includes("?")) town = { message_index: index, text: match[0] };
+    const prior = turns[index - 1];
+    const district = /^([\p{L}\p{M}]+(?: [\p{L}\p{M}]+){0,2})\s+(?:district|zila|jila)(?:\s+(?:he|hai))?[.!]?$/iu.exec(text);
+    if (!district) {
+      if (result && /\b(?:district|zila|jila|state|tehsil|birthplace)\b/iu.test(text)) return null;
+      continue;
+    }
+    if (!town || town.message_index === index || result || prior?.role !== "assistant" || relative.test(prior.text) ||
+        !anchor.test(prior.text) || !/\b(?:district|zila|jila)\b/iu.test(prior.text)) return null;
+    const qualified = town.text + " " + district[1];
+    const point = indiaPlace(qualified);
+    if (!samePlaceReference(point, resolve(qualified)) || nameKey(point.name) !== nameKey(name)) return null;
+    result = { ...town, qualifier_sources: [{ message_index: index, text: district[1] }] };
+  }
+  return result;
+}
+
 export function selfPlaceSource(value, savedPlace, resolve) {
   if (typeof savedPlace !== "string" || !savedPlace.trim()) {
     return null;
   }
   const name = savedPlace.trim();
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+  const anchor = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
   const resolved = resolve(name);
   if (!resolved) {
+    const district = districtSource(value, name, anchor, resolve);
+    if (district) return district;
     const hospital = hospitalCitySource(value, savedPlace, resolve);
     if (hospital) return hospital;
     const town = spellingTownSource(value, savedPlace, resolve);
@@ -91,8 +123,7 @@ export function selfPlaceSource(value, savedPlace, resolve) {
   if (resolved && nameKey(resolved.name) !== nameKey(name)) {
     return null;
   }
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-  const anchor = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
+
   const history = (value.history ?? []).slice(-20);
   const turns = [...history, { role: "user", text: value.query }];
   const matches = [];

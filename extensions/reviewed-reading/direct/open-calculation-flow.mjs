@@ -97,6 +97,14 @@ function repeatedBirthplaceClarification(value) {
   const assistantIndex = (value.history ?? []).findLastIndex((turn) => turn.role === "assistant");
   if (assistantIndex < 0) return false;
   const priorReply = value.history[assistantIndex].text ?? "";
+  // Different answers to successive location prompts are progress, too.
+  // Let the calculator try new evidence before suppressing further prompts.
+  const placePrompt = (turn) => turn?.role === "assistant" &&
+    /local(?:[- ]language)?\s+(?:name|spelling)|\b(?:tehsil|tahsil|taluka|district|zila|jila|post office)\b|तहसील|जिला/iu.test(turn.text) &&
+    /[?]|bata|share|provide|confirm/iu.test(turn.text);
+  const previous = value.history.slice(0, assistantIndex).findLast(turn => turn.role === "assistant");
+  if (placePrompt(value.history[assistantIndex]) && placePrompt(previous) &&
+      !/\b(?:wife|husband|partner|son|daughter|his|her|uska|uski)\b/iu.test(latest)) return true;
   if (!/local(?:[- ]language)?\s+(?:name|spelling)|\b(?:tehsil|tahsil|taluka)\b|स्थानीय\s+(?:नाम|स्पेलिंग)|तहसील/iu.test(priorReply)) {
     return false;
   }

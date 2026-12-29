@@ -1190,3 +1190,36 @@ void test("a conflicted profile without own birth fields requests missing fields
   assert.deepEqual(result.answer_reading_tools, []);
 });
 
+
+void test("a district answer disambiguates the saved town on the same turn and subsequent reading", async () => {
+  const history = [
+    { role: "user", text: "Tehsil mahabaleshwar hi he" },
+    { role: "assistant", text: "Mahabaleshwar ka district bata dijiye, Satara district mein hai kya?" },
+  ];
+  const district = "Satara district he";
+  for (const later of [false, true]) {
+    let calls = 0;
+    let readings = 0;
+    const saved = { ...birth, location_name: "Mahabaleshwar" };
+    const result = await openCalculationAnswer({
+      ...value, birth: saved, query: later ? "Mere baare mein batao" : district,
+      history: later ? [...history, { role: "user", text: district }] : history,
+    }, {
+      env,
+      makeTools: options => createTools({ ...options, reading: async (name, args) => {
+        readings++;
+        assert.equal(args.location_name.toLowerCase(), "mahabaleshwar satara");
+        return sourceReading(name, args, null, { rawSource: true });
+      }}),
+      fetchImpl: async (_url, options) => {
+        const body = JSON.parse(options.body);
+        if (++calls === 1) return response(selected("self"));
+        if (!body.response_format) assert.ok(JSON.parse(body.messages.at(-1).content).chart_factors);
+        return response(choice(body.response_format ? '{"ok":true,"issues":[]}' : "Here is the calculated reading."));
+      },
+    });
+    assert.equal(readings, 1);
+    assert.ok(result.answer_reading_tools.includes("get_horoscope_predictions"));
+    assert.equal(saved.location_name, "Mahabaleshwar");
+  }
+});

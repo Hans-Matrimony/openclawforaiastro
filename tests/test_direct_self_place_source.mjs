@@ -112,3 +112,16 @@ void test("unresolved hospital profile uses the supplied city in a real calculat
   assert.deepEqual(result.answer_reading_tools, ["get_horoscope_predictions"]);
   assert.deepEqual(fixture, original);
 });
+
+void test("district clarification must come from the same user and identify the saved town", () => {
+  const prompt = { role: "assistant", text: "Mahabaleshwar ka district Satara hai kya?" };
+  const owner = { role: "user", text: "Tehsil Mahabaleshwar hi he" };
+  for (const [history, query] of [
+    [[prompt], "Satara district he"],
+    [[owner, prompt], "haan"],
+    [[owner, prompt], "wrong district"],
+    [[owner, prompt], "Pune district he"],
+    [[{role:"user",text:"My wife was born in Mahabaleshwar"}, prompt], "Satara district he"],
+    [[owner, prompt, {role:"user",text:"Satara district he"}], "Pune district he"],
+  ]) assert.equal(selfPlaceSource({ history, query }, "Mahabaleshwar", geocode), null);
+});
