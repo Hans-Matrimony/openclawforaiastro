@@ -740,7 +740,7 @@ export async function openCalculationAnswer(
       }),
     });
     if (prepared && !signal?.aborted) {
-      const note = prepared.select(result.memoryNote, now());
+      const { note, reason } = prepared.decide(result.memoryNote, now());
       if (note) {
         // The long-running gateway can finish this bounded write after sending
         // the answer. A slow memory service must not hold a calculation slot.
@@ -748,8 +748,8 @@ export async function openCalculationAnswer(
           () => console.info("[wa-memory] add_accepted"),
           () => console.warn("[wa-memory] add_unavailable"),
         );
-      } else if (result.memoryNote === null) {
-        console.info("[wa-memory] no_new_note");
+      } else {
+        console.info("[wa-memory] " + reason);
       }
     }
     return {
