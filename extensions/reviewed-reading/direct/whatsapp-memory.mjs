@@ -6,7 +6,7 @@ export const memoryInstruction = [
   "Identify the intent of latest_message first. Birth details in saved_context are background, never a request for a chart. Unless the user is asking for or continuing a personal reading, respond directly with no calculation tools and no birth questions. For a preference or recall question, use only relevant context and answer conversationally.",
   "A new, durable preference about how the user wants help is useful even in a simple statement. Select it as a preference when supported by their words. An unrelated saved fact does not make this preference already known. If they ask what you recall, use the saved detail without storing the recall request as a new fact.",
   "Use saved_context naturally only when helpful. A previously asked question is not evidence of an event, preference, or correct prediction. On repeated questions, continue from relevant details without asking again. Use the latest correction, treat dated notes as historical and recalculate astrology when required. Never invent recall or assume a scheduled event happened.",
-  "Keep calculation tool calls unchanged. For the FINAL response only, output one JSON object with exactly two fields: reply first (the natural plain-text answer without internal fields or reasoning), then memory_note (your selected note or null). No prose outside the object, code fences or detached notes. Never discuss this format, memory storage or tags in the reply.",
+  "Keep calculation tool calls unchanged. For the FINAL response only, output one JSON object with exactly two fields: reply first (one nonempty string containing the natural plain-text answer without internal fields or reasoning, using escaped \\n for line breaks), then memory_note (your selected note or null). No prose outside the object, code fences or detached notes. Never discuss this format, memory storage or tags in the reply.",
   "Decide whether something NEW from latest_message would help in a future chat, even without an explicit request to remember. If yes, return {\"reply\":\"...\",\"memory_note\":{\"kind\":\"preference\",\"excerpt\":\"short exact continuous quote from latest_message in its original language\",\"replaces\":null}}. Choose the appropriate kind: fact, preference or question. Never paraphrase or translate the excerpt. For an ongoing concern or meaningful question save only the question, never your answer. If correcting an earlier dated note, replaces is its zero-based index in saved_context. Prefer an explicit correction over old information.",
   "Only retain self-disclosures and the user's own recurring concerns. Omit greetings, guesses, hypotheticals, generic chatter, already-known details, assistant claims, quoted or third-party details, confidential information, credentials and health, intimate or financial details. Birth details are handled separately by the verified profile. Respect requests not to remember. Do not say that anything was saved.",
 ].join("\n");
@@ -36,16 +36,33 @@ export function unpackMemoryChoice(choice) {
   const withoutOpener = value => value.trim().replace(/(?:```(?:json)?\s*)?\{$/iu,"").trimEnd();
   if (!body.startsWith("{") && !internal.test(body) && !/"reply"\s*:/u.test(body)
       && !body.endsWith("{")) return choice;
-  let reply, note;
+  let reply, note, malformed = false;
   try {
     const parsed = JSON.parse(body);
     reply = parsed.reply;
     note = parsed.memory_note;
   } catch {
+    malformed = true;
     // A truncated note must never expose JSON or discard a complete reply.
-    const first = /^\s*\{\s*"reply"\s*:\s*("(?:[^"\\]|\\.)*")/u.exec(body);
-    if (first) reply = JSON.parse(first[1]);
-    else if (!body.startsWith("{") && !/"reply"\s*:/u.test(body)) {
+    const first = /^\s*\{\s*"reply"\s*:\s*("(?:[^"\\]|\\.)*")\s*(?=[},]|$)/u.exec(body);
+    if (first) {
+      try {
+        reply = JSON.parse(first[1].replace(/\r\n?|\n/gu, "\\n"));
+      } catch {
+        // Invalid escapes or a partial string must not become public text.
+      }
+    } else if (body.startsWith("{")) {
+      // A complete object may be followed by a second, broken note. Only
+      // parse the first whole object. Never search nested notes for a reply.
+      const split = /\}\s*(?=\{\s*"memory_note"\s*:)/u.exec(body);
+      if (split) {
+        try {
+          reply = JSON.parse(body.slice(0, split.index + 1)).reply;
+        } catch {
+          // Keep the existing incomplete-answer failure for ambiguous text.
+        }
+      }
+    } else if (!/"reply"\s*:/u.test(body)) {
       const prefix = body.split(internal, 1)[0];
       reply = withoutOpener(prefix);
       // Recover only one complete, standalone note after the public answer.
@@ -63,8 +80,20 @@ export function unpackMemoryChoice(choice) {
       }
     }
   }
-  if (typeof reply !== "string" || !reply.trim() || internal.test(reply) || reply.trim().startsWith("{"))
-    throw Object.assign(Error("Incomplete open calculation response"), {incompleteStage:"memory_envelope"});
+  // Accept an explicit list of public paragraphs only. Do not infer text
+  // from objects, nested notes or mixed arrays, or save a nonstandard note.
+  if (Array.isArray(reply) && reply.length && reply.every(part =>
+      typeof part === "string" && part.trim() && !/^\s*[\[{]/u.test(part) && !internal.test(part))) {
+    reply = reply.map(part => part.trim()).join("\n\n");
+    note = undefined;
+  }
+  if (typeof reply !== "string" || !reply.trim() || internal.test(reply) || reply.trim().startsWith("{")) {
+    const reason = malformed ? "malformed" : reply == null ? "missing" :
+      typeof reply !== "string" ? "nontext" : !reply.trim() ? "blank" : "private";
+    throw Object.assign(Error("Incomplete open calculation response"), {
+      incompleteStage: "memory_envelope", memoryReplyReason: reason,
+    });
+  }
   return {...choice, message:{...choice.message,content:reply.trim()}, memoryNote:note};
 }
 

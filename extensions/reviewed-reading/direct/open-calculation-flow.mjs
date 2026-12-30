@@ -1,4 +1,5 @@
 import { isGenericAdEntry } from "./ad-entry.mjs";
+import { repeatedGujaratiLocality, withoutRepeatedLocality } from "./gujarati-locality.mjs";
 import { memoryInstruction } from "./whatsapp-memory.mjs";
 import { birthKey } from "./birth-evidence.mjs";
 import { conversationRepairInstruction } from "./companion-style.mjs";
@@ -560,6 +561,8 @@ export async function openCalculationFlow(
   const matchesSelfTiming = (args) => knownSelfTiming && args.subject === "self" && args.topic === knownSelfTiming.topic &&
     (args.topic === "marriage" || args.event === knownSelfTiming.event);
   const alreadyClarifiedPlace = repeatedBirthplaceClarification(value) && !canClarifyPostOffice(value);
+  const gujaratiLocality = repeatedGujaratiLocality(value);
+  let onlySelfLookups = true;
   if (genericAdEntry) {
     messages.push({
       role: "user",
@@ -702,6 +705,7 @@ export async function openCalculationFlow(
             throw Error("Unknown calculation tool");
           }
           const args = JSON.parse(tool.function.arguments);
+          if (args?.subject !== "self") onlySelfLookups = false;
           if (!args || typeof args !== "object" || Array.isArray(args)) {
             throw Error("Invalid tool arguments");
           }
@@ -722,14 +726,15 @@ export async function openCalculationFlow(
           }
         } catch (error) {
           signal?.throwIfAborted();
+          const repeated = alreadyClarifiedPlace || (gujaratiLocality && onlySelfLookups);
           result = {
             status: "unavailable",
             ...(error.code === "birthplace_unresolved"
-              ? { reason_code: "birthplace_unresolved", ...(alreadyClarifiedPlace && { clarification_repeated: true }) }
+              ? { reason_code: "birthplace_unresolved", ...(repeated && { clarification_repeated: true }) }
               : {}),
             reason:
               error.code === "birthplace_unresolved"
-                ? alreadyClarifiedPlace
+                ? repeated
                   ? "The user has now repeated their answer to the birthplace clarification. Acknowledge the answer they just gave, retain all birth details, and explain briefly in their language that the exact birthplace still could not be located. Do not ask another birthplace question, repeat the form, use a nearby city, or give chart facts or timing without evidence. The attempt is calculation_unavailable."
                   : "The supplied birthplace lookup failed. The user's supplied birthplace, date and time are not missing. Retain those details and the requested person's identity. Do not substitute a nearby city, invent coordinates, or retry the same failed lookup. Treat the requested reading as unfinished. In the user's language ask one natural question for a NEW location identifier that can resolve the ambiguity. When locality and postcode disagree, ask which post office serves the birth village if that relationship is unclear. Otherwise ask for the local-language spelling or tehsil only if still unknown. Do not repeat the whole form or ask again for date, time, district, state or a postcode already supplied. If no useful new identifier remains, briefly explain the lookup limitation without repeating the questions. A targeted clarification is needs_details; this failure establishes no chart facts or timing."
                 : error.code === "birth_details_required"
@@ -761,6 +766,11 @@ export async function openCalculationFlow(
       throw Error("Empty open calculation answer");
     }
     const latestEvidence = evidence.at(-1)?.result;
+    if (gujaratiLocality && onlySelfLookups && latestEvidence?.clarification_repeated &&
+        evidence.every(({ result }) => result?.reason_code === "birthplace_unresolved")) {
+      const language = currentLanguage ?? (/\p{Script=Gujarati}/u.test(value.query) ? "gujarati" : value.language);
+      reply = withoutRepeatedLocality(reply, language);
+    }
     if (value.reply_surface === "whatsapp" && latestEvidence?.status === "needs_birth_details" &&
         latestEvidence.subject === "self" && latestEvidence.fields?.length === 1 &&
         latestEvidence.fields[0] === "time" && !latestEvidence.midnight_date_boundary &&

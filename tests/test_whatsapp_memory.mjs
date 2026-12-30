@@ -11,7 +11,7 @@ const env = {
   ASTROFRIEND_DIRECT_MEM0_HOST: "memory.invalid", MEM0_URL: "https://memory.invalid",
 };
 
-function simulation({ reject, offline, many, failSearch, notes = [], detached = false } = {}) {
+function simulation({ reject, offline, many, failSearch, notes = [], detached = false, envelope } = {}) {
   const answers = [], data = new Map(), calls = [], contexts = [], requests = [];
   let time = Date.parse("2026-12-30T12:00:00Z");
   async function fetchImpl(url, request) {
@@ -45,6 +45,7 @@ function simulation({ reject, offline, many, failSearch, notes = [], detached = 
     if (requestBody.messages[0].content.includes("memory_note")) {
       const memory_note = notes.shift() ?? null;
       content = detached ? reply + "\n" + JSON.stringify({memory_note}) : JSON.stringify({reply, memory_note});
+      if (envelope) content = envelope(reply, memory_note);
     }
     return Response.json({choices:[{finish_reason:"stop",message:{content}}],usage:{cost:0}});
   }
@@ -62,6 +63,41 @@ function simulation({ reject, offline, many, failSearch, notes = [], detached = 
 }
 
 const fact = excerpt => ({kind:"fact", excerpt});
+
+test("a complete public reply survives noncanonical WhatsApp memory envelopes without extra calls or writes",async()=>{
+  for (const envelope of [
+    (reply, memory_note)=>JSON.stringify({reply:[reply],memory_note}),
+    (reply, memory_note)=>JSON.stringify({memory_note,reply}) + "\n" + '{"memory_note":',
+  ]) {
+    const sim=simulation({envelope,notes:[fact("I like pottery")]});
+    await sim.turn("I like pottery");
+    assert.equal(sim.requests.length,1);
+    assert.equal(sim.writes().length,0);
+  }
+});
+
+test("accept only complete public text and never expose malformed or private fields",()=>{
+  const unpack=content=>unpackMemoryChoice({finish_reason:"stop",message:{content}});
+  const expected="The spelling is clear.\n\nI still can't locate the village.";
+  for (const body of [
+    JSON.stringify({reply:expected.split("\n\n"),memory_note:null}),
+    '{"reply":"The spelling is clear.\n\nI still can\'t locate the village.","memory_note":',
+  ]) {
+    const result=unpack(body);
+    assert.equal(result.message.content,expected);
+    assert.equal(result.memoryNote,undefined);
+  }
+  for (const content of [
+    '{"reply":"Incomplete\ntext', '{"memory_note":{"reply":"Private"}}',
+    '{"reply":"incomplete "quoted name" is unsafe","memory_note":null}',
+    '{"reply":["Hello",{"excerpt":"private"}]}','{"reply":["Hi","[wa:question private]"]}',
+    '{"reply":["Hello","{\\"internal\\":true}"]}', '{"reply":[]}',
+    '{"reply":["Hello","memory_note: hidden"]}', '{"reply":["Hi",""]}',
+    '{"memory_note":{"excerpt":"Private"},"reply":"unfinished',
+  ]) {
+    assert.throws(()=>unpack(content),error=>error.incompleteStage==="memory_envelope");
+  }
+});
 for (const [kind, excerpt] of [
   ["question", "Meri shaadi kb hogi?"],
   ["question", "Interview kaisa jayega?"],
@@ -291,13 +327,30 @@ test("semantic search at full window is scoped and may fail independently",async
     assert.ok(!follow.saved_context.includes("different account"));
   }
 });
+test("unusable replies have a fixed diagnostic without public or private content",async t=>{
+  const logged=[];
+  t.mock.method(console,"warn",line=>logged.push(line));
+  for (const [reason,body] of [
+    ["missing",'{"memory_note":"Private"}'], ["blank",'{"reply":" "}'],
+    ["nontext",'{"reply":{"excerpt":"Private"}}'], ["private",'{"reply":"[wa:question Private]"}'],
+    ["malformed",'{"reply":"Private unfinished'],
+  ]) {
+    const sim=simulation({envelope:()=>body});
+    await assert.rejects(sim.turn("I like pottery"),/Incomplete open calculation response/);
+    assert.ok(logged.includes("[open-calculation] incomplete_memory_envelope reply_"+reason));
+    assert.equal(sim.requests.length,1);
+    assert.equal(sim.writes().length,0);
+  }
+  assert.doesNotMatch(logged.join(" "),/Private|pottery/);
+});
+
 test("safe transport handles tools, old providers, fences and incomplete JSON",()=>{
   const choice=content=>({finish_reason:"stop",message:{content}});
   const plain=choice("Hello");
   assert.equal(unpackMemoryChoice(plain),plain);
   const tool={finish_reason:"tool_calls",message:{tool_calls:[{}]}};
   assert.equal(unpackMemoryChoice(tool),tool);
-  for(const body of ['{"reply":"Hello","memory_note":', '```json\n{"reply":"Hello","memory_note":null}\n```'])
+  for(const body of ['{"reply":"Hello","mem', '{"reply":"Hello","memory_note":', '```json\n{"reply":"Hello","memory_note":null}\n```'])
     assert.equal(unpackMemoryChoice(choice(body)).message.content,"Hello");
   assert.throws(()=>unpackMemoryChoice(choice('{"memory_note":"bad"}')));
   assert.throws(()=>unpackMemoryChoice(choice('{"reply":"[wa:fact secret]"}')));

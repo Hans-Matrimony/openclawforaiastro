@@ -765,7 +765,11 @@ export async function openCalculationAnswer(
       answer_outcome: result.outcome,
     };
   } catch (error) {
-    console.warn("[open-calculation] " + openCalculationFailureStage(error));
+    const stage = openCalculationFailureStage(error);
+    const reason = stage === "incomplete_memory_envelope" &&
+      ["malformed", "missing", "nontext", "blank", "private"].includes(error.memoryReplyReason)
+      ? " reply_" + error.memoryReplyReason : "";
+    console.warn("[open-calculation] " + stage + reason);
     if (!/^model_http_[45][0-9]{2}$/.test(error.code ?? "")) {
       error.code = "open_calculation_failed";
     }
