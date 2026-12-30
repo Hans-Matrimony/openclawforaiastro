@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 // Let the existing answer model select the useful detail. No topic classifier,
 // extra model request, raw transcript upload, or assistant-authored facts.
 export const memoryInstruction = [
+  "Identify the intent of latest_message first. Birth details in saved_context are background, never a request for a chart. Unless the user is asking for or continuing a personal reading, respond directly with no calculation tools and no birth questions. For a preference or recall question, use only relevant context and answer conversationally.",
+  "A new, durable preference about how the user wants help is useful even in a simple statement. Select it as a preference when supported by their words. An unrelated saved fact does not make this preference already known. If they ask what you recall, use the saved detail without storing the recall request as a new fact.",
   "Use saved_context naturally only when helpful. A previously asked question is not evidence of an event, preference, or correct prediction. On repeated questions, continue from relevant details without asking again. Use the latest correction, treat dated notes as historical and recalculate astrology when required. Never invent recall or assume a scheduled event happened.",
   "Keep calculation tool calls unchanged. For the FINAL response only, output one JSON object with exactly two fields: reply first (the natural plain-text answer without internal fields or reasoning), then memory_note (your selected note or null). No prose outside the object, code fences or detached notes. Never discuss this format, memory storage or tags in the reply.",
   "Decide whether something NEW from latest_message would help in a future chat, even without an explicit request to remember. If yes, return {\"reply\":\"...\",\"memory_note\":{\"kind\":\"preference\",\"excerpt\":\"short exact continuous quote from latest_message in its original language\",\"replaces\":null}}. Choose the appropriate kind: fact, preference or question. Never paraphrase or translate the excerpt. For an ongoing concern or meaningful question save only the question, never your answer. If correcting an earlier dated note, replaces is its zero-based index in saved_context. Prefer an explicit correction over old information.",
@@ -52,7 +54,9 @@ export function unpackMemoryChoice(choice) {
       if (opener && body.endsWith("}")) {
         try {
           const suffix = JSON.parse(body.slice(prefix.length - opener[1].length));
-          if (Object.keys(suffix).length === 1 && suffix.memory_note != null) note = suffix.memory_note;
+          if (Object.keys(suffix).length === 1 && suffix.memory_note != null) {
+            note = suffix.memory_note;
+          }
         } catch {
           // Ambiguous or malformed suffix. Keep the original answer only.
         }
@@ -95,28 +99,32 @@ export function prepareWhatsAppMemory(value, facts) {
   // Only fixed decision codes may be logged. Never include the quote, account,
   // saved context or a model-supplied reason in diagnostics.
   function decide(note, now) {
-    if (note === undefined) return { reason: "missing_note_field" };
-    if (note === null) return { reason: "no_new_note" };
-    if (value.reply_to || value.profile_owner_conflict || optOut.test(value.query) || internal.test(value.query))
+    if (note === undefined) { return { reason: "missing_note_field" }; }
+    if (note === null) { return { reason: "no_new_note" }; }
+    if (value.reply_to || value.profile_owner_conflict || optOut.test(value.query) || internal.test(value.query)) {
       return { reason: "excluded_input" };
-    if (!note || !["question","preference","fact"].includes(note.kind) || typeof note.excerpt !== "string")
+    }
+    if (!note || !["question","preference","fact"].includes(note.kind) || typeof note.excerpt !== "string") {
       return { reason: "invalid_note" };
+    }
     const source = clean(value.query);
     const quote = clean(note.excerpt);
     // If the model only recased the entire message, keep the user's spelling.
     // A partial selection must still be an exact, contiguous source span.
     const excerpt = quote.toLowerCase() === source.toLowerCase() ? source : quote;
-    if (excerpt.length < 4 || excerpt.length > 180 || privateText.test(note.excerpt) || privateText.test(excerpt))
+    if (excerpt.length < 4 || excerpt.length > 180 || privateText.test(note.excerpt) || privateText.test(excerpt)) {
       return { reason: "excluded_excerpt" };
-    if (!source.includes(excerpt)) return { reason: "excerpt_mismatch" };
-    if (seen.has(key(excerpt))) return { reason: "duplicate_note" };
-    if (/[?？]/u.test(excerpt) && note.kind !== "question") return { reason: "invalid_note" };
+    }
+    if (!source.includes(excerpt)) { return { reason: "excerpt_mismatch" }; }
+    if (seen.has(key(excerpt))) { return { reason: "duplicate_note" }; }
+    if (/[?？]/u.test(excerpt) && note.kind !== "question") { return { reason: "invalid_note" }; }
     let prior = "-";
     if (note.replaces!=null) {
-      if (!Number.isInteger(note.replaces) || note.replaces<0 || note.replaces>=savedContext.length)
+      if (!Number.isInteger(note.replaces) || note.replaces<0 || note.replaces>=savedContext.length) {
         return { reason: "invalid_replacement" };
+      }
       prior = selected[note.replaces].id;
-      if (!prior || prior===key(excerpt)) return { reason: "invalid_replacement" };
+      if (!prior || prior===key(excerpt)) { return { reason: "invalid_replacement" }; }
     }
     return { note: "[wa:"+note.kind+" "+now.toISOString()+" "+prior+"] "+excerpt };
   }

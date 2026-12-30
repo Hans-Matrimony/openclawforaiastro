@@ -173,8 +173,9 @@ test("case-only variations preserve the original message, with no fuzzy partial 
   const query="Mujhe Sketching pasand hai.";
   const prepared = prepareWhatsAppMemory({query},[]);
   assert.ok(prepared.select(fact(query.toLowerCase()),new Date()).endsWith(query));
-  for (const text of ["sketching pasand hai.", "Mujhe Tennis pasand hai.", "I like sketching."])
+  for (const text of ["sketching pasand hai.", "Mujhe Tennis pasand hai.", "I like sketching."]) {
     assert.equal(prepared.select(fact(text),new Date()),undefined);
+  }
 });
 
 test("skip diagnostics distinguish missing fields, model decisions and validation without personal data",()=>{
@@ -186,7 +187,9 @@ test("skip diagnostics distinguish missing fields, model decisions and validatio
     [fact("I enjoy dancing"),"excerpt_mismatch"], [fact("My password"),"excluded_excerpt"],
     [{...fact(query),kind:"private user text"},"invalid_note"],
     [{...fact(query),replaces:99},"invalid_replacement"],
-  ]) assert.deepEqual(prepared.decide(selection,now),{reason});
+  ]) {
+    assert.deepEqual(prepared.decide(selection,now),{reason});
+  }
   const saved = prepared.select(fact(query),now);
   assert.deepEqual(prepareWhatsAppMemory({query},[saved]).decide(fact(query),now),{reason:"duplicate_note"});
 });
@@ -217,6 +220,22 @@ test("a rejected draft never writes its selection and the review sees only publi
   assert.equal(answer.reply,"How often do you ride?");
   assert.equal(writes.length,1);
   assert.ok(writes[0].endsWith("I like cycling"));
+});
+
+test("existing birth memories cannot displace the user's current conversational preference",async()=>{
+  const query="I prefer examples from ceramics.";
+  const sim=simulation({notes:[{kind:"preference",excerpt:query}]});
+  sim.data.set("synthetic",["Birthplace: Jaipur","Birth date: 1 May 1999"]);
+  const input = await sim.turn(query);
+  assert.equal(input.saved_context.length,2);
+  assert.equal(Object.keys(input).at(-1),"latest_message");
+  assert.equal(input.latest_message,query);
+  assert.ok(!Object.hasOwn(input,"memory_update_status"));
+  assert.match(sim.requests[0].messages[0].content,/Birth details in saved_context are background/i);
+  const second = await sim.turn("What sort of examples do I like?");
+  assert.ok(second.saved_context.some(row=>row.endsWith(query)));
+  assert.equal(sim.writes().length,1);
+  assert.equal(sim.requests.length,2);
 });
 
 test("model can decline the same utterance, no keyword triggers", async () => {

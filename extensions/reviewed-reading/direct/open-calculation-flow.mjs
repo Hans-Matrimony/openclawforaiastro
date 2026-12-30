@@ -421,7 +421,7 @@ export async function openCalculationFlow(
   const envelope = JSON.parse(
     redact(
       JSON.stringify({
-        latest_message: value.query,
+        ...(!selectMemory ? { latest_message: value.query } : {}),
         input_mode: value.input_mode ?? "text",
         latest_message_index: (value.history ?? []).slice(-20).length,
         quoted_message: value.reply_to ?? null,
@@ -451,8 +451,11 @@ export async function openCalculationFlow(
           .filter((item) => typeof item === "string")
           .slice(0, 20)
           .map((item) => item.slice(0, 1000)),
-        memory_update_status: memoryUpdateStatus,
+        ...(!selectMemory ? { memory_update_status: memoryUpdateStatus } : {}),
         date: now().toISOString(),
+        // The WhatsApp writer is making the decision now. Keep the current
+        // message after the background facts and omit the legacy write status.
+        ...(selectMemory ? { latest_message: value.query } : {}),
       }),
     ),
   );
