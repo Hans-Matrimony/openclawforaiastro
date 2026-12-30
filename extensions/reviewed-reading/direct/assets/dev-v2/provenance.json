@@ -77,7 +77,7 @@
     {
       "path": "india-place-lookup.mjs",
       "source": "GeoNames India dump, CC BY 4.0, retrieved 2026-12-01; attribution in india-places.LICENSE.txt",
-      "sha256": "c187fbf568d36d0e74fcf5f7c835e9ac942a324ebaa971910fb6024b148c33c3",
+      "sha256": "a693d081a1a92c5b4190d6ece77a92b5a43412b51bf93c865c268ee8993c01d1",
       "qualifier_correction": "Accept Muzaffarnagr only as an alias of the existing Muzaffarnagar district qualifier; preserve village identity, coordinates and conflicting-region rejection.",
       "adaptation": "Exact locality lookup with dotted state abbreviations and source-attributed supplemental village records; no nearby-city substitution. Handles explicit village/block/district labels while preserving exact locality and regional checks. Includes uniquely matched populated-place records omitted by the population filter; administrative-area centres are not used. Official Hindi Baloda Bazar aliases from https://balodabazar.gov.in/ and the Mohammadabad spelling from https://ghazipur.nic.in/contact-directory/ reuse existing locality points and retain state/district checks. A leading Village label is removed only for exact lookup; an unresolved labelled village cannot fall back to its district city. Official Jalna/जालना names from https://jalna.gov.in/ and closed city/in/honorific wrappers reuse the existing point while retaining conflicting-region and namesake checks. Source-backed Chainpal Colony alias and Talcher/Angul qualifiers reuse GeoNames 10281811 without moving its reference point; closed district-first Talcher spelling maps to existing town 1255143. Odisha OPTCL Chainpal postal documentation and IndiaMapia coordinate reference verified. Karnataka Tourism spelling Davanagare reuses GeoNames 1273368 with existing qualifier checks. Census-backed Dhar (80) and D.P.F. Udhmu (177) reference records retain exact names, required regional qualifiers, and source attribution. The spaced Muzaffar Nagar spelling reuses the existing Muzaffarnagar city reference point."
     },
@@ -122,7 +122,7 @@
     {
       "path": "india-settlement-shards/manifest.json",
       "source": "GeoNames India CC BY 4.0; see india-settlement-shards.LICENSE.txt; per-shard hashes in manifest",
-      "sha256": "faa7fc6247ce0ee18a9b43d7b18174eabc41efd41cc3119d55b279b79e255565"
+      "sha256": "a171c35bc68487b96239fa9134f0f9d1e272e30277ba5627fed204d73deaf619"
     },
     {
       "path": "india-settlement-shards.LICENSE.txt",

@@ -182,11 +182,21 @@ export function indiaPlace(value) {
     const labels = [state, ...(regions.states[state] ?? []), ...(stateAliases[normalize(state)] ?? [])];
     for (const label of labels.map(normalize).filter(Boolean)) {
       if (!text.startsWith(label + ' ')) continue;
-      const candidate = indiaPlaceOrdered(text.slice(label.length).trim() + ' ' + normalize(state));
+      const rest = text.slice(label.length).trim();
+      // A labelled village can follow its district on the birthplace row.
+      // Keep the district and state in the lookup, including for namesakes.
+      const parts = /^([a-z]+(?: [a-z]+){0,3}) district village ([a-z]+(?: [a-z]+){0,3})$/.exec(rest);
+      const districtKnown = parts && Object.keys(regions.districts[state] ?? {}).some(
+        (district) => normalize(district) === parts[1]);
+      const place = districtKnown ? 'village ' + parts[2] + ' district ' + parts[1] : rest;
+      const candidate = indiaPlaceOrdered(place + ' ' + normalize(state));
       if (candidate) matches.set(JSON.stringify(candidate), candidate);
     }
   }
-  return matches.size === 1 ? [...matches.values()][0] : direct;
+  if (matches.size === 1) return [...matches.values()][0];
+  // An unresolved labelled village must not fall through to a substring
+  // match on a city that happens to be the district's name.
+  return /\bdistrict village\b/.test(text) ? null : direct;
 }
 
 function indiaPlaceOrdered(value) {
