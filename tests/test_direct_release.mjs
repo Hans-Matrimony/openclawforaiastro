@@ -156,7 +156,7 @@ void test("production memory uses pinned host and retains canonical user identit
     env: pilot,
     fetchImpl: async (url, options) => {
       captured = { url: String(url), options };
-      return new Response(JSON.stringify({ memories: [] }));
+      return Response.json(options.method === "POST" ? { success: true } : { memories: [] });
     },
   });
   await memory.read();

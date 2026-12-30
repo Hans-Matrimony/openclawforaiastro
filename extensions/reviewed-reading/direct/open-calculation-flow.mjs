@@ -1,4 +1,5 @@
 import { isGenericAdEntry } from "./ad-entry.mjs";
+import { memoryInstruction } from "./whatsapp-memory.mjs";
 import { birthKey } from "./birth-evidence.mjs";
 import { conversationRepairInstruction } from "./companion-style.mjs";
 import { eventWindowReplyIssue } from "./event-window-evidence.mjs";
@@ -405,6 +406,7 @@ export async function openCalculationFlow(
     getModelCalls,
     execute,
     savedContext = [],
+    selectMemory = false,
     memoryUpdateStatus = null,
     reviewEnabled = true,
     now = () => new Date(),
@@ -459,6 +461,9 @@ export async function openCalculationFlow(
       role: "system",
       content:
         instruction +
+        (value.reply_surface === "whatsapp" && savedContext.length
+          ? "\nUse relevant saved_context naturally. Never say you remember a first disclosure. A previously asked topic is not a fact about the user or a verified prediction. For a repeated question, continue from the last relevant detail without reciting the history, and recalculate when required. Respect newer corrections. Resolve relative dates from the reporting date in India, not today. Do not assume a scheduled event happened or a past concern is still current. If the reference is ambiguous, ask one brief clarification. Never reveal memory tags or storage details."
+          : "") +
         outlookWording +
         unknownTimeWording +
         "\nA stated range or approximate clock stays qualified as such. Do not ask whether a stated estimate is exact. For explicitly unknown time, select its user-authored statement in birth_fields.time with availability unavailable. Do not request it again, suggest returning with it later, or ask for AM/PM already supplied. Use the date-only result when available. Collecting a missing birthplace supports a general reading. Only a new user-supplied clock can support precise timing, a house reading or an event window. A short acknowledgment such as OK, Acha or Haan, or saying they will ask family, needs a short natural acknowledgment; do not repeat the exact-time request. If a limitation has already been acknowledged, keep the focus on the useful answer without repeating it. Never save or present the midnight reference as their actual birth time." +
@@ -481,6 +486,10 @@ export async function openCalculationFlow(
     },
     { role: "user", content: JSON.stringify(envelope) },
   ];
+  if (value.reply_surface === "whatsapp") {
+    messages[0].content += "\nA confirmed self birth correction supersedes older values in history and saved_context. When the user answers a single confirmation and the verified profile agrees, resume the original question immediately. Never treat a bare yes as choosing between alternatives. Ask only for genuinely unresolved details.";
+  }
+  if (selectMemory) messages[0].content += "\n" + memoryInstruction;
   const evidence = [],
     cache = new Map(),
     names = new Set(openCalculationTools.map((t) => t.function.name));
@@ -846,6 +855,7 @@ export async function openCalculationFlow(
           (latest.reason_code === "birthplace_unresolved" && !latest.clarification_repeated));
       return {
         reply: publicReply(reply, value.language),
+        ...(selectMemory ? { memoryNote: response.memoryNote } : {}),
         modelCalls,
         evidence,
         outcome: needsDetails
@@ -928,6 +938,7 @@ export async function openCalculationFlow(
             : "answered";
       return {
         reply: publicReply(reply, review.response_language || value.language),
+        ...(selectMemory ? { memoryNote: response.memoryNote } : {}),
         modelCalls,
         outcome,
         tools: [...new Set(successful.map((e) => bare(e.name)))],

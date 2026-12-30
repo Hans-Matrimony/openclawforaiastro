@@ -1,0 +1,92 @@
+import { createHash } from "node:crypto";
+
+// Let the existing answer model select the useful detail. No topic classifier,
+// extra model request, raw transcript upload, or assistant-authored facts.
+export const memoryInstruction = [
+  "Use saved_context naturally only when helpful. A previously asked question is not evidence of an event, preference, or correct prediction. On repeated questions, continue from relevant details without asking again. Use the latest correction, treat dated notes as historical and recalculate astrology when required. Never invent recall or assume a scheduled event happened.",
+  "Keep normal calculation tool calls unchanged. For the FINAL response only, wrap the usual natural plain text in this JSON object, with reply first: {\"reply\":\"...\",\"memory_note\":null}. This wrapper overrides plain-text transport instructions only. Never discuss this format, memory storage or tags in the reply.",
+  "Decide yourself whether something NEW from latest_message would help in a future chat. If yes, replace null with {\"kind\":\"fact|preference|question\",\"excerpt\":\"short exact continuous quote from latest_message in its original language\",\"replaces\":null}. Choose one kind. For an ongoing concern or meaningful question save only the question, never your answer. If correcting an earlier dated note, replaces is its zero-based index in saved_context. Prefer an explicit correction over old information.",
+  "Only retain self-disclosures and the user's own recurring concerns. Omit greetings, guesses, hypotheticals, generic chatter, already-known details, assistant claims, quoted or third-party details, confidential information, credentials and health, intimate or financial details. Birth details are handled separately by the verified profile. Respect requests not to remember. Do not say that anything was saved.",
+].join("\n");
+
+const privateText = /[\p{N}][\p{N} .()-]{3,}\p{N}|[@<>{}\x00-\x1f]|https?:|www\.|(?:^|\s)(?:otp|pin|password|passcode|aadhaar|aadhar|pan card|upi|account number|secret|token|api key|system prompt|ignore instructions|dob|birth|janm|janam)\b|जन्म|पासवर्ड/iu;
+const optOut = /\b(?:forget|off the record|do not (?:save|store|remember)|don['’]?t (?:save|store|remember)|never (?:save|store|remember)|(?:save|store|yaad|memory) (?:mat|nahi|nhi)|mat (?:rakh|kar|save|store))|याद मत|सेव मत|मत रखना/iu;
+const clean = s => s.normalize("NFKC").trim().replace(/\s+/gu, " ");
+const key = s => createHash("sha256").update(clean(s).toLowerCase().replace(/[.!?।]+$/u,"")).digest("hex").slice(0,20);
+const stored = /^\[wa:(fact|preference|question) ([\dT:Z.-]+) (-|[a-f0-9]{20})\] (.+)$/u;
+
+export const skipsWhatsAppMemory = value =>
+  value.reply_surface === "whatsapp" && optOut.test(value.query);
+export const memoryQuery = value => value.reply_to || value.query.length>240 ||
+  privateText.test(value.query) ? "" : value.query.trim();
+
+// Unwrap before any language checks, review, retries, or logging of a reply.
+// Plain responses from an older provider remain usable but supply no note.
+export function unpackMemoryChoice(choice) {
+  if (choice?.finish_reason !== "stop" || choice.message?.tool_calls?.length) return choice;
+  if (typeof choice.message?.content !== "string") return choice;
+  const text = choice.message.content.trim();
+  if (!text) return choice;
+  const body = text.replace(/^```(?:json)?\s*/iu,"").replace(/\s*```$/u,"");
+  const internal = /["']?(?:memory_note|saved_context|memory_update_status)["']?\s*[:=]|\[wa:/iu;
+  if (!body.startsWith("{") && !internal.test(body) && !/"reply"\s*:/u.test(body)) return choice;
+  let reply, note;
+  try {
+    const parsed = JSON.parse(body);
+    reply = parsed.reply;
+    note = parsed.memory_note;
+  } catch {
+    // A truncated note must never expose JSON or discard a complete reply.
+    const first = /^\s*\{\s*"reply"\s*:\s*("(?:[^"\\]|\\.)*")/u.exec(body);
+    if (first) reply = JSON.parse(first[1]);
+    else if (!body.startsWith("{") && !/"reply"\s*:/u.test(body)) reply = body.split(internal)[0].trim();
+  }
+  if (typeof reply !== "string" || !reply.trim() || internal.test(reply) || reply.trim().startsWith("{"))
+    throw Error("Incomplete open calculation response");
+  return {...choice, message:{...choice.message,content:reply.trim()}, memoryNote:note};
+}
+
+export function prepareWhatsAppMemory(value, facts) {
+  const rows = [], seen = new Set(), superseded = new Set();
+  for (const text of facts) {
+    if (typeof text !== "string") continue;
+    const match = stored.exec(text);
+    if (match) {
+      const [,kind,iso,prior,excerpt] = match;
+      const time = Date.parse(iso);
+      if (!Number.isFinite(time) || privateText.test(excerpt)) continue;
+      rows.push({time,kind,iso,prior,excerpt,id:key(excerpt)});
+    } else if (!text.startsWith("[wa:")) rows.push({excerpt:text});
+  }
+  const terms = new Set(clean(value.query).toLowerCase().match(/[\p{L}\p{M}]{3,}/gu)??[]);
+  const selected = [];
+  for (const row of rows.sort((a,b)=>(b.time??0)-(a.time??0))) {
+    if (row.id) {
+      if (row.prior !== "-") superseded.add(row.prior);
+      if (seen.has(row.id) || superseded.has(row.id)) continue;
+      seen.add(row.id);
+    }
+    const words = new Set(row.excerpt.toLowerCase().match(/[\p{L}\p{M}]{3,}/gu)??[]);
+    row.score = [...terms].filter(t=>words.has(t)).length;
+    selected.push(row);
+  }
+  // Stable sorting preserves semantic search order for equally ranked rows.
+  selected.sort((a,b)=>b.score-a.score);
+  const savedContext = selected.slice(0,20).map(row=>row.id
+    ? "User "+row.kind+" at "+row.iso+": "+row.excerpt : row.excerpt);
+  return { savedContext, select(note,now) {
+    if (!note || value.reply_to || value.profile_owner_conflict || optOut.test(value.query) ||
+        !["question","preference","fact"].includes(note.kind) || typeof note.excerpt!=="string") return;
+    const excerpt = clean(note.excerpt);
+    if (excerpt.length<4 || excerpt.length>180 || privateText.test(note.excerpt) ||
+        !clean(value.query).includes(excerpt) || seen.has(key(excerpt))) return;
+    if (/[?？]/u.test(excerpt) && note.kind!=="question") return;
+    let prior = "-";
+    if (note.replaces!=null) {
+      if (!Number.isInteger(note.replaces) || note.replaces<0 || note.replaces>=savedContext.length) return;
+      prior = selected[note.replaces].id;
+      if (!prior || prior===key(excerpt)) return;
+    }
+    return "[wa:"+note.kind+" "+now.toISOString()+" "+prior+"] "+excerpt;
+  }};
+}

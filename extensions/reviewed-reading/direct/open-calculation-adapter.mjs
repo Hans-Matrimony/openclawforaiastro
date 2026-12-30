@@ -10,6 +10,7 @@ import { omitRedundantLocationDisclaimer } from "./location-outlook.mjs";
 import { dateOnlyBirthOutlook, selectedBirthTimeUnknown, selfBirthTimeUnknown } from "./unknown-birth-time.mjs";
 import { splitReadingBubbles } from "./pilot-bubbles.mjs";
 import { explicitPreferenceMemory } from "./preference-memory.mjs";
+import { memoryQuery, prepareWhatsAppMemory, skipsWhatsAppMemory, unpackMemoryChoice } from "./whatsapp-memory.mjs";
 import { profileOwnershipConflict } from "./profile-ownership.mjs";
 import { sourceDate, sourceTime } from "./source-engine.mjs";
 import { confirmedSavedPlace, confirmedUserPlace, samePlaceReference, selfPlaceSource } from "./self-place-source.mjs";
@@ -98,30 +99,40 @@ export async function openCalculationWithMemory(value, options) {
   let memory = null,
     savedContext = [],
     memoryUpdateStatus = null;
-  if (env.ASTROFRIEND_CONVERSATION_MEMORY_ENABLED === "1" && !ignoresMemory(value.query)) {
+  const whatsapp = value.reply_surface === "whatsapp";
+  const enabled = env.ASTROFRIEND_CONVERSATION_MEMORY_ENABLED === "1" &&
+    !ignoresMemory(value.query) && !skipsWhatsAppMemory(value) &&
+    !(whatsapp && (value.profile_owner_conflict || profileOwnershipConflict(value)));
+  let prepared;
+  if (enabled) {
     try {
-      memory = makeMemory(value.user_id, { env, fetchImpl, signal });
-      const facts = await memory.read();
+      memory = makeMemory(value.user_id, { env, fetchImpl, signal, surface: value.reply_surface });
+      const facts = whatsapp ? await memory.read(memoryQuery(value)) : await memory.read();
       savedContext = Array.isArray(facts) ? facts : [];
+      if (whatsapp) {
+        prepared = prepareWhatsAppMemory(value, savedContext);
+        savedContext = prepared.savedContext;
+      }
     } catch {
       signal?.throwIfAborted();
+      if (whatsapp) console.warn("[wa-memory] read_unavailable");
     }
   }
-  const preference = explicitPreferenceMemory(value);
+  const preference = whatsapp ? null : explicitPreferenceMemory(value);
   if (preference) {
     memoryUpdateStatus = "unavailable";
-    if (env.ASTROFRIEND_CONVERSATION_MEMORY_ENABLED === "1") {
+    if (enabled) {
       try {
-        memory ??= makeMemory(value.user_id, { env, fetchImpl, signal });
+        memory ??= makeMemory(value.user_id, { env, fetchImpl, signal, surface: value.reply_surface });
         await memory.write(preference);
-        savedContext.push(preference);
+        savedContext.unshift(preference);
         memoryUpdateStatus = "saved";
       } catch {
         signal?.throwIfAborted();
       }
     }
   }
-  return openCalculationAnswer(value, { ...options, memory, savedContext, memoryUpdateStatus });
+  return openCalculationAnswer(value, { ...options, memory, savedContext, memoryUpdateStatus, prepared });
 }
 
 export async function openCalculationAnswer(
@@ -131,6 +142,7 @@ export async function openCalculationAnswer(
     fetchImpl = fetch,
     makeTools = createTools,
     memory,
+    prepared,
     savedContext = [],
     memoryUpdateStatus,
     signal,
@@ -663,6 +675,7 @@ export async function openCalculationAnswer(
   try {
     const result = await openCalculationFlow(value, {
       getModelCalls: () => transportCalls,
+      selectMemory: Boolean(prepared),
       savedContext,
       memoryUpdateStatus,
       // An absent setting must not silently restore the extra model judge.
@@ -719,9 +732,23 @@ export async function openCalculationAnswer(
         if (!response.ok || data.error) {
           throw Error("Open calculation model unavailable");
         }
-        return data.choices?.[0] ?? {};
+        const choice = data.choices?.[0] ?? {};
+        return prepared && !review ? unpackMemoryChoice(choice) : choice;
       }),
     });
+    if (prepared && !signal?.aborted) {
+      const note = prepared.select(result.memoryNote, now());
+      if (note) {
+        // The long-running gateway can finish this bounded write after sending
+        // the answer. A slow memory service must not hold a calculation slot.
+        void Promise.resolve().then(() => memory.write(note, { automatic: true })).then(
+          () => console.info("[wa-memory] add_accepted"),
+          () => console.warn("[wa-memory] add_unavailable"),
+        );
+      } else if (result.memoryNote === null) {
+        console.info("[wa-memory] no_new_note");
+      }
+    }
     return {
       schema: "vedastro-direct-reply-v1",
       reply: formatOpenCalculationBubbles(result.reply, result.tools),

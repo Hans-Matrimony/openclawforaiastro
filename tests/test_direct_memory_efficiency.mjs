@@ -37,7 +37,7 @@ void test("writes invalidate cached and in-flight old memory", async () => {
     env,
     fetchImpl: async (_url, options) => {
       if (options.method === "POST") {
-        return response([]);
+        return Response.json({ success: true, data: {} });
       }
       reads++;
       if (reads === 1) {
@@ -89,4 +89,19 @@ void test("failed writes still invalidate cached memory", async () => {
   await assert.rejects(memory.write("Correction"));
   await memory.read();
   assert.equal(reads, 2);
+});
+
+void test("HTTP 200 alone does not confirm a preference write", async () => {
+  for (const receipt of [{ success: false }, { success: false, id: "old" }, {}, null]) {
+    const memory = createMemory("synthetic", { env, fetchImpl: async () => Response.json(receipt) });
+    await assert.rejects(memory.write("I prefer shorter replies"), /Memory unavailable/);
+  }
+});
+
+void test("a rejected memory read is not used as saved context", async () => {
+  const memory = createMemory("synthetic", {
+    env,
+    fetchImpl: async () => Response.json({ success: false, memories: ["stale"] }),
+  });
+  await assert.rejects(memory.read(), /Memory unavailable/);
 });
