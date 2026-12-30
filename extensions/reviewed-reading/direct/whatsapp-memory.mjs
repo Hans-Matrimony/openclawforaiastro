@@ -29,7 +29,11 @@ export function unpackMemoryChoice(choice) {
   if (!text) return choice;
   const body = text.replace(/^```(?:json)?\s*/iu,"").replace(/\s*```$/u,"");
   const internal = /["']?(?:memory_note|saved_context|memory_update_status)["']?\s*[:=]|\[wa:/iu;
-  if (!body.startsWith("{") && !internal.test(body) && !/"reply"\s*:/u.test(body)) return choice;
+  // Some providers append the note after plain prose instead of wrapping
+  // the reply. Strip the detached opener too, without accepting a stray note.
+  const withoutOpener = value => value.trim().replace(/(?:```(?:json)?\s*)?\{$/iu,"").trimEnd();
+  if (!body.startsWith("{") && !internal.test(body) && !/"reply"\s*:/u.test(body)
+      && !body.endsWith("{")) return choice;
   let reply, note;
   try {
     const parsed = JSON.parse(body);
@@ -39,7 +43,7 @@ export function unpackMemoryChoice(choice) {
     // A truncated note must never expose JSON or discard a complete reply.
     const first = /^\s*\{\s*"reply"\s*:\s*("(?:[^"\\]|\\.)*")/u.exec(body);
     if (first) reply = JSON.parse(first[1]);
-    else if (!body.startsWith("{") && !/"reply"\s*:/u.test(body)) reply = body.split(internal)[0].trim();
+    else if (!body.startsWith("{") && !/"reply"\s*:/u.test(body)) reply = withoutOpener(body.split(internal)[0]);
   }
   if (typeof reply !== "string" || !reply.trim() || internal.test(reply) || reply.trim().startsWith("{"))
     throw Error("Incomplete open calculation response");

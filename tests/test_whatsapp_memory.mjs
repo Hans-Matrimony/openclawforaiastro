@@ -144,3 +144,17 @@ test("safe transport handles tools, old providers, fences and incomplete JSON",(
   assert.throws(()=>unpackMemoryChoice(choice('{"memory_note":"bad"}')));
   assert.throws(()=>unpackMemoryChoice(choice('{"reply":"[wa:fact secret]"}')));
 });
+
+test("a detached memory object never leaves its opening brace in WhatsApp text",()=>{
+  const choice=content=>({finish_reason:"stop",message:{content}});
+  for (const tail of [' {"memory_note":null}', '\n\n{"memory_note":{"kind":"fact"',
+    '\n```json\n{ "memory_note":null }\n```', ' {', ' {"saved_context":[]}', ' memory_note: null']) {
+    const cleaned=unpackMemoryChoice(choice("Pehli baat.\n\nSab theek hai?"+tail));
+    assert.equal(cleaned.message.content,"Pehli baat.\n\nSab theek hai?");
+    assert.equal(cleaned.memoryNote,undefined);
+  }
+  for(const text of ["A set {a, b}", "A bracket { in a sentence.", "JSON example: {\"n\":1}"]){
+    assert.equal(unpackMemoryChoice(choice(text)).message.content,text);
+  }
+  assert.throws(()=>unpackMemoryChoice(choice('{"memory_note":null}')));
+});
