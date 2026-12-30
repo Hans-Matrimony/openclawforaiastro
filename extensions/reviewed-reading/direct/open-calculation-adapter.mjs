@@ -75,6 +75,9 @@ export function formatOpenCalculationBubbles(reply, tools = []) {
 
 // Fixed categories only: never log provider bodies, drafts or birth details.
 export function openCalculationFailureStage(error) {
+  if (error?.message === "Incomplete open calculation response" && error.incompleteStage === "memory_envelope") {
+    return "incomplete_memory_envelope";
+  }
   if (["AbortError", "TimeoutError"].includes(error?.name)) {
     return "timeout";
   }

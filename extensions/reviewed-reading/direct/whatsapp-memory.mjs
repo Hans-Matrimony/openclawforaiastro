@@ -46,7 +46,7 @@ export function unpackMemoryChoice(choice) {
     else if (!body.startsWith("{") && !/"reply"\s*:/u.test(body)) reply = withoutOpener(body.split(internal)[0]);
   }
   if (typeof reply !== "string" || !reply.trim() || internal.test(reply) || reply.trim().startsWith("{"))
-    throw Error("Incomplete open calculation response");
+    throw Object.assign(Error("Incomplete open calculation response"), {incompleteStage:"memory_envelope"});
   return {...choice, message:{...choice.message,content:reply.trim()}, memoryNote:note};
 }
 

@@ -1,6 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { directFailureCategory } from '../extensions/reviewed-reading/direct-route.mjs';
+import { openCalculationFailureStage } from '../extensions/reviewed-reading/direct/open-calculation-adapter.mjs';
+import { unpackMemoryChoice } from '../extensions/reviewed-reading/direct/whatsapp-memory.mjs';
+
+test('unusable WhatsApp memory envelope has a fixed diagnostic without changing caller error', () => {
+  for (const content of ['{"memory_note":null}', '{"reply":"[wa:fact fictional]"}', '{"reply":"unfinished']) {
+    assert.throws(() => unpackMemoryChoice({finish_reason:'stop',message:{content}}), error => {
+      assert.equal(openCalculationFailureStage(error), 'incomplete_memory_envelope');
+      assert.equal(directFailureCategory(Object.assign(error,{code:'open_calculation_failed'})), 'model_reply_incomplete');
+      return true;
+    });
+  }
+  const other = Object.assign(Error('Incomplete open calculation response'), {incompleteStage:'arbitrary text'});
+  assert.equal(openCalculationFailureStage(other), 'incomplete_answer');
+});
 
 test('open calculation failures preserve operational categories instead of generic upstream errors', () => {
   const wrapped = message => Object.assign(new Error(message), {code:'open_calculation_failed'});
