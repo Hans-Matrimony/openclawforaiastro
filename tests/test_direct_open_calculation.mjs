@@ -9,6 +9,28 @@ import {
 } from "../extensions/reviewed-reading/direct/open-calculation-flow.mjs";
 import { selfIntroduction } from "../extensions/reviewed-reading/direct/persona.mjs";
 
+void test("ordinary WhatsApp turns get the current companion voice in the existing generation request", async () => {
+  for (const [user_gender, persona] of [["male", "Meera"], ["female", "Aarav"], [undefined, "AstroFriend"]]) {
+    const query = "Interview clear ho gaya! Result ke liye poora hafta wait kiya.";
+    const answer = "Arre wah, interview clear ho gaya! Poore hafte ke intezaar ke baad kitni achhi khabar mili.";
+    const result = await openCalculationFlow({ query, language: "hinglish", user_gender, reply_surface: "whatsapp", history: [] }, {
+      reviewEnabled: false,
+      execute: () => assert.fail("Sharing good news needs no chart"),
+      generate: async ({ messages }) => {
+        const prompt = messages[0].content;
+        assert.match(prompt, new RegExp(user_gender ? "you are " + persona : "assigned name is AstroFriend"));
+        assert.match(prompt, /React to one concrete detail they supplied/);
+        assert.match(prompt, /gentle girlfriend-like or boyfriend-like playfulness is appropriate only when an adult explicitly welcomes it/);
+        assert.match(prompt, /Keep facts, uncertainty, dates/);
+        return { finish_reason: "stop", message: { content: answer } };
+      },
+    });
+    assert.equal(result.reply, answer);
+    assert.equal(result.modelCalls, 1);
+    assert.deepEqual(result.tools, []);
+  }
+});
+
 void test("customer wording omits internal calculation and profile plumbing", () => {
   const reply = "Samajh gayi. Kundali tool abhi bhi purani location-correction confirmation maang raha hai.";
   assert.equal(publicCalculationReply(reply, "hinglish"), "Samajh gayi.");

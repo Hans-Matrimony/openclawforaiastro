@@ -2,7 +2,7 @@ import { asksForTiming, isPersonalChartQuestion } from "./reading-intent.mjs";
 import { responseLanguageInstruction } from "./response-language.mjs";
 import { isFriendshipContinuation, malayalamLoneliness, friendshipDisclosure, friendshipNoName, rejectsPreviousAdvice } from "./friendship-intent.mjs";
 import { friendshipGroundingIssues, currentFriendshipDisclosure, requestsMessageDraft } from "./friendship-grounding.mjs";
-import { companionStyleInstruction } from './companion-style.mjs';
+import { companionResponseInstruction, companionStyleInstruction } from './companion-style.mjs';
 
 // This only enriches clear emotional conversation. Reading requests retain
 // their existing prompts, evidence checks, tools and delivery contract.
@@ -164,7 +164,7 @@ export function emotionalTurnInstruction(value) {
     : value.user_gender === 'female'
       ? 'You are Aarav. Any Hindi self-reference must be masculine (sakta/raha hoon).'
       : 'Avoid gendered self-reference because the companion identity is unspecified.';
-  return '\n# Current friendship reply requirements\n' + identity +
+  return '\n# Current friendship reply requirements\n' + identity + companionResponseInstruction +
     ' Self-reference is optional: a direct acknowledgement is enough. Use respectful aap forms for the user. Write two or three complete everyday sentences. Acknowledge only the latest user disclosure; do not copy old assistant wording. One acknowledgement and one invitation or optional step are enough; omit repeated announcements that you are here or listening.\n' +
     (currentLoneliness(currentFriendshipDisclosure(value))
       ? 'The user explicitly disclosed loneliness in this turn or its active continuation. Briefly reflect that stated loneliness in your own words (akelaapan in Hinglish), without guessing a cause. Do not replace that acknowledgement with an announcement that you are here or listening.\n'
