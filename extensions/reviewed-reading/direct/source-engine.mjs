@@ -133,7 +133,7 @@ export async function sourceReading(
   name,
   args,
   birth,
-  { loadEngine = () => import("./assets/dev-v2/engine.mjs"), rawSource = false } = {},
+  { loadEngine = () => import("./assets/dev-v2/engine.mjs"), rawSource = false, asOf } = {},
 ) {
   const input = { ...args };
   if (name === "get_match_report") {
@@ -155,7 +155,9 @@ export async function sourceReading(
   if (!Object.hasOwn(engine, name) || typeof engine[name] !== "function") {
     throw new Error("Unknown source reading");
   }
-  const result = await engine[name](input);
+  const result = name === "get_horoscope_predictions" && asOf
+    ? await engine[name](input, { asOf })
+    : await engine[name](input);
   if (name !== "get_horoscope_predictions") {
     return result;
   }

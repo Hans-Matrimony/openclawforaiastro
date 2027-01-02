@@ -153,6 +153,9 @@ export async function openCalculationAnswer(
     redact = (text) => text,
   } = {},
 ) {
+  // Treat the chart and its timing windows as one observation, even when
+  // a conversation turn crosses a calendar or planetary period boundary.
+  const asOf = now();
   const ownerConflict = profileOwnershipConflict(value);
   if (ownerConflict) {
     // Quarantine only this request. Never mutate the saved profile or use a
@@ -577,7 +580,7 @@ export async function openCalculationAnswer(
           env,
           signal,
           fetchImpl,
-          now,
+          now: () => asOf,
         }),
       );
     }
@@ -600,7 +603,7 @@ export async function openCalculationAnswer(
       // Source instructions belonged to the old multi-stage writer and suppress
       // companion follow-ups. Only calculated data belongs in this tool result.
       const { calculateEventTiming } = await import("./assets/dev-v2/event-timing.mjs");
-      const current = calculateEventTiming(row, { topic: "career", horizonMonths: 1, asOf: now() });
+      const current = calculateEventTiming(row, { topic: "career", horizonMonths: 1, asOf });
       if (current.calculated_active_periods) {
         // An antardasha boundary is not a forecast deadline. Ordinary chart
         // questions need the current lords; exact dates belong to an explicitly
@@ -650,7 +653,7 @@ export async function openCalculationAnswer(
       topic: args.topic,
       propertyEvent: args.event,
       vehicleEvent: args.event,
-      asOf: now(),
+      asOf,
     });
     const eventTiming = projectedTiming({ event_timing: timing }, args.topic) ?? {
       status: timing.status,

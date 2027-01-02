@@ -194,6 +194,7 @@ export function createTools({
     if (env.VEDASTRO_DIRECT_USE_LOCAL_ENGINE !== "0") {
       const result = await reading(name, args, store.birth, {
         rawSource: env.VEDASTRO_DIRECT_FLOW === "source",
+        ...(name === "get_horoscope_predictions" ? { asOf: now() } : {}),
       });
       if (result?.isError) {
         throw new Error("Local reading unavailable");

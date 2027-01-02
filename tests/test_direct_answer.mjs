@@ -104,9 +104,20 @@ void test("asset provenance records the matching adaptation and preserves the na
       'if (!loc) throw new Error("Location not found in city database: " + locationName + " — ask user for nearest big city");',
     )
     .replace(
-      "function runChart(dateStr, timeStr, locationName, checkedBirth) {",
+      "function runChart(dateStr, timeStr, locationName, checkedBirth, asOf = new Date()) {",
       "function runChart(dateStr, timeStr, locationName) {",
     )
+    .replace("vimshottari(moon.longitude, utc, asOf)", "vimshottari(moon.longitude, utc, new Date())")
+    .replace("function buildDashaOutlook(dasha, asOf)", "function buildDashaOutlook(dasha)")
+    .replace("const today = asOf.toISOString()", "const today = new Date().toISOString()")
+    .replace("function timelineNote(dasha, asOf)", "function timelineNote(dasha)")
+    .replace("buildDashaOutlook(dasha, asOf)", "buildDashaOutlook(dasha)")
+    .replace(
+      "export function get_horoscope_predictions({ birth_date, birth_time, location_name }, { asOf: now = new Date() } = {}) {\n  const r = runChart(birth_date, birth_time, location_name, undefined, now);",
+      "export function get_horoscope_predictions({ birth_date, birth_time, location_name }) {\n  const r = runChart(birth_date, birth_time, location_name);\n  const now = new Date();",
+    )
+    .replace("buildDashaOutlook(r.dasha, now)", "buildDashaOutlook(r.dasha)")
+    .replace("timelineNote(r.dasha, now)", "timelineNote(r.dasha)")
     .replace(
       "const { utc, loc } = checkedBirth || parseBirth(dateStr, timeStr, locationName);",
       "const { utc, loc } = parseBirth(dateStr, timeStr, locationName);",

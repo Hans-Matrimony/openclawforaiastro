@@ -350,12 +350,12 @@ function fmtChart(r, label) {
   };
 }
 
-function runChart(dateStr, timeStr, locationName, checkedBirth) {
+function runChart(dateStr, timeStr, locationName, checkedBirth, asOf = new Date()) {
   const { utc, loc } = checkedBirth || parseBirth(dateStr, timeStr, locationName);
   const jd = julianDay(utc);
   const chart = chartAt(jd, loc.latitude, loc.longitude);
   const moon = chart.planets.find(p => p.name === "Moon");
-  const dasha = vimshottari(moon.longitude, utc, new Date());
+  const dasha = vimshottari(moon.longitude, utc, asOf);
   const av = ashtakavarga(chart.planets, chart.ascendant.longitude);
   return { utc, loc, chart, dasha, av, houseBindus: houseBindus(av.sarvashtaka, chart.ascSignIndex) };
 }
@@ -374,8 +374,8 @@ function antarsOf(startStr, lord, count) {
   return out;
 }
 
-function buildDashaOutlook(dasha) {
-  const today = new Date().toISOString().slice(0, 10);
+function buildDashaOutlook(dasha, asOf) {
+  const today = asOf.toISOString().slice(0, 10);
   let upcoming = (dasha.antardashas || []).filter(p => p.from > today).slice(0, 5);
   const nextMd = (dasha.periods || []).find(p => p.from > today) || null;
   if (!upcoming.length && nextMd) upcoming = antarsOf(nextMd.from, nextMd.lord, 3);
@@ -387,17 +387,16 @@ function buildDashaOutlook(dasha) {
   };
 }
 
-function timelineNote(dasha) {
-  const out = buildDashaOutlook(dasha);
+function timelineNote(dasha, asOf) {
+  const out = buildDashaOutlook(dasha, asOf);
   const upcoming = out.upcoming_antardashas.map(p => `${p.lord} (${p.from} se ${p.to})`).join(", ");
   return `Abhi ${dasha.current_mahadasha.lord} mahadasha (${dasha.current_mahadasha.from} se ${dasha.current_mahadasha.to}) + ${dasha.current_antardasha.lord} antardasha (${dasha.current_antardasha.from} se ${dasha.current_antardasha.to}) chal rahi hai.${upcoming ? ` Aane wali antardashas: ${upcoming}.` : ""}${out.next_mahadasha ? ` Aage ${out.next_mahadasha.lord} mahadasha (${out.next_mahadasha.from} se) aayegi.` : ""} Yeh numbers tool se aaye hain — inhi ke hisaab se timing batao, apne andaze se nahi.`;
 }
 
 // ---------- the 4 tool implementations ----------
 
-export function get_horoscope_predictions({ birth_date, birth_time, location_name }) {
-  const r = runChart(birth_date, birth_time, location_name);
-  const now = new Date();
+export function get_horoscope_predictions({ birth_date, birth_time, location_name }, { asOf: now = new Date() } = {}) {
+  const r = runChart(birth_date, birth_time, location_name, undefined, now);
   const nowJd = julianDay(now);
   const transits = chartAt(nowJd, r.loc.latitude, r.loc.longitude);
   const natalMoon = r.chart.planets.find(p => p.name === "Moon");
@@ -407,8 +406,8 @@ export function get_horoscope_predictions({ birth_date, birth_time, location_nam
     engine: "local-sweph-v2", source: "LOCAL (Swiss Ephemeris, Lahiri, Ashtakavarga)",
     birth_chart: fmtChart(r, "natal"),
     ashtakavarga: { sarvashtaka_by_sign: r.av.sarvashtaka, grand_total: r.av.grand_total },
-    dasha: buildDashaOutlook(r.dasha),
-    timeline_note: timelineNote(r.dasha),
+    dasha: buildDashaOutlook(r.dasha, now),
+    timeline_note: timelineNote(r.dasha, now),
     sade_sati: sadeSati(natalMoon.sign, saturnNow.sign),
     verdict_signals: areas,
     instruction: "verdict_signals ke positive/negative factors ka USE karke seedha verdict do — negative factors zyada hain to NEGATIVE bolo, mix hai to MIXED. TIMING sawal (kab milega/kab hogi) me: (1) pehli hi line me EXACT window do — dasha ka naam + month-year, sirf upcoming_antardashas/next_mahadasha ki REAL dates se; andaze se ya kisi udaharan se date kabhi mat banao. (2) Har sawal ke topic ke hisaab se window chuno — career, paise, property, santan, shaadi sabki favorable dasha alag ho sakti hai; pehli aane wali window ko har sawal ka default mat banao, poori upcoming list scan karo. Generic saal-level pattern tabhi bolo jab window sach me usi saal ki ho. (3) Har chart ki apni dates hoti hain — do alag charts ka timing jawab ek jaisi generic line NAHI hona chahiye. (4) JAWAB CHHOTA RAKHO: max 3-4 chhoti lines — seedha verdict + exact window + 1 line ka reason (dasha/bindu number ke saath). SAWAL haan/na me ho to pehli line me HI HAAN ya NAHI — beech ka neutral jawab ya user ko satisfy karne ke liye answer ghumana mana hai. Koi template repeat nahi, koi report nahi. Yeh result hi final hai — same tools dobara call karne ki zaroorat NAHI, agle round me seedha jawab do. Bindus aur dasha numbers ke bina koi claim nahi.",

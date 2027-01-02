@@ -4,12 +4,13 @@
   "files": [
     {
       "path": "engine.mjs",
-      "sha256": "f9c5b65bd4e5b2d67309a1e4f9ac1b7a1027d6db1a6b4ab56685bab3ad6e8c5b",
+      "sha256": "d4d3ce00e68697c3d999386fe7080c71ae2dc41c8ad8df116fa2de0f291cd08f",
       "source_revision": "fb060c30c10568ab9d954b9e990ba4696528e1a9",
       "upstream_sha256": "e3ab64bc053e6236b7da7c25bce75065aab0aac8a91da206d1a3a8430d2fee86",
       "adaptation_revision": "f9b80ebfff197c284b03a24d85106e99dd094652",
       "adaptation": "Existing dev wording adaptation plus match-only eight-factor Guna Milan, strict birth input/timezone validation and a checked-birth argument. Natal, transit and horary calculation bodies are preserved; matching changes are separately documented and tested. Added a bounded, source-attributed supplementary locality lookup and a typed unresolved-place error at the input boundary; ephemeris and natal/transit calculation bodies are unchanged. Added a source-attributed offline India populated-place reference for exact unlisted city/alias names and checked regional qualifiers; established exact cities and ephemeris calculation bodies are preserved. Added an offline LGD village fallback after all existing resolution paths. The date-only helper compares signs at local midnight and the end of the same date using the existing planetary calculations.",
-      "non_instruction_lf_sha256": "9be76325a924f20d970a2244e79ead2feaeecfb0b9a9d5aba82df679bb1a058f",
+      "non_instruction_lf_sha256": "73a063720430fe99ee19495c6521cd991be5de637eaa9362162d9bd3d6a6a95d",
+      "reading_clock_adaptation": "Use an optional shared observation time for the current dasha, its outlook and transits. The default is the current wall clock. The natal-core audit normalizes these clock arguments to the original wall-clock calls.",
       "natal_core_lf_sha256": "490b63e0c602f0d94dd85ba48e0deede8c94578965267d579b44b96da560617b",
       "matching_ruleset": "astrofriend-north-base-v1",
       "matching_adaptation_revision": "00091fa90bd897ce13978dd0bf809b92e7e3052d",
